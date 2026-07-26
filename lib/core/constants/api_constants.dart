@@ -25,6 +25,11 @@ class ApiConstants {
   // ── Cart (requires auth) ──────────────────────────────────────
   static const String cart       = '/api/cart';
 
+  // ── Commerce (requires auth) ──────────────────────────────────
+  static const String addresses  = '/api/addresses';
+  static const String wishlist   = '/api/wishlist';
+  static const String orders     = '/api/orders';
+
   // ── User (requires auth) ──────────────────────────────────────
   static const String analytics  = '/api/analytics';
 }

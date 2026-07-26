@@ -13,6 +13,9 @@ import '../widgets/banner_slider.dart';
 import '../widgets/category_grid.dart';
 import '../widgets/product_card.dart';
 import '../../search/models/product_query.dart';
+import '../../wishlist/screens/wishlist_screen.dart';
+import '../../orders/screens/orders_screen.dart';
+import '../../address/screens/address_list_screen.dart';
 import 'categories_screen.dart';
 
 // ── Root shell ────────────────────────────────────────────────────────────────
@@ -30,7 +33,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   static const _tabs = [
     _HomeTab(),
     CategoriesScreen(),
-    _PlaceholderTab(icon: Icons.favorite_outline, label: 'Wishlist coming soon'),
+    WishlistScreen(),
     CartScreen(),
     _AccountTab(),
   ];
@@ -460,17 +463,20 @@ class _AccountTab extends ConsumerWidget {
           _AccountMenuItem(
             icon: Icons.receipt_long_outlined,
             label: 'My Orders',
-            onTap: () {},
+            onTap: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const OrdersScreen())),
           ),
           _AccountMenuItem(
             icon: Icons.location_on_outlined,
             label: 'Saved Addresses',
-            onTap: () {},
+            onTap: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const AddressListScreen())),
           ),
           _AccountMenuItem(
             icon: Icons.favorite_outline,
             label: 'Wishlist',
-            onTap: () {},
+            onTap: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const WishlistScreen())),
           ),
           if (user?.role == 'ADMIN') ...[
             const Divider(height: 1),
@@ -533,32 +539,6 @@ class _AccountMenuItem extends StatelessWidget {
                     size: 18, color: Colors.grey.shade400),
               ],
             ),
-          ),
-        ),
-      );
-}
-
-// ── Placeholder tabs (Wishlist / Cart) ───────────────────────────────────────
-
-class _PlaceholderTab extends StatelessWidget {
-  final IconData icon;
-  final String   label;
-  const _PlaceholderTab({required this.icon, required this.label});
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: AppColors.surface,
-        appBar: AppBar(backgroundColor: AppColors.dark),
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 64, color: Colors.grey.shade300),
-              const SizedBox(height: 12),
-              Text(label,
-                  style: const TextStyle(
-                      color: AppColors.textGrey, fontSize: 15)),
-            ],
           ),
         ),
       );

@@ -1,0 +1,50 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/api_client.dart';
+import '../../../core/constants/api_constants.dart';
+import '../models/order_model.dart';
+
+// ── Orders list ───────────────────────────────────────────────────────────────
+
+final ordersProvider =
+    AsyncNotifierProvider<OrdersNotifier, List<OrderSummary>>(OrdersNotifier.new);
+
+class OrdersNotifier extends AsyncNotifier<List<OrderSummary>> {
+  @override
+  Future<List<OrderSummary>> build() => _fetch();
+
+  Future<List<OrderSummary>> _fetch() async {
+    final res = await ApiClient.dio.get(ApiConstants.orders);
+    return (res.data as List)
+        .map((e) => OrderSummary.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> refresh() async {
+    state = const AsyncValue.loading();
+    state = await AsyncValue.guard(_fetch);
+  }
+}
+
+// ── Single order detail (family by id) ────────────────────────────────────────
+
+final orderDetailProvider = AsyncNotifierProvider.autoDispose
+    .family<OrderDetailNotifier, OrderDetail, int>(OrderDetailNotifier.new);
+
+class OrderDetailNotifier
+    extends AutoDisposeFamilyAsyncNotifier<OrderDetail, int> {
+  @override
+  Future<OrderDetail> build(int orderId) => _fetch(orderId);
+
+  Future<OrderDetail> _fetch(int orderId) async {
+    final res = await ApiClient.dio.get('${ApiConstants.orders}/$orderId');
+    return OrderDetail.fromJson(res.data as Map<String, dynamic>);
+  }
+
+  Future<void> cancel() async {
+    final id = arg;
+    final res = await ApiClient.dio.post('${ApiConstants.orders}/$id/cancel');
+    state = AsyncValue.data(OrderDetail.fromJson(res.data as Map<String, dynamic>));
+    ref.invalidate(ordersProvider);
+  }
+}
