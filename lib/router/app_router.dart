@@ -4,6 +4,11 @@ import '../features/auth/screens/login_screen.dart';
 import '../features/auth/screens/register_screen.dart';
 import '../features/auth/screens/otp_screen.dart';
 import '../features/home/screens/home_screen.dart';
+import '../features/home/screens/analytics_screen.dart';
+import '../features/product/screens/product_detail_screen.dart';
+import '../features/cart/screens/cart_screen.dart';
+import '../features/search/models/product_query.dart';
+import '../features/search/screens/search_results_screen.dart';
 
 final appRouter = GoRouter(
   initialLocation: '/',
@@ -23,7 +28,6 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/otp',
       builder: (context, state) {
-        // extra carries { name, email, phone, password } from RegisterScreen
         final regData = (state.extra as Map<String, dynamic>?)
             ?.map((k, v) => MapEntry(k, v.toString()));
         return OtpScreen(regData: regData ?? {});
@@ -32,6 +36,32 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/home',
       builder: (context, state) => const HomeScreen(),
+    ),
+    GoRoute(
+      path: '/analytics',
+      builder: (context, state) => const AnalyticsScreen(),
+    ),
+    GoRoute(
+      path: '/product/:id',
+      builder: (context, state) {
+        final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
+        return ProductDetailScreen(productId: id);
+      },
+    ),
+    GoRoute(
+      path: '/cart',
+      builder: (context, state) => const CartScreen(),
+    ),
+    GoRoute(
+      path: '/search',
+      builder: (context, state) {
+        // extra: a ProductQuery (category/department scope) or null (open search).
+        final q = state.extra as ProductQuery?;
+        return SearchResultsScreen(
+          initial: q ?? const ProductQuery(),
+          autofocus: q == null,
+        );
+      },
     ),
   ],
 );
