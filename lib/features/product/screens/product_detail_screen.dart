@@ -10,6 +10,7 @@ import '../../auth/models/home_model.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../cart/providers/cart_provider.dart';
 import '../../home/widgets/product_card.dart';
+import '../../wishlist/providers/wishlist_provider.dart';
 import '../models/product_detail_model.dart';
 import '../providers/product_provider.dart';
 
@@ -36,11 +37,38 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     super.dispose();
   }
 
+  Future<void> _toggleWishlist(int productId, bool wasWishlisted) async {
+    if (ref.read(authProvider).value == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please log in to save items to your wishlist')),
+      );
+      return;
+    }
+    try {
+      final nowWishlisted =
+          await ref.read(wishlistProvider.notifier).toggle(productId);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 1),
+            content: Text(nowWishlisted ? 'Added to wishlist' : 'Removed from wishlist'),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not update wishlist. Try again.')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final detailAsync = ref.watch(productDetailProvider(widget.productId));
     final isWishlisted =
-        ref.watch(wishlistProvider).contains(widget.productId);
+        ref.watch(wishlistIdsProvider).contains(widget.productId);
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -63,8 +91,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                   isWishlisted: isWishlisted,
                   pageController: _pageController,
                   onImageChanged: (i) => setState(() => _imageIndex = i),
-                  onWishlistTap: () =>
-                      ref.read(wishlistProvider.notifier).toggle(detail.id),
+                  onWishlistTap: () => _toggleWishlist(detail.id, isWishlisted),
                 ),
 
                 // ── Product name + badges ───────────────────────

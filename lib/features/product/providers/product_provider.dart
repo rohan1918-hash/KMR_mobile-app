@@ -24,24 +24,5 @@ class ProductDetailNotifier
   }
 }
 
-// ── Wishlist toggle (local state — persisted API in wishlist phase) ────────────
-
-final wishlistProvider =
-    StateNotifierProvider<WishlistNotifier, Set<int>>(
-        (_) => WishlistNotifier());
-
-class WishlistNotifier extends StateNotifier<Set<int>> {
-  WishlistNotifier() : super({});
-
-  bool isWishlisted(int productId) => state.contains(productId);
-
-  void toggle(int productId) {
-    final next = Set<int>.from(state);
-    if (state.contains(productId)) {
-      next.remove(productId);
-    } else {
-      next.add(productId);
-    }
-    state = next;
-  }
-}
+// Wishlist is now API-backed — see features/wishlist/providers/wishlist_provider.dart
+// (wishlistProvider + wishlistIdsProvider).
