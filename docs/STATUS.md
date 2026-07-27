@@ -38,8 +38,14 @@ lib/
 | **Order confirmation** | ✅ |
 | **Orders list** + **detail/tracking timeline** + cancel + help/support sheet | ✅ |
 | Account menu wired (Orders / Addresses / Wishlist) | ✅ |
-| Product-detail wishlist heart + vendor-picker polish | ⛳ |
-| Onboarding, profile edit, coupons, localization (EN/Urdu), push (FCM) | ⛳ |
+| Product-detail wishlist heart (API-backed) + vendor picker | ✅ |
+| **Coupon at checkout** + available-offers sheet | ✅ |
+| **Profile edit** (name/phone) | ✅ |
+| **Support ticket** from order-help sheet | ✅ |
+| **Branding: Valley Rush** — icon, splash, app name, package id | ✅ |
+| **Release prep** — signing config, store-listing drafts, RELEASE.md | ✅ |
+| FCM device registration (client ready; needs Firebase project) | ~ |
+| Onboarding, localization (EN/Urdu), live FCM push | ⛳ |
 
 ## Payments
 Checkout uses **razorpay_flutter** (`payment/screens/checkout_screen.dart`). The
