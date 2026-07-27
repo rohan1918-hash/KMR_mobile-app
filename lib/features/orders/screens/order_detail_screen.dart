@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../models/order_model.dart';
 import '../providers/orders_provider.dart';
+import '../../support/services/support_service.dart';
 import 'orders_screen.dart' show statusChip;
 
 final _rupee = NumberFormat('#,##,##0', 'en_IN');
@@ -281,22 +282,28 @@ class OrderDetailScreen extends ConsumerWidget {
                 style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
             const SizedBox(height: 8),
             for (final issue in const [
-              'Where is my order?',
-              'Item damaged or wrong',
-              'Request return / exchange',
-              'Payment or refund issue',
-              'Something else',
+              ('Where is my order?', 'ISSUE'),
+              ('Item damaged or wrong', 'ISSUE'),
+              ('Request return / exchange', 'RETURN'),
+              ('Payment or refund issue', 'ISSUE'),
+              ('Something else', 'ISSUE'),
             ])
               ListTile(
                 leading: const Icon(Icons.help_outline, color: AppColors.primary),
-                title: Text(issue, style: const TextStyle(fontSize: 14)),
-                onTap: () {
+                title: Text(issue.$1, style: const TextStyle(fontSize: 14)),
+                onTap: () async {
                   Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
+                  final messenger = ScaffoldMessenger.of(context);
+                  try {
+                    await SupportService.createTicket(
+                      orderId: o.id, type: issue.$2, subject: issue.$1);
+                    messenger.showSnackBar(const SnackBar(
                         content: Text(
-                            'Support request noted. Our team will reach out shortly.')),
-                  );
+                            'Request raised. Our team will reach out shortly.')));
+                  } catch (_) {
+                    messenger.showSnackBar(const SnackBar(
+                        content: Text('Could not raise request. Try again.')));
+                  }
                 },
               ),
             const SizedBox(height: 8),

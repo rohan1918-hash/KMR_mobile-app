@@ -16,6 +16,7 @@ import '../../search/models/product_query.dart';
 import '../../wishlist/screens/wishlist_screen.dart';
 import '../../orders/screens/orders_screen.dart';
 import '../../address/screens/address_list_screen.dart';
+import '../../profile/screens/profile_edit_screen.dart';
 import 'categories_screen.dart';
 
 // ── Root shell ────────────────────────────────────────────────────────────────
@@ -460,6 +461,12 @@ class _AccountTab extends ConsumerWidget {
           const SizedBox(height: 8),
 
           // Menu items
+          _AccountMenuItem(
+            icon: Icons.person_outline,
+            label: 'Edit Profile',
+            onTap: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const ProfileEditScreen())),
+          ),
           _AccountMenuItem(
             icon: Icons.receipt_long_outlined,
             label: 'My Orders',

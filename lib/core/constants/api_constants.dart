@@ -29,6 +29,10 @@ class ApiConstants {
   static const String addresses  = '/api/addresses';
   static const String wishlist   = '/api/wishlist';
   static const String orders     = '/api/orders';
+  static const String coupons    = '/api/coupons';
+  static const String profile    = '/api/profile';
+  static const String support    = '/api/support';
+  static const String deviceToken = '/api/devices/token';
 
   // ── User (requires auth) ──────────────────────────────────────
   static const String analytics  = '/api/analytics';
