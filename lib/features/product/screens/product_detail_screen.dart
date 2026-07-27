@@ -914,7 +914,7 @@ class _SellerCard extends StatelessWidget {
                 children: const [
                   Icon(Icons.verified, size: 14, color: AppColors.primary),
                   SizedBox(width: 6),
-                  Text('KMR Official Store',
+                  Text('Valley Rush Official Store',
                       style: TextStyle(
                           fontSize: 12,
                           color: AppColors.primary,

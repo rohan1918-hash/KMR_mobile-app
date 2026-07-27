@@ -85,7 +85,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                 text: const TextSpan(
                   children: [
                     TextSpan(
-                      text: 'KMR',
+                      text: 'Valley Rush',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 32,

@@ -12,7 +12,7 @@ class KmrApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'KMR Marketplace',
+      title: 'Valley Rush',
       debugShowCheckedModeBanner: false,
       routerConfig: appRouter,
       theme: ThemeData(

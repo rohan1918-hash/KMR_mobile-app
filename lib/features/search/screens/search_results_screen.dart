@@ -92,7 +92,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
             onSubmitted: _submitSearch,
             style: const TextStyle(fontSize: 14, color: AppColors.textDark),
             decoration: InputDecoration(
-              hintText: 'Search KMR marketplace',
+              hintText: 'Search Valley Rush',
               hintStyle: const TextStyle(color: AppColors.textGrey, fontSize: 13),
               prefixIcon: const Icon(Icons.search, color: AppColors.textGrey, size: 20),
               suffixIcon: _searchCtrl.text.isEmpty

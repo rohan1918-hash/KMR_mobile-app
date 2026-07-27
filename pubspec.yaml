@@ -1,5 +1,5 @@
 name: kmr_marketplace
-description: KMR Multi-Vendor Marketplace App
+description: Valley Rush — Multi-Vendor Marketplace App
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -46,6 +46,27 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   build_runner: ^2.4.13
   hive_generator: ^2.0.1
+  flutter_launcher_icons: ^0.14.1
+  flutter_native_splash: ^2.4.1
 
 flutter:
   uses-material-design: true
+
+# App launcher icons (Valley Rush) — run: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/branding/icon_master.png"
+  min_sdk_android: 21
+  remove_alpha_ios: true
+  adaptive_icon_background: "#1C1211"
+  adaptive_icon_foreground: "assets/branding/icon_adaptive_foreground.png"
+
+# Native splash (Valley Rush) — run: dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#1C1211"
+  image: "assets/branding/splash_logo.png"
+  android_12:
+    color: "#1C1211"
+    image: "assets/branding/splash_logo.png"
+  fullscreen: true

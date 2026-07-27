@@ -1,4 +1,4 @@
-package com.example.kmr_marketplace
+package com.valleyrush.customer
 
 import io.flutter.embedding.android.FlutterActivity
 

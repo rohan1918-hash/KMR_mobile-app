@@ -96,7 +96,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       'order_id': r.razorpayOrderId,
       'amount': (r.amountPayable * 100).round(),
       'currency': 'INR',
-      'name': 'KMR Marketplace',
+      'name': 'Valley Rush',
       'description': 'Order ${r.orderNumber}',
       'prefill': {'contact': _address?.phone ?? '', 'email': ''},
       'theme': {'color': '#FF9900'},

@@ -119,7 +119,7 @@ class _HomeTab extends ConsumerWidget {
                       SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Search KMR marketplace',
+                          'Search Valley Rush',
                           style: TextStyle(
                               color: AppColors.textGrey, fontSize: 13),
                         ),

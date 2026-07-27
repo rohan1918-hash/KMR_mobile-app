@@ -76,7 +76,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           children: [
             Icon(Icons.shopping_bag, color: AppColors.primary, size: 22),
             SizedBox(width: 8),
-            Text('KMR marketplace',
+            Text('Valley Rush',
                 style: TextStyle(
                     color: Colors.white,
                     fontSize: 16,
@@ -218,7 +218,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         TextSpan(
                           style: TextStyle(color: AppColors.textGrey, fontSize: 11),
                           children: [
-                            TextSpan(text: 'By continuing you agree to KMR\'s '),
+                            TextSpan(text: 'By continuing you agree to Valley Rush\'s '),
                             TextSpan(
                               text: 'Conditions of Use',
                               style: TextStyle(color: AppColors.blue),
