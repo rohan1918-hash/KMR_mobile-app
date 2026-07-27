@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/auth_provider.dart';
+import '../../onboarding/screens/onboarding_screen.dart';
 import '../../../core/constants/app_colors.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -30,31 +32,37 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     Future.delayed(const Duration(seconds: 2), _navigate);
   }
 
+  bool _seenOnboarding = true;
+
   @override
   void dispose() {
     _ctrl.dispose();
     super.dispose();
   }
 
-  void _navigate() {
-    final authState = ref.read(authProvider);
-    authState.whenData((user) {
-      if (!mounted) return;
-      if (user != null) {
-        context.go('/home');
-      } else {
-        context.go('/login');
-      }
-    });
+  Future<void> _navigate() async {
+    final prefs = await SharedPreferences.getInstance();
+    _seenOnboarding = prefs.getBool(kOnboardingSeenKey) ?? false;
+    if (!mounted) return;
 
-    // If still loading after 2s, wait for it
-    if (authState.isLoading) {
+    final authState = ref.read(authProvider);
+    if (!authState.isLoading) {
+      _route(authState.value);
+    } else {
       ref.listenManual(authProvider, (_, next) {
-        next.whenData((user) {
-          if (!mounted) return;
-          context.go(user != null ? '/home' : '/login');
-        });
+        if (!next.isLoading) _route(next.value);
       });
+    }
+  }
+
+  void _route(dynamic user) {
+    if (!mounted) return;
+    if (user != null) {
+      context.go('/home');            // logged in — skip onboarding
+    } else if (!_seenOnboarding) {
+      context.go('/onboarding');      // first launch
+    } else {
+      context.go('/login');
     }
   }
 
