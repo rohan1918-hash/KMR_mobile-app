@@ -29,6 +29,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   bool _resending = false;
 
   String get _phone => widget.regData['phone'] ?? '';
+  String get _email => widget.regData['email'] ?? '';
+  bool get _isEmail => (widget.regData['channel'] ?? 'phone') == 'email';
 
   @override
   void initState() {
@@ -87,13 +89,16 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     setState(() => _verifying = true);
 
     try {
-      // Step 1: verify OTP
-      await ref
-          .read(authProvider.notifier)
-          .verifyOtp(_phone, _enteredOtp);
+      // Step 1: verify the code on the chosen channel
+      final notifier = ref.read(authProvider.notifier);
+      if (_isEmail) {
+        await notifier.verifyEmailOtp(_email, _enteredOtp);
+      } else {
+        await notifier.verifyOtp(_phone, _enteredOtp);
+      }
 
       // Step 2: create account
-      await ref.read(authProvider.notifier).register(
+      await notifier.register(
             widget.regData['name']     ?? '',
             widget.regData['email']    ?? '',
             widget.regData['password'] ?? '',
@@ -122,7 +127,11 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     if (_secondsLeft > 0 || _resending) return;
     setState(() => _resending = true);
     try {
-      await ref.read(authProvider.notifier).sendOtp(_phone);
+      if (_isEmail) {
+        await ref.read(authProvider.notifier).sendEmailOtp(_email);
+      } else {
+        await ref.read(authProvider.notifier).sendOtp(_phone);
+      }
       for (final c in _controllers) {
         c.clear();
       }
@@ -148,8 +157,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final maskedPhone =
-        'XXXXXX${_phone.length >= 4 ? _phone.substring(_phone.length - 4) : _phone}';
+    final maskedTarget = _isEmail
+        ? _email
+        : 'XXXXXX${_phone.length >= 4 ? _phone.substring(_phone.length - 4) : _phone}';
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -159,12 +169,12 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => context.pop(),
         ),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.shopping_bag, color: AppColors.primary, size: 22),
-            SizedBox(width: 8),
-            Text('Verify number',
-                style: TextStyle(
+            const Icon(Icons.shopping_bag, color: AppColors.primary, size: 22),
+            const SizedBox(width: 8),
+            Text(_isEmail ? 'Verify email' : 'Verify number',
+                style: const TextStyle(
                     color: Colors.white,
                     fontSize: 16,
                     fontWeight: FontWeight.w600)),
@@ -180,7 +190,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
             children: [
               const SizedBox(height: 32),
               // ── Header ──────────────────────────────────
-              const Icon(Icons.phone_android,
+              Icon(_isEmail ? Icons.mark_email_read_outlined : Icons.phone_android,
                   size: 52, color: AppColors.dark),
               const SizedBox(height: 16),
               const Text(
@@ -197,9 +207,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   style: const TextStyle(
                       color: AppColors.textGrey, fontSize: 14),
                   children: [
-                    const TextSpan(text: 'We sent a 6-digit OTP to '),
+                    const TextSpan(text: 'We sent a 6-digit code to '),
                     TextSpan(
-                      text: maskedPhone,
+                      text: maskedTarget,
                       style: const TextStyle(
                           color: AppColors.textDark,
                           fontWeight: FontWeight.w600),

@@ -148,7 +148,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           return null;
                         },
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: GestureDetector(
+                          onTap: () => context.push('/forgot-password'),
+                          child: const Text('Forgot password?',
+                              style: TextStyle(
+                                  color: AppColors.blue,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500)),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
                       PrimaryButton(
                         label: 'Sign in',
                         loading: _loading,

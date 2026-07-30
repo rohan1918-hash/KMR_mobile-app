@@ -40,6 +40,52 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
     }
   }
 
+  // ── Email verification ───────────────────────────────────────
+
+  Future<void> sendEmailOtp(String email) async {
+    try {
+      await ApiClient.dio.post(ApiConstants.sendEmailOtp, data: {'email': email});
+    } on DioException catch (e) {
+      throw _parseError(e);
+    }
+  }
+
+  Future<void> verifyEmailOtp(String email, String otp) async {
+    try {
+      await ApiClient.dio.post(ApiConstants.verifyEmailOtp, data: {
+        'email': email,
+        'otp': otp,
+      });
+    } on DioException catch (e) {
+      throw _parseError(e);
+    }
+  }
+
+  // ── Forgot / reset password ──────────────────────────────────
+
+  Future<String> forgotPassword(String identifier) async {
+    try {
+      final res = await ApiClient.dio.post(ApiConstants.forgotPassword,
+          data: {'identifier': identifier});
+      return (res.data as Map)['message']?.toString() ??
+          'If an account exists, a reset code has been sent.';
+    } on DioException catch (e) {
+      throw _parseError(e);
+    }
+  }
+
+  Future<void> resetPassword(String identifier, String otp, String newPassword) async {
+    try {
+      await ApiClient.dio.post(ApiConstants.resetPassword, data: {
+        'identifier': identifier,
+        'otp': otp,
+        'newPassword': newPassword,
+      });
+    } on DioException catch (e) {
+      throw _parseError(e);
+    }
+  }
+
   // ── Auth ─────────────────────────────────────────────────────
 
   Future<void> register(
