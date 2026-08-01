@@ -4,6 +4,7 @@ import '../models/auth_models.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/storage/token_storage.dart';
+import '../../notifications/services/notification_service.dart';
 
 class AuthNotifier extends AsyncNotifier<AuthUser?> {
   @override
@@ -107,6 +108,7 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
       );
       state = AsyncValue.data(
           AuthUser(name: auth.name, email: auth.email, role: auth.role));
+      NotificationService.syncToken();
     } on DioException catch (e) {
       final msg = _parseError(e);
       state = AsyncValue.error(msg, StackTrace.current);
@@ -130,6 +132,7 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
       );
       state = AsyncValue.data(
           AuthUser(name: auth.name, email: auth.email, role: auth.role));
+      NotificationService.syncToken();
     } on DioException catch (e) {
       final msg = _parseError(e);
       state = AsyncValue.error(msg, StackTrace.current);
@@ -147,6 +150,7 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
         );
       } catch (_) {}
     }
+    await NotificationService.clear();
     await TokenStorage.clear();
     state = const AsyncValue.data(null);
   }

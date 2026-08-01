@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1052877870988",
+    "project_id": "rush-valley-01",
+    "storage_bucket": "rush-valley-01.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1052877870988:android:ecbdfeb617fd38622be8a9",
+        "android_client_info": {
+          "package_name": "com.valleyrush.customer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAtzNCbAFah1stcwLQZdzd-6et-qorPHSg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

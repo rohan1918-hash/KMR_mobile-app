@@ -49,3 +49,8 @@ app.*.map.json
 android/key.properties
 *.jks
 *.keystore
+
+# FCM service-account private key — never commit (backend-only secret)
+rush-valley-*.json
+*service-account*.json
+*-firebase-adminsdk-*.json
