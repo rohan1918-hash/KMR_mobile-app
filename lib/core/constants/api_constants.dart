@@ -1,7 +1,7 @@
 class ApiConstants {
   ApiConstants._();
 
-  static const String baseUrl = 'https://imperatorially-objectivistic-ninfa.ngrok-free.dev';
+  static const String baseUrl = 'http://44.211.219.11:8080';
 
   // ── Auth ─────────────────────────────────────────────────────
   static const String register  = '/api/auth/register';
@@ -21,6 +21,7 @@ class ApiConstants {
   static const String categoriesTree = '/api/categories/tree';
   static const String products       = '/api/products';
   static const String productFacets  = '/api/products/facets';
+  static const String shops          = '/api/shops';
 
   // ── Product detail (public) ───────────────────────────────────
   // Full detail: GET /api/products/{id}

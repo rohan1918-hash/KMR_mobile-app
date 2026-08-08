@@ -5,6 +5,8 @@ import 'package:shimmer/shimmer.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../auth/providers/home_provider.dart';
+import '../../shop/providers/shop_provider.dart';
+import '../../shop/screens/shop_screen.dart';
 import '../widgets/category_grid.dart';
 import '../widgets/product_card.dart';
 
@@ -17,6 +19,7 @@ class CategoriesScreen extends ConsumerStatefulWidget {
 
 class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   int _selectedIndex = 0;
+  bool _shopsSelected = false;
   final ScrollController _productScroll = ScrollController();
 
   @override
@@ -32,6 +35,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   }
 
   void _onScroll() {
+    if (_shopsSelected) return;
     if (_productScroll.position.pixels >=
         _productScroll.position.maxScrollExtent - 200) {
       final home = ref.read(homeProvider).value;
@@ -42,10 +46,15 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   }
 
   void _selectCategory(int index) {
-    if (_selectedIndex == index) return;
-    setState(() => _selectedIndex = index);
-    _productScroll.jumpTo(0);
+    if (!_shopsSelected && _selectedIndex == index) return;
+    setState(() {
+      _shopsSelected = false;
+      _selectedIndex = index;
+    });
+    if (_productScroll.hasClients) _productScroll.jumpTo(0);
   }
+
+  void _selectShops() => setState(() => _shopsSelected = true);
 
   @override
   Widget build(BuildContext context) {
@@ -110,30 +119,40 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
 
           return Row(
             children: [
-              // ── Left sidebar ────────────────────────────────────
+              // ── Left sidebar: Shops + categories ────────────────
               SizedBox(
                 width: 88,
-                child: ListView.builder(
-                  itemCount: home.categories.length,
-                  itemBuilder: (_, i) => CategorySidebarItem(
-                    category: home.categories[i],
-                    isSelected: i == _selectedIndex,
-                    onTap: () => _selectCategory(i),
-                  ),
+                child: ListView(
+                  children: [
+                    _SidebarTile(
+                      emoji: '🏬',
+                      label: 'Shops',
+                      isSelected: _shopsSelected,
+                      onTap: _selectShops,
+                    ),
+                    for (int i = 0; i < home.categories.length; i++)
+                      CategorySidebarItem(
+                        category: home.categories[i],
+                        isSelected: !_shopsSelected && i == _selectedIndex,
+                        onTap: () => _selectCategory(i),
+                      ),
+                  ],
                 ),
               ),
 
               // Divider
               const VerticalDivider(width: 1, thickness: 1),
 
-              // ── Right: product grid ─────────────────────────────
+              // ── Right: shop list OR category product grid ───────
               Expanded(
-                child: _CategoryProductGrid(
-                  key: ValueKey(selectedCat.id),
-                  categoryId: selectedCat.id,
-                  categoryName: selectedCat.name,
-                  scrollController: _productScroll,
-                ),
+                child: _shopsSelected
+                    ? const _ShopListPane()
+                    : _CategoryProductGrid(
+                        key: ValueKey(selectedCat.id),
+                        categoryId: selectedCat.id,
+                        categoryName: selectedCat.name,
+                        scrollController: _productScroll,
+                      ),
               ),
             ],
           );
@@ -313,5 +332,170 @@ class _ProductGridSkeleton extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8)),
           ),
         ),
+      );
+}
+
+// ── Generic left-sidebar tile (used for the "Shops" entry) ────────────────────
+
+class _SidebarTile extends StatelessWidget {
+  final String emoji;
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _SidebarTile({
+    required this.emoji,
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.white : const Color(0xFFF3F3F3),
+          border: Border(
+            left: BorderSide(
+              color: isSelected ? AppColors.primary : Colors.transparent,
+              width: 3,
+            ),
+          ),
+        ),
+        child: Column(
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 22)),
+            const SizedBox(height: 5),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.normal,
+                color: isSelected ? AppColors.textDark : AppColors.textGrey,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Right pane: the list of shops ─────────────────────────────────────────────
+
+class _ShopListPane extends ConsumerWidget {
+  const _ShopListPane();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final shops = ref.watch(shopsProvider);
+    return shops.when(
+      loading: () =>
+          const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+      error: (e, _) => Center(
+        child: TextButton(
+          onPressed: () => ref.invalidate(shopsProvider),
+          child: const Text('Retry loading shops'),
+        ),
+      ),
+      data: (list) {
+        if (list.isEmpty) {
+          return const Center(child: Text('No shops available'));
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(10),
+          itemCount: list.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 8),
+          itemBuilder: (_, i) {
+            final s = list[i];
+            return Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => ShopScreen(shop: s)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: (s.logoUrl != null && s.logoUrl!.isNotEmpty)
+                            ? Image.network(s.logoUrl!, width: 46, height: 46,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => _fallback(s.name))
+                            : _fallback(s.name),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(s.name,
+                                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontSize: 14, fontWeight: FontWeight.w700)),
+                                ),
+                                if (s.isOfficial) ...[
+                                  const SizedBox(width: 4),
+                                  const Icon(Icons.verified,
+                                      size: 14, color: AppColors.primary),
+                                ],
+                              ],
+                            ),
+                            if (s.tagline != null)
+                              Text(s.tagline!,
+                                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 11, color: AppColors.textGrey)),
+                            const SizedBox(height: 2),
+                            Row(
+                              children: [
+                                const Icon(Icons.star,
+                                    size: 12, color: AppColors.primary),
+                                const SizedBox(width: 2),
+                                Text(s.rating.toStringAsFixed(1),
+                                    style: const TextStyle(
+                                        fontSize: 11, color: AppColors.textDark)),
+                                if (s.city != null) ...[
+                                  const SizedBox(width: 8),
+                                  Text(s.city!,
+                                      style: const TextStyle(
+                                          fontSize: 11, color: AppColors.textGrey)),
+                                ],
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(Icons.chevron_right, color: AppColors.textGrey),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _fallback(String name) => Container(
+        width: 46, height: 46, color: AppColors.dark,
+        alignment: Alignment.center,
+        child: Text(name.isNotEmpty ? name[0].toUpperCase() : '?',
+            style: const TextStyle(
+                color: AppColors.primary, fontSize: 20, fontWeight: FontWeight.w700)),
       );
 }

@@ -26,6 +26,7 @@ class ProductQuery {
   final String? q;
   final int? categoryId;
   final int? departmentId;
+  final int? shopId;
   final int? brandId;
   final double? minPrice;
   final double? maxPrice;
@@ -38,6 +39,7 @@ class ProductQuery {
     this.q,
     this.categoryId,
     this.departmentId,
+    this.shopId,
     this.brandId,
     this.minPrice,
     this.maxPrice,
@@ -68,8 +70,9 @@ class ProductQuery {
 
   ProductQuery copyWith({
     String? q,
-    int? categoryId,
+    Object? categoryId = _sentinel,
     int? departmentId,
+    int? shopId,
     SortOption? sort,
     Object? brandId = _sentinel,
     Object? minPrice = _sentinel,
@@ -80,8 +83,9 @@ class ProductQuery {
   }) =>
       ProductQuery(
         q: q ?? this.q,
-        categoryId: categoryId ?? this.categoryId,
+        categoryId: categoryId == _sentinel ? this.categoryId : categoryId as int?,
         departmentId: departmentId ?? this.departmentId,
+        shopId: shopId ?? this.shopId,
         sort: sort ?? this.sort,
         brandId: brandId == _sentinel ? this.brandId : brandId as int?,
         minPrice: minPrice == _sentinel ? this.minPrice : minPrice as double?,
@@ -97,6 +101,7 @@ class ProductQuery {
         q: q,
         categoryId: categoryId,
         departmentId: departmentId,
+        shopId: shopId,
         sort: sort,
         title: title,
       );
@@ -106,6 +111,7 @@ class ProductQuery {
     if (q != null && q!.isNotEmpty) p['q'] = q;
     if (categoryId != null) p['categoryId'] = categoryId;
     if (departmentId != null) p['departmentId'] = departmentId;
+    if (shopId != null) p['shopId'] = shopId;
     if (brandId != null) p['brandId'] = brandId;
     if (minPrice != null) p['minPrice'] = minPrice;
     if (maxPrice != null) p['maxPrice'] = maxPrice;
@@ -121,6 +127,7 @@ class ProductQuery {
     if (q != null && q!.isNotEmpty) p['q'] = q;
     if (categoryId != null) p['categoryId'] = categoryId;
     if (departmentId != null) p['departmentId'] = departmentId;
+    if (shopId != null) p['shopId'] = shopId;
     return p;
   }
 
@@ -130,6 +137,7 @@ class ProductQuery {
       other.q == q &&
       other.categoryId == categoryId &&
       other.departmentId == departmentId &&
+      other.shopId == shopId &&
       other.brandId == brandId &&
       other.minPrice == minPrice &&
       other.maxPrice == maxPrice &&
@@ -138,8 +146,8 @@ class ProductQuery {
       other.sort == sort;
 
   @override
-  int get hashCode => Object.hash(q, categoryId, departmentId, brandId, minPrice,
-      maxPrice, minRating, minDiscount, sort);
+  int get hashCode => Object.hash(q, categoryId, departmentId, shopId, brandId,
+      minPrice, maxPrice, minRating, minDiscount, sort);
 
   static const _sentinel = Object();
 }
