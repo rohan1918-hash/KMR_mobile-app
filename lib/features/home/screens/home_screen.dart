@@ -393,6 +393,46 @@ class _AccountTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider).value;
 
+    if (user == null) {
+      // Guest — prompt to sign in.
+      return Scaffold(
+        backgroundColor: AppColors.surface,
+        appBar: AppBar(
+          backgroundColor: AppColors.dark,
+          title: const Text('My Account',
+              style: TextStyle(color: Colors.white, fontSize: 18)),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.person_outline, size: 72, color: Colors.grey.shade300),
+                const SizedBox(height: 12),
+                const Text("You're browsing as a guest",
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                const Text('Sign in to shop, track orders, and save your wishlist.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: AppColors.textGrey)),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: ElevatedButton(
+                    onPressed: () => context.push('/login'),
+                    child: const Text('Sign in / Create account',
+                        style: TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
@@ -412,8 +452,8 @@ class _AccountTab extends ConsumerWidget {
                   radius: 30,
                   backgroundColor: AppColors.dark,
                   child: Text(
-                    user?.name.isNotEmpty == true
-                        ? user!.name[0].toUpperCase()
+                    user.name.isNotEmpty == true
+                        ? user.name[0].toUpperCase()
                         : '?',
                     style: const TextStyle(
                         color: AppColors.primary,
@@ -426,12 +466,12 @@ class _AccountTab extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(user?.name ?? '',
+                      Text(user.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                               fontSize: 16, fontWeight: FontWeight.w600)),
-                      Text(user?.email ?? '',
+                      Text(user.email,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -445,7 +485,7 @@ class _AccountTab extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          user?.role ?? 'CUSTOMER',
+                          user.role,
                           style: const TextStyle(
                               fontSize: 10,
                               color: AppColors.dark,
@@ -485,7 +525,7 @@ class _AccountTab extends ConsumerWidget {
             onTap: () => Navigator.push(context,
                 MaterialPageRoute(builder: (_) => const WishlistScreen())),
           ),
-          if (user?.role == 'ADMIN') ...[
+          if (user.role == 'ADMIN') ...[
             const Divider(height: 1),
             _AccountMenuItem(
               icon: Icons.bar_chart,

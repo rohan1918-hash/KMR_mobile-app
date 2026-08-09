@@ -7,7 +7,7 @@ import 'package:shimmer/shimmer.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../auth/models/home_model.dart';
-import '../../auth/providers/auth_provider.dart';
+import '../../../core/auth/auth_guard.dart';
 import '../../cart/providers/cart_provider.dart';
 import '../../home/widgets/product_card.dart';
 import '../../wishlist/providers/wishlist_provider.dart';
@@ -38,12 +38,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   }
 
   Future<void> _toggleWishlist(int productId, bool wasWishlisted) async {
-    if (ref.read(authProvider).value == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please log in to save items to your wishlist')),
-      );
-      return;
-    }
+    if (!requireAuth(context, ref, action: 'save items to your wishlist')) return;
     try {
       final nowWishlisted =
           await ref.read(wishlistProvider.notifier).toggle(productId);
@@ -160,11 +155,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   }
 
   Future<void> _buyNow(ProductDetailModel detail) async {
-    final user = ref.read(authProvider).value;
-    if (user == null) {
-      context.push('/login');
-      return;
-    }
+    if (!requireAuth(context, ref, action: 'buy this item')) return;
     setState(() => _addingToCart = true);
     try {
       final seller = detail.allSellers[_sellerIndex];
@@ -184,11 +175,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   }
 
   Future<void> _addToCart(ProductDetailModel detail) async {
-    final user = ref.read(authProvider).value;
-    if (user == null) {
-      context.push('/login');
-      return;
-    }
+    if (!requireAuth(context, ref, action: 'add items to your cart')) return;
     setState(() => _addingToCart = true);
     try {
       final seller = detail.allSellers[_sellerIndex];

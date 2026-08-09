@@ -199,7 +199,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
                 ),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 10),
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => context.go('/home'),
+                  icon: const Icon(Icons.storefront_outlined, size: 18),
+                  label: const Text('Browse as guest'),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.textGrey),
+                ),
+              ),
+              const SizedBox(height: 24),
               const Center(
                 child: Text.rich(
                   TextSpan(
