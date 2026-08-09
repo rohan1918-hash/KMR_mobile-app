@@ -108,6 +108,7 @@ class OrderDetail {
   final List<ShopSettlement> shopSettlements;
   final double platformDeliveryEarning;
   final List<String> statusTimeline;
+  final String? estimatedDeliveryAt;
   final String? createdAt;
 
   const OrderDetail({
@@ -125,6 +126,7 @@ class OrderDetail {
     required this.shopSettlements,
     required this.platformDeliveryEarning,
     required this.statusTimeline,
+    this.estimatedDeliveryAt,
     this.createdAt,
   });
 
@@ -151,6 +153,7 @@ class OrderDetail {
             (j['platformDeliveryEarning'] as num? ?? 0).toDouble(),
         statusTimeline:
             (j['statusTimeline'] as List? ?? []).map((e) => e as String).toList(),
+        estimatedDeliveryAt: j['estimatedDeliveryAt'] as String?,
         createdAt: j['createdAt'] as String?,
       );
 }

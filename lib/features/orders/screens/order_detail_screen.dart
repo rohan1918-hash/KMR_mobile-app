@@ -56,7 +56,16 @@ class OrderDetailScreen extends ConsumerWidget {
             _header(o),
             const SizedBox(height: 12),
             if (o.status != 'CANCELLED')
-              _card('Track Order', _Timeline(reached: o.statusTimeline.toSet()))
+              _card('Track Order', Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (o.status != 'DELIVERED' && o.estimatedDeliveryAt != null) ...[
+                    _EtaBanner(iso: o.estimatedDeliveryAt!),
+                    const SizedBox(height: 14),
+                  ],
+                  _Timeline(reached: o.statusTimeline.toSet()),
+                ],
+              ))
             else
               _card('Status', const _CancelledBanner()),
             const SizedBox(height: 12),
@@ -207,7 +216,10 @@ class OrderDetailScreen extends ConsumerWidget {
       };
 
   Widget _actions(BuildContext context, WidgetRef ref, OrderDetail o) {
-    final canCancel = o.status == 'PLACED' || o.status == 'CONFIRMED';
+    // Cancellable until the order is handed to a delivery agent (out for delivery).
+    final canCancel = o.status == 'PLACED' ||
+        o.status == 'CONFIRMED' ||
+        o.status == 'SHIPPED';
     return Column(
       children: [
         SizedBox(
@@ -423,6 +435,41 @@ class _Timeline extends StatelessWidget {
                     fontSize: 13,
                     color: done ? AppColors.textDark : AppColors.textGrey,
                     fontWeight: done ? FontWeight.w600 : FontWeight.normal)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Arriving by `date`" estimate shown above the tracking timeline.
+class _EtaBanner extends StatelessWidget {
+  final String iso;
+  const _EtaBanner({required this.iso});
+
+  @override
+  Widget build(BuildContext context) {
+    final eta = DateTime.tryParse(iso)?.toLocal();
+    if (eta == null) return const SizedBox.shrink();
+    final now = DateTime.now();
+    final sameDay = eta.year == now.year && eta.month == now.month && eta.day == now.day;
+    final label = sameDay
+        ? 'Arriving today by ${DateFormat('h:mm a').format(eta)}'
+        : 'Arriving by ${DateFormat('EEE, d MMM, h:mm a').format(eta)}';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.local_shipping_outlined, size: 20, color: AppColors.dark),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(label,
+                style: const TextStyle(
+                    fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
           ),
         ],
       ),

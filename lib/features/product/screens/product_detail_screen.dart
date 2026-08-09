@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/constants/api_constants.dart';
 import '../../auth/models/home_model.dart';
 import '../../../core/auth/auth_guard.dart';
 import '../../cart/providers/cart_provider.dart';
@@ -30,6 +32,15 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   int _sellerIndex   = 0;
   bool _addingToCart = false;
   late final PageController _pageController = PageController();
+
+  @override
+  void initState() {
+    super.initState();
+    // Fire-and-forget view ping — feeds "Most viewed" / "Recently viewed" rails.
+    ApiClient.dio
+        .post('${ApiConstants.products}/${widget.productId}/view')
+        .ignore();
+  }
 
   @override
   void dispose() {

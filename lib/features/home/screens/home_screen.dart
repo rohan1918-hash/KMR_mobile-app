@@ -214,6 +214,14 @@ class _HomeTab extends ConsumerWidget {
               ),
             ],
 
+            // ── Recently viewed (personalised) ───────────────────
+            if (home.recentlyViewed.isNotEmpty) ...[
+              const _SectionHeader(title: '🕘 Recently Viewed'),
+              SliverToBoxAdapter(
+                child: _HorizontalProductList(products: home.recentlyViewed),
+              ),
+            ],
+
             // ── Deals of the Day ─────────────────────────────────
             if (home.dealsOfTheDay.isNotEmpty) ...[
               const _SectionHeader(title: '⚡ Deals of the Day'),
@@ -259,6 +267,22 @@ class _HomeTab extends ConsumerWidget {
                     childCount: home.topSelling.length,
                   ),
                 ),
+              ),
+            ],
+
+            // ── Most ordered (real order aggregate) ───────────────
+            if (home.mostOrdered.isNotEmpty) ...[
+              const _SectionHeader(title: '🏆 Most Ordered'),
+              SliverToBoxAdapter(
+                child: _HorizontalProductList(products: home.mostOrdered),
+              ),
+            ],
+
+            // ── Most viewed ───────────────────────────────────────
+            if (home.mostViewed.isNotEmpty) ...[
+              const _SectionHeader(title: '👀 Most Viewed'),
+              SliverToBoxAdapter(
+                child: _HorizontalProductList(products: home.mostViewed),
               ),
             ],
 

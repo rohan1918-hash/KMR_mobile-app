@@ -105,6 +105,9 @@ class HomeData {
   final List<ProductModel>  newArrivals;
   final List<ProductModel>  topSelling;
   final List<ProductModel>  recommended;
+  final List<ProductModel>  mostOrdered;
+  final List<ProductModel>  mostViewed;
+  final List<ProductModel>  recentlyViewed;
   final String              greeting;
 
   const HomeData({
@@ -115,18 +118,24 @@ class HomeData {
     required this.newArrivals,
     required this.topSelling,
     required this.recommended,
+    required this.mostOrdered,
+    required this.mostViewed,
+    required this.recentlyViewed,
     required this.greeting,
   });
 
   factory HomeData.fromJson(Map<String, dynamic> j) => HomeData(
-        banners:       _list(j['banners'],       BannerModel.fromJson),
-        categories:    _list(j['categories'],    CategoryModel.fromJson),
-        dealsOfTheDay: _list(j['dealsOfTheDay'], ProductModel.fromJson),
-        featured:      _list(j['featured'],      ProductModel.fromJson),
-        newArrivals:   _list(j['newArrivals'],   ProductModel.fromJson),
-        topSelling:    _list(j['topSelling'],    ProductModel.fromJson),
-        recommended:   _list(j['recommended'],   ProductModel.fromJson),
-        greeting:      j['greeting'] as String,
+        banners:        _list(j['banners'],        BannerModel.fromJson),
+        categories:     _list(j['categories'],     CategoryModel.fromJson),
+        dealsOfTheDay:  _list(j['dealsOfTheDay'],  ProductModel.fromJson),
+        featured:       _list(j['featured'],       ProductModel.fromJson),
+        newArrivals:    _list(j['newArrivals'],    ProductModel.fromJson),
+        topSelling:     _list(j['topSelling'],     ProductModel.fromJson),
+        recommended:    _list(j['recommended'],    ProductModel.fromJson),
+        mostOrdered:    _list(j['mostOrdered'],    ProductModel.fromJson),
+        mostViewed:     _list(j['mostViewed'],     ProductModel.fromJson),
+        recentlyViewed: _list(j['recentlyViewed'], ProductModel.fromJson),
+        greeting:       j['greeting'] as String,
       );
 
   static List<T> _list<T>(dynamic raw, T Function(Map<String, dynamic>) f) =>
