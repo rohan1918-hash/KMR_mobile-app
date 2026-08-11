@@ -7,6 +7,7 @@ import '../../../core/constants/app_colors.dart';
 import '../models/order_model.dart';
 import '../providers/orders_provider.dart';
 import '../../support/services/support_service.dart';
+import '../../support/screens/support_chat_screen.dart';
 import 'orders_screen.dart' show statusChip;
 
 final _rupee = NumberFormat('#,##,##0', 'en_IN');
@@ -305,16 +306,18 @@ class OrderDetailScreen extends ConsumerWidget {
                 title: Text(issue.$1, style: const TextStyle(fontSize: 14)),
                 onTap: () async {
                   Navigator.pop(ctx);
+                  final navigator = Navigator.of(context);
                   final messenger = ScaffoldMessenger.of(context);
                   try {
-                    await SupportService.createTicket(
-                      orderId: o.id, type: issue.$2, subject: issue.$1);
-                    messenger.showSnackBar(const SnackBar(
-                        content: Text(
-                            'Request raised. Our team will reach out shortly.')));
+                    final ticketId = await SupportService.createTicket(
+                        orderId: o.id, type: issue.$2, subject: issue.$1);
+                    navigator.push(MaterialPageRoute(
+                      builder: (_) => SupportChatScreen(
+                          ticketId: ticketId, subject: issue.$1),
+                    ));
                   } catch (_) {
                     messenger.showSnackBar(const SnackBar(
-                        content: Text('Could not raise request. Try again.')));
+                        content: Text('Could not start chat. Try again.')));
                   }
                 },
               ),
