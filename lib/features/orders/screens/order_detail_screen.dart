@@ -182,8 +182,9 @@ class OrderDetailScreen extends ConsumerWidget {
 
   Widget _priceBlock(OrderDetail o) => Column(
         children: [
-          _row('Subtotal', '₹${_rupee.format(o.subtotal.round())}'),
-          _row('Delivery',
+          _row('Product fee', '₹${_rupee.format(o.productFee.round())}'),
+          if (o.gst > 0) _row('GST', '₹${_rupee.format(o.gst.round())}'),
+          _row('Delivery fee',
               o.deliveryCharge == 0 ? 'FREE' : '₹${_rupee.format(o.deliveryCharge.round())}',
               valueColor: o.deliveryCharge == 0 ? AppColors.success : null),
           if (o.discountAmount > 0)

@@ -405,8 +405,10 @@ class _PriceBreakdown extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           _PriceRow(
-              label: 'Price (${cart.totalItems} items)',
-              value: '₹${_rupee.format(cart.subtotal.round())}'),
+              label: 'Product fee (${cart.totalItems} items)',
+              value: '₹${_rupee.format(cart.productFee.round())}'),
+          if (cart.gst > 0)
+            _PriceRow(label: 'GST', value: '₹${_rupee.format(cart.gst.round())}'),
           if (cart.totalSavings > 0)
             _PriceRow(
               label: 'Discount',
@@ -414,7 +416,7 @@ class _PriceBreakdown extends StatelessWidget {
               valueColor: AppColors.success,
             ),
           _PriceRow(
-            label: 'Delivery Charge',
+            label: 'Delivery fee',
             value: cart.deliveryCharge == 0
                 ? 'FREE'
                 : '₹${_rupee.format(cart.deliveryCharge.round())}',

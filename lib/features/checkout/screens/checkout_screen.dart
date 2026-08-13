@@ -245,6 +245,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final addressAsync = ref.watch(addressProvider);
 
     final subtotal = cart?.subtotal ?? 0;
+    final productFee = cart?.productFee ?? subtotal;
+    final gst = cart?.gst ?? 0;
     final delivery = cart?.deliveryCharge ?? 0;
     final total = cart?.totalAmount ?? 0;
     final savings = cart?.totalSavings ?? 0;
@@ -319,8 +321,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   title: '4. Order Summary',
                   child: Column(
                     children: [
-                      _row('Items (${cart.totalItems})', subtotal),
-                      _row('Delivery', delivery,
+                      _row('Product fee (${cart.totalItems})', productFee),
+                      if (gst > 0) _row('GST', gst),
+                      _row('Delivery fee', delivery,
                           valueLabel: delivery == 0 ? 'FREE' : null,
                           valueColor: delivery == 0 ? AppColors.success : null),
                       if (savings > 0)

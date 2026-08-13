@@ -70,6 +70,8 @@ class CartData {
   final List<CartItemModel> items;
   final int    totalItems;
   final double subtotal;
+  final double productFee;
+  final double gst;
   final double totalSavings;
   final double deliveryCharge;
   final double totalAmount;
@@ -78,6 +80,8 @@ class CartData {
     required this.items,
     required this.totalItems,
     required this.subtotal,
+    this.productFee = 0,
+    this.gst = 0,
     required this.totalSavings,
     required this.deliveryCharge,
     required this.totalAmount,
@@ -87,6 +91,8 @@ class CartData {
       : items          = const [],
         totalItems     = 0,
         subtotal       = 0,
+        productFee     = 0,
+        gst            = 0,
         totalSavings   = 0,
         deliveryCharge = 0,
         totalAmount    = 0;
@@ -98,6 +104,8 @@ class CartData {
                            .toList(),
         totalItems:    (j['totalItems']    as num).toInt(),
         subtotal:      (j['subtotal']      as num).toDouble(),
+        productFee:    (j['productFee']    as num?)?.toDouble() ?? (j['subtotal'] as num).toDouble(),
+        gst:           (j['gst']           as num?)?.toDouble() ?? 0,
         totalSavings:  (j['totalSavings']  as num).toDouble(),
         deliveryCharge:(j['deliveryCharge'] as num).toDouble(),
         totalAmount:   (j['totalAmount']   as num).toDouble(),

@@ -100,6 +100,8 @@ class OrderDetail {
   final String paymentMethod;
   final String paymentStatus;
   final double subtotal;
+  final double productFee;
+  final double gst;
   final double deliveryCharge;
   final double discountAmount;
   final double totalAmount;
@@ -118,6 +120,8 @@ class OrderDetail {
     required this.paymentMethod,
     required this.paymentStatus,
     required this.subtotal,
+    this.productFee = 0,
+    this.gst = 0,
     required this.deliveryCharge,
     required this.discountAmount,
     required this.totalAmount,
@@ -137,6 +141,8 @@ class OrderDetail {
         paymentMethod: j['paymentMethod'] as String,
         paymentStatus: j['paymentStatus'] as String,
         subtotal: (j['subtotal'] as num).toDouble(),
+        productFee: (j['productFee'] as num?)?.toDouble() ?? (j['subtotal'] as num).toDouble(),
+        gst: (j['gst'] as num?)?.toDouble() ?? 0,
         deliveryCharge: (j['deliveryCharge'] as num).toDouble(),
         discountAmount: (j['discountAmount'] as num).toDouble(),
         totalAmount: (j['totalAmount'] as num).toDouble(),
