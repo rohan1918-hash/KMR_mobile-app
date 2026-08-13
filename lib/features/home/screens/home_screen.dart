@@ -17,6 +17,8 @@ import '../../wishlist/screens/wishlist_screen.dart';
 import '../../orders/screens/orders_screen.dart';
 import '../../address/screens/address_list_screen.dart';
 import '../../profile/screens/profile_edit_screen.dart';
+import '../../legal/screens/legal_hub_screen.dart';
+import '../../legal/screens/contact_us_screen.dart';
 import 'categories_screen.dart';
 
 // ── Root shell ────────────────────────────────────────────────────────────────
@@ -450,6 +452,22 @@ class _AccountTab extends ConsumerWidget {
                         style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ),
+                const SizedBox(height: 20),
+                // Policies stay reachable without an account.
+                TextButton.icon(
+                  icon: const Icon(Icons.policy_outlined, size: 18),
+                  label: const Text('Legal & Policies'),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.textGrey),
+                  onPressed: () => Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const LegalHubScreen())),
+                ),
+                TextButton.icon(
+                  icon: const Icon(Icons.support_agent_outlined, size: 18),
+                  label: const Text('Contact Us'),
+                  style: TextButton.styleFrom(foregroundColor: AppColors.textGrey),
+                  onPressed: () => Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const ContactUsScreen())),
+                ),
               ],
             ),
           ),
@@ -557,6 +575,19 @@ class _AccountTab extends ConsumerWidget {
               onTap: () => context.push('/analytics'),
             ),
           ],
+          const Divider(height: 1),
+          _AccountMenuItem(
+            icon: Icons.support_agent_outlined,
+            label: 'Contact Us',
+            onTap: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const ContactUsScreen())),
+          ),
+          _AccountMenuItem(
+            icon: Icons.policy_outlined,
+            label: 'Legal & Policies',
+            onTap: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const LegalHubScreen())),
+          ),
           const Divider(height: 1),
           _AccountMenuItem(
             icon: Icons.logout,

@@ -54,3 +54,4 @@ android/key.properties
 rush-valley-*.json
 *service-account*.json
 *-firebase-adminsdk-*.json
+**/google-services.json

@@ -13,6 +13,7 @@ import '../../orders/models/order_model.dart';
 import '../../orders/providers/orders_provider.dart';
 import '../models/coupon_models.dart';
 import '../services/checkout_service.dart';
+import '../../legal/screens/legal_hub_screen.dart';
 import 'order_confirmation_screen.dart';
 
 final _rupee = NumberFormat('#,##,##0', 'en_IN');
@@ -346,6 +347,32 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     style: const TextStyle(fontSize: 12, color: AppColors.textGrey),
                   ),
                 ),
+                const SizedBox(height: 10),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'By placing this order you agree to our Terms & Conditions, Privacy Policy, '
+                          'Cancellation & Refund Policy and Shipping Policy.',
+                          style: TextStyle(fontSize: 11.5, color: AppColors.textGrey, height: 1.4),
+                        ),
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                        onPressed: () => Navigator.push(context,
+                            MaterialPageRoute(builder: (_) => const LegalHubScreen())),
+                        child: const Text('View', style: TextStyle(fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
               ],
             ),
       bottomNavigationBar: empty
