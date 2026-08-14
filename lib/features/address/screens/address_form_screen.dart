@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
 import '../models/address_model.dart';
 import '../providers/address_provider.dart';
+import 'map_picker_screen.dart';
 
 /// Add or edit an address. Pass [existing] to edit.
 class AddressFormScreen extends ConsumerStatefulWidget {
@@ -27,6 +28,8 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
   late String _type;
   late bool _isDefault;
   bool _saving = false;
+  double? _latitude;
+  double? _longitude;
 
   bool get _isEdit => widget.existing != null;
 
@@ -43,6 +46,8 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
     _pincode = TextEditingController(text: a?.pincode ?? '');
     _type = a?.type ?? 'HOME';
     _isDefault = a?.isDefault ?? false;
+    _latitude = a?.latitude;
+    _longitude = a?.longitude;
   }
 
   @override
@@ -51,6 +56,38 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _openMapPicker() async {
+    final result = await Navigator.push<MapPickerResult>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => MapPickerScreen(
+          initialLat: _latitude,
+          initialLng: _longitude,
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      _latitude = result.latitude;
+      _longitude = result.longitude;
+      if (result.addressLine1 != null && result.addressLine1!.isNotEmpty) {
+        _line1.text = result.addressLine1!;
+      }
+      if (result.addressLine2 != null && result.addressLine2!.isNotEmpty) {
+        _line2.text = result.addressLine2!;
+      }
+      if (result.city != null && result.city!.isNotEmpty) {
+        _city.text = result.city!;
+      }
+      if (result.state != null && result.state!.isNotEmpty) {
+        _state.text = result.state!;
+      }
+      if (result.pincode != null && result.pincode!.isNotEmpty) {
+        _pincode.text = result.pincode!;
+      }
+    });
   }
 
   Future<void> _save() async {
@@ -66,6 +103,8 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
       'pincode': _pincode.text.trim(),
       'isDefault': _isDefault,
       'type': _type,
+      if (_latitude != null) 'latitude': _latitude,
+      if (_longitude != null) 'longitude': _longitude,
     };
     try {
       final notifier = ref.read(addressProvider.notifier);
@@ -99,6 +138,27 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // ── Map picker button ──
+            Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              width: double.infinity,
+              height: 52,
+              child: OutlinedButton.icon(
+                icon: Icon(Icons.map_outlined, color: AppColors.primary),
+                label: Text(
+                  _latitude != null ? 'Location set — tap to change' : 'Pick location on map',
+                  style: TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: AppColors.primary),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: _openMapPicker,
+              ),
+            ),
             _field(_name, 'Full name', textCap: TextCapitalization.words),
             _field(_phone, 'Phone number',
                 keyboard: TextInputType.phone,

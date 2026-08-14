@@ -9,12 +9,12 @@
 class BusinessInfo {
   static const appName       = 'Valley Rush';
   static const legalName     = 'Valley Rush';
-  static const supportEmail  = 'rushvalley07@gmail.com';
-  static const supportPhone  = '+91 86818 49494';
-  static const addressLine1  = 'Valley Rush';
-  static const addressLine2  = 'Chennai, Tamil Nadu, India';
+  static const supportEmail  = 'azu94378@gmail.com';
+  static const supportPhone  = '+91 7006 501910';
+  static const addressLine1  = 'Kashmir bandipora';
+  static const addressLine2  = 'India Kashmir-193502';
   static const supportHours  = 'Monday to Saturday, 9:00 AM – 7:00 PM IST';
-  static const lastUpdated   = '14 August 2026';
+  static const lastUpdated   = '12 August 2026';
 }
 
 class PolicyDoc {

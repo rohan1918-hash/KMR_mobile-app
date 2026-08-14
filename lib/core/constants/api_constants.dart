@@ -1,7 +1,7 @@
 class ApiConstants {
   ApiConstants._();
 
-  static const String baseUrl = 'http://54.146.184.255:8080';
+  static const String baseUrl = 'http://54.158.149.107:8080';
 
   // ── Auth ─────────────────────────────────────────────────────
   static const String register  = '/api/auth/register';

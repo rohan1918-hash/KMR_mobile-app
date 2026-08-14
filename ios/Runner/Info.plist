@@ -66,6 +66,10 @@
 			<string>UIInterfaceOrientationLandscapeLeft</string>
 			<string>UIInterfaceOrientationLandscapeRight</string>
 		</array>
+		<key>NSLocationWhenInUseUsageDescription</key>
+		<string>Valley Rush uses your location to set your delivery address and show nearby shops.</string>
+		<key>NSLocationAlwaysUsageDescription</key>
+		<string>Valley Rush uses your location to set your delivery address.</string>
 		<key>UIStatusBarHidden</key>
 		<true/>
 		<key>UIViewControllerBasedStatusBarAppearance</key>

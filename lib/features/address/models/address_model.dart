@@ -9,6 +9,8 @@ class AddressModel {
   final String pincode;
   final bool isDefault;
   final String type; // HOME | WORK | OTHER
+  final double? latitude;
+  final double? longitude;
 
   const AddressModel({
     required this.id,
@@ -21,6 +23,8 @@ class AddressModel {
     required this.pincode,
     required this.isDefault,
     required this.type,
+    this.latitude,
+    this.longitude,
   });
 
   factory AddressModel.fromJson(Map<String, dynamic> j) => AddressModel(
@@ -34,6 +38,8 @@ class AddressModel {
         pincode: j['pincode'] as String,
         isDefault: j['isDefault'] as bool? ?? false,
         type: j['type'] as String? ?? 'HOME',
+        latitude: (j['latitude'] as num?)?.toDouble(),
+        longitude: (j['longitude'] as num?)?.toDouble(),
       );
 
   /// Single-line summary for compact display.
