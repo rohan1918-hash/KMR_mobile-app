@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../../../core/theme/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -57,8 +60,16 @@ class OrderDetailScreen extends ConsumerWidget {
         data: (o) => ListView(
           padding: const EdgeInsets.all(12),
           children: [
+            // While the order is moving, refresh quietly so status and the
+            // delivery code appear without the customer pulling to refresh.
+            if (const ['PLACED', 'CONFIRMED', 'SHIPPED', 'OUT_FOR_DELIVERY'].contains(o.status))
+              _AutoRefresh(onTick: () => ref.invalidate(orderDetailProvider(orderId))),
             _header(o),
             const SizedBox(height: 12),
+            if (o.status == 'OUT_FOR_DELIVERY' && o.deliveryOtp != null) ...[
+              _DeliveryCode(code: o.deliveryOtp!),
+              const SizedBox(height: 12),
+            ],
             if (o.hasActiveDelivery) ...[
               _card('Live Tracking', LiveTrackingCard(
                 orderId: o.id,
@@ -616,4 +627,55 @@ class _CancelledBanner extends StatelessWidget {
       ),
     ]);
   }
+}
+
+/// The code the rider needs to complete delivery. Share it only at the door.
+class _DeliveryCode extends StatelessWidget {
+  final String code;
+  const _DeliveryCode({required this.code});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(gradient: Brand.hero, borderRadius: BorderRadius.circular(16)),
+        child: Row(children: [
+          const Icon(Icons.lock_outline_rounded, color: Colors.white, size: 28),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Delivery code', style: TextStyle(color: Colors.white70, fontSize: 13)),
+              Text(code,
+                  semanticsLabel: code.split('').join(' '),
+                  style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 8)),
+              const Text('Give this to your delivery partner only when you have your order.',
+                  style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.3)),
+            ]),
+          ),
+        ]),
+      );
+}
+
+class _AutoRefresh extends StatefulWidget {
+  final VoidCallback onTick;
+  const _AutoRefresh({required this.onTick});
+  @override
+  State<_AutoRefresh> createState() => _AutoRefreshState();
+}
+
+class _AutoRefreshState extends State<_AutoRefresh> {
+  Timer? _t;
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 20), (_) => widget.onTick());
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
