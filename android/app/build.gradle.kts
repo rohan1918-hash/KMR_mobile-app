@@ -30,7 +30,6 @@ android {
 
     defaultConfig {
         applicationId = "com.valleyrush.customer"
-        // Razorpay checkout requires minSdk 21+.
         minSdk = maxOf(flutter.minSdkVersion, 21)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

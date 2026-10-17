@@ -1,7 +1,9 @@
 class ApiConstants {
   ApiConstants._();
 
-  static const String baseUrl = 'http://54.158.149.107:8080';
+  /// Production API over HTTPS. For a local/staging build:
+  ///   flutter run --dart-define=API_BASE=http://<host>:8080
+  static const String baseUrl = String.fromEnvironment('API_BASE', defaultValue: 'https://api.valleyrush.shop');
 
   // ── Auth ─────────────────────────────────────────────────────
   static const String register  = '/api/auth/register';

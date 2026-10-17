@@ -76,13 +76,12 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        backgroundColor: AppColors.dark,
         titleSpacing: 0,
         title: Container(
           height: 38,
           margin: const EdgeInsets.only(right: 12),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.textDark,
             borderRadius: BorderRadius.circular(6),
           ),
           child: TextField(
@@ -313,8 +312,8 @@ class _GridSkeleton extends StatelessWidget {
   const _GridSkeleton();
   @override
   Widget build(BuildContext context) => Shimmer.fromColors(
-        baseColor: const Color(0xFFE0E0E0),
-        highlightColor: const Color(0xFFF5F5F5),
+        baseColor: AppColors.border,
+        highlightColor: AppColors.fill,
         child: GridView.builder(
           padding: const EdgeInsets.all(10),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(

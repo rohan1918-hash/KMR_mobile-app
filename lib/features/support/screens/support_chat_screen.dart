@@ -85,7 +85,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FA),
+      backgroundColor: AppColors.surface,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -137,7 +137,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
                 decoration: InputDecoration(
                   hintText: 'Type your message…',
                   filled: true,
-                  fillColor: const Color(0xFFF1F3F5),
+                  fillColor: AppColors.surface,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
@@ -213,7 +213,7 @@ class _SystemNote extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: const Color(0xFFEFF3F8),
+          color: AppColors.fill,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Text(text,

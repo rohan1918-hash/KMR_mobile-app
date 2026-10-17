@@ -48,6 +48,12 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
     _isDefault = a?.isDefault ?? false;
     _latitude = a?.latitude;
     _longitude = a?.longitude;
+    // New address: start on the map so every address gets an exact delivery pin.
+    if (!_isEdit) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openMapPicker();
+      });
+    }
   }
 
   @override
@@ -129,9 +135,8 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        backgroundColor: AppColors.dark,
         title: Text(_isEdit ? 'Edit Address' : 'Add Address',
-            style: const TextStyle(color: Colors.white, fontSize: 18)),
+            style: const TextStyle(color: AppColors.textDark, fontSize: 18)),
       ),
       body: Form(
         key: _formKey,

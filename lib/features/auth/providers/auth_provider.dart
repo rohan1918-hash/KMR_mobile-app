@@ -4,20 +4,57 @@ import '../models/auth_models.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/storage/token_storage.dart';
+import '../../../core/network/api_error.dart';
 import '../../notifications/services/notification_service.dart';
 
 class AuthNotifier extends AsyncNotifier<AuthUser?> {
+  /// Message for the login screen after a session ended (shown once).
+  String? endedMessage;
+
   @override
   Future<AuthUser?> build() async {
     final token = await TokenStorage.getToken();
     if (token == null) return null;
     final user = await TokenStorage.getUser();
     if (user['email'] == null) return null;
+    final expiry = await TokenStorage.expiresAt();
+    if (expiry != null && expiry.isBefore(DateTime.now().toUtc())) {
+      await TokenStorage.clear();
+      endedMessage = 'Your session has expired. Please sign in again.';
+      return null;
+    }
+    // Renew the session in the background: active users stay signed in.
+    Future.microtask(refreshSession);
     return AuthUser(
       name:  user['name']  ?? '',
       email: user['email'] ?? '',
       role:  user['role']  ?? 'CUSTOMER',
     );
+  }
+
+  /// Slide the session forward (server gives a fresh 30-day token). Called at
+  /// launch and when the app returns to the foreground. Offline? Try later.
+  /// A 401 here is handled by the API client (signs out to the login screen).
+  Future<void> refreshSession({bool force = false}) async {
+    if (await TokenStorage.getToken() == null) return;
+    final last = await TokenStorage.lastRefreshed();
+    if (!force && last != null && DateTime.now().toUtc().difference(last) < const Duration(hours: 6)) return;
+    try {
+      final res = await ApiClient.dio.post('/api/auth/refresh');
+      final auth = AuthResponse.fromJson(res.data as Map<String, dynamic>);
+      await TokenStorage.updateToken(auth.token, auth.expiresAt);
+    } catch (_) {
+      // Network trouble: keep the current session and retry next time.
+    }
+  }
+
+  /// The server ended the session. Clear everything local; the app shell
+  /// navigates to the login screen and shows [message].
+  Future<void> sessionEnded(String message) async {
+    endedMessage = message;
+    await NotificationService.clear();
+    await TokenStorage.clear();
+    state = const AsyncValue.data(null);
   }
 
   // ── OTP ──────────────────────────────────────────────────────
@@ -90,7 +127,7 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
   // ── Auth ─────────────────────────────────────────────────────
 
   Future<void> register(
-      String name, String email, String password, String phone) async {
+      String name, String email, String password, String phone, {bool acceptTerms = false}) async {
     state = const AsyncValue.loading();
     try {
       final res = await ApiClient.dio.post(ApiConstants.register, data: {
@@ -98,6 +135,7 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
         'email':    email,
         'password': password,
         'phone':    phone,
+        'acceptTerms': acceptTerms,
       });
       final auth = AuthResponse.fromJson(res.data as Map<String, dynamic>);
       await TokenStorage.save(
@@ -105,7 +143,9 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
         name:  auth.name,
         email: auth.email,
         role:  auth.role,
+        expiresAt: auth.expiresAt,
       );
+      endedMessage = null;
       state = AsyncValue.data(
           AuthUser(name: auth.name, email: auth.email, role: auth.role));
       NotificationService.syncToken();
@@ -129,7 +169,9 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
         name:  auth.name,
         email: auth.email,
         role:  auth.role,
+        expiresAt: auth.expiresAt,
       );
+      endedMessage = null;
       state = AsyncValue.data(
           AuthUser(name: auth.name, email: auth.email, role: auth.role));
       NotificationService.syncToken();
@@ -157,22 +199,7 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
 
   // ── Helpers ──────────────────────────────────────────────────
 
-  String _parseError(DioException e) {
-    if (e.response?.data is Map) {
-      return (e.response!.data['message'] ??
-              e.response!.data['error'] ??
-              'Something went wrong')
-          .toString();
-    }
-    if (e.type == DioExceptionType.connectionTimeout ||
-        e.type == DioExceptionType.receiveTimeout) {
-      return 'Connection timed out. Check your network.';
-    }
-    if (e.type == DioExceptionType.connectionError) {
-      return 'Cannot reach server. Is it running?';
-    }
-    return e.message ?? 'Something went wrong';
-  }
+  String _parseError(DioException e) => apiMessage(e);
 }
 
 final authProvider =

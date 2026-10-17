@@ -55,9 +55,8 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        backgroundColor: AppColors.dark,
         title: const Text('Edit Profile',
-            style: TextStyle(color: Colors.white, fontSize: 18)),
+            style: TextStyle(color: AppColors.textDark, fontSize: 18)),
       ),
       body: async.when(
         loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
@@ -143,7 +142,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
           initialValue: value,
           enabled: false,
           decoration: InputDecoration(
-              labelText: label, filled: true, fillColor: const Color(0xFFEFEFEF)),
+              labelText: label, filled: true, fillColor: AppColors.fill),
         ),
       );
 }

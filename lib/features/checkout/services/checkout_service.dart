@@ -1,50 +1,63 @@
-import '../../../core/network/api_client.dart';
 import '../../../core/constants/api_constants.dart';
+import '../../../core/network/api_client.dart';
 import '../../orders/models/order_model.dart';
 import '../models/coupon_models.dart';
 
-/// Thin API layer for placing an order and confirming its payment.
+/// Retry details for a checkout whose payment failed or was abandoned.
+class PaymentRetry {
+  final String gateway;
+  final String environment;
+  final String gatewayOrderId;
+  final String paymentSessionId;
+  final double amountPayable;
+  const PaymentRetry(this.gateway, this.environment, this.gatewayOrderId, this.paymentSessionId, this.amountPayable);
+}
+
+/// API layer for checkout: coupons, placing the order, confirming payment.
 class CheckoutService {
   const CheckoutService._();
 
-  /// Preview a coupon against the current cart total.
   static Future<CouponResult> previewCoupon(String code, double cartTotal) async {
-    final res = await ApiClient.dio.post('${ApiConstants.coupons}/apply',
-        data: {'code': code, 'cartTotal': cartTotal});
+    final res = await ApiClient.dio.post('${ApiConstants.coupons}/apply', data: {'code': code, 'cartTotal': cartTotal});
     return CouponResult.fromJson(res.data as Map<String, dynamic>);
   }
 
-  /// Offers the user can currently apply.
   static Future<List<AvailableCoupon>> availableCoupons() async {
     final res = await ApiClient.dio.get(ApiConstants.coupons);
-    return (res.data as List)
-        .map((e) => AvailableCoupon.fromJson(e as Map<String, dynamic>))
-        .toList();
+    return (res.data as List).map((e) => AvailableCoupon.fromJson(e as Map<String, dynamic>)).toList();
   }
 
-  /// POST /api/orders — creates the order from the current cart.
+  /// POST /api/orders — splits the cart into one order per shop.
   static Future<PlaceOrderResult> placeOrder({
     required int addressId,
     required String paymentMethod, // COD | ONLINE
     String? couponCode,
+    String? note,
   }) async {
     final res = await ApiClient.dio.post(ApiConstants.orders, data: {
       'addressId': addressId,
       'paymentMethod': paymentMethod,
       if (couponCode != null && couponCode.isNotEmpty) 'couponCode': couponCode,
+      if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
     });
     return PlaceOrderResult.fromJson(res.data as Map<String, dynamic>);
   }
 
-  /// POST /api/orders/{id}/payment/verify — confirm an online payment.
-  static Future<void> verifyPayment(
-    int orderId, {
-    required String razorpayPaymentId,
-    String? razorpaySignature,
-  }) async {
-    await ApiClient.dio.post('${ApiConstants.orders}/$orderId/payment/verify', data: {
-      'razorpayPaymentId': razorpayPaymentId,
-      'razorpaySignature': razorpaySignature,
-    });
+  /// Server re-checks with Cashfree. Returns PAID | PENDING | FAILED.
+  static Future<String> verify(String checkoutRef) async {
+    final res = await ApiClient.dio.post('${ApiConstants.orders}/checkout/$checkoutRef/verify');
+    return ((res.data as Map)['paymentStatus'] ?? 'PENDING').toString();
+  }
+
+  static Future<PaymentRetry> retryPayment(String checkoutRef) async {
+    final res = await ApiClient.dio.post('${ApiConstants.orders}/checkout/$checkoutRef/retry-payment');
+    final j = res.data as Map<String, dynamic>;
+    return PaymentRetry(
+      (j['gateway'] ?? 'DEV').toString(),
+      (j['environment'] ?? 'DEV').toString(),
+      (j['gatewayOrderId'] ?? '').toString(),
+      (j['paymentSessionId'] ?? '').toString(),
+      (j['amountPayable'] as num? ?? 0).toDouble(),
+    );
   }
 }

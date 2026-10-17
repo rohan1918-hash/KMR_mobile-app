@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../models/order_model.dart';
+import '../../../core/theme/brand.dart';
+import '../../../core/widgets/brand_widgets.dart';
 import '../providers/orders_provider.dart';
 import 'order_detail_screen.dart';
 
@@ -20,7 +22,7 @@ final _rupee = NumberFormat('#,##,##0', 'en_IN');
     case 'OUT_FOR_DELIVERY':
       return (label: 'Out for delivery', color: AppColors.blue);
     case 'SHIPPED':
-      return (label: 'Shipped', color: AppColors.blue);
+      return (label: 'Packed', color: AppColors.blue);
     case 'CONFIRMED':
       return (label: 'Confirmed', color: AppColors.primary);
     default:
@@ -38,9 +40,8 @@ class OrdersScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        backgroundColor: AppColors.dark,
         title: const Text('My Orders',
-            style: TextStyle(color: Colors.white, fontSize: 18)),
+            style: TextStyle(color: AppColors.textDark, fontSize: 18)),
       ),
       body: async.when(
         loading: () =>
@@ -81,99 +82,54 @@ class _OrderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chip = statusChip(order.status);
-    final date = order.createdAt != null
-        ? DateFormat('d MMM yyyy').format(DateTime.parse(order.createdAt!).toLocal())
-        : '';
-
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: order.id)),
+    final date = order.createdAt == null
+        ? ''
+        : DateFormat('d MMM yyyy, h:mm a').format(DateTime.parse(order.createdAt!).toLocal());
+    final awaitingPayment = order.paymentMethod == 'ONLINE' &&
+        order.status == 'PLACED' && (order.paymentStatus == 'PENDING' || order.paymentStatus == 'FAILED');
+    return AppCard(
+      padding: const EdgeInsets.all(12),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: order.id))),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: 64,
+          height: 64,
+          decoration: BoxDecoration(color: AppColors.fill, borderRadius: BorderRadius.circular(12)),
+          clipBehavior: Clip.antiAlias,
+          child: order.firstItemImage == null
+              ? const Icon(Icons.shopping_bag_outlined, color: AppColors.primary)
+              : CachedNetworkImage(imageUrl: order.firstItemImage!, fit: BoxFit.cover,
+                  errorWidget: (_, _, _) => const Icon(Icons.shopping_bag_outlined, color: AppColors.primary)),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: _thumb(order.firstItemImage),
-              ),
-              const SizedBox(width: 12),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: chip.color.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                          child: Text(chip.label,
-                              style: TextStyle(
-                                  fontSize: 10,
-                                  color: chip.color,
-                                  fontWeight: FontWeight.w700)),
-                        ),
-                        const Spacer(),
-                        Text(date,
-                            style: const TextStyle(
-                                fontSize: 11, color: AppColors.textGrey)),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text('Order #${order.orderNumber}',
-                        style: const TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${order.itemCount} item${order.itemCount == 1 ? '' : 's'} · ${order.paymentMethod == 'COD' ? 'Cash on Delivery' : 'Paid online'}',
-                      style: const TextStyle(fontSize: 12, color: AppColors.textGrey),
-                    ),
-                    const SizedBox(height: 4),
-                    Text('₹${_rupee.format(order.totalAmount.round())}',
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w800)),
-                  ],
-                ),
+                child: Text(order.shopName ?? 'Order #${order.orderNumber}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
               ),
-              const Icon(Icons.chevron_right, color: AppColors.textGrey),
-            ],
-          ),
+              Text('₹${_rupee.format(order.totalAmount.round())}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            ]),
+            const SizedBox(height: 2),
+            Text('#${order.orderNumber} · ${order.itemCount} item${order.itemCount == 1 ? '' : 's'}',
+                style: const TextStyle(fontSize: 12, color: AppColors.textGrey)),
+            Text(date, style: const TextStyle(fontSize: 12, color: AppColors.textGrey)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              if (awaitingPayment)
+                const StatusPill(label: 'Payment due', fg: Brand.warning, bg: Brand.warningBg, icon: Icons.schedule_rounded)
+              else
+                StatusPill.forOrder(order.status),
+              if (order.refundStatus == 'PENDING')
+                const StatusPill(label: 'Refund in progress', fg: Brand.info, bg: Brand.infoBg)
+              else if (order.refundStatus == 'SUCCESS')
+                const StatusPill(label: 'Refunded', fg: Brand.success, bg: Brand.successBg),
+            ]),
+          ]),
         ),
-      ),
-    );
-  }
-
-  Widget _thumb(String? url) {
-    const size = 56.0;
-    if (url == null || url.isEmpty) {
-      return Container(
-        width: size,
-        height: size,
-        color: const Color(0xFFF5F5F5),
-        child: const Icon(Icons.inventory_2_outlined, color: Color(0xFFCCCCCC)),
-      );
-    }
-    return CachedNetworkImage(
-      imageUrl: url,
-      width: size,
-      height: size,
-      fit: BoxFit.cover,
-      placeholder: (_, _) => Container(width: size, height: size, color: const Color(0xFFF0F0F0)),
-      errorWidget: (_, _, _) => Container(
-        width: size,
-        height: size,
-        color: const Color(0xFFF5F5F5),
-        child: const Icon(Icons.image_outlined, color: Color(0xFFCCCCCC)),
-      ),
+      ]),
     );
   }
 }

@@ -41,10 +41,15 @@ class OrderDetailNotifier
     return OrderDetail.fromJson(res.data as Map<String, dynamic>);
   }
 
-  Future<void> cancel() async {
+  Future<void> cancel(String reason) async {
     final id = arg;
-    final res = await ApiClient.dio.post('${ApiConstants.orders}/$id/cancel');
+    final res = await ApiClient.dio.post('${ApiConstants.orders}/$id/cancel', data: {'reason': reason});
     state = AsyncValue.data(OrderDetail.fromJson(res.data as Map<String, dynamic>));
+    ref.invalidate(ordersProvider);
+  }
+
+  Future<void> reload() async {
+    state = AsyncValue.data(await _fetch(arg));
     ref.invalidate(ordersProvider);
   }
 }

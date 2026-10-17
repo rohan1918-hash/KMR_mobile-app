@@ -1,347 +1,353 @@
+import '../../../core/network/api_error.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 
-import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/brand.dart';
+import '../../../core/widgets/brand_widgets.dart';
+import '../../address/providers/address_provider.dart';
+import '../../address/screens/address_list_screen.dart';
 import '../../auth/models/home_model.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../auth/providers/home_provider.dart';
 import '../../cart/providers/cart_provider.dart';
 import '../../cart/screens/cart_screen.dart';
+import '../../notifications/screens/notifications_screen.dart';
+import '../../profile/screens/profile_screen.dart';
+import '../../search/models/product_query.dart';
+import '../../wishlist/screens/wishlist_screen.dart';
 import '../widgets/banner_slider.dart';
 import '../widgets/category_grid.dart';
 import '../widgets/product_card.dart';
-import '../../search/models/product_query.dart';
-import '../../wishlist/screens/wishlist_screen.dart';
-import '../../orders/screens/orders_screen.dart';
-import '../../address/screens/address_list_screen.dart';
-import '../../profile/screens/profile_edit_screen.dart';
-import '../../legal/screens/legal_hub_screen.dart';
-import '../../legal/screens/contact_us_screen.dart';
 import 'categories_screen.dart';
 
-// ── Root shell ────────────────────────────────────────────────────────────────
+/// Which bottom tab is showing (other screens can switch it, e.g. "See All").
+final homeTabProvider = StateProvider<int>((ref) => 0);
 
-class HomeScreen extends ConsumerStatefulWidget {
+// ── Root shell: Home · Categories · Cart · Profile ───────────────────────────
+
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
-  @override
-  ConsumerState<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends ConsumerState<HomeScreen> {
-  int _tab = 0;
-
-  static const _tabs = [
-    _HomeTab(),
-    CategoriesScreen(),
-    WishlistScreen(),
-    CartScreen(),
-    _AccountTab(),
-  ];
+  static const _tabs = [_HomeTab(), CategoriesScreen(), CartScreen(), ProfileScreen()];
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.surface,
-      body: IndexedStack(index: _tab, children: _tabs),
-      bottomNavigationBar: BottomNavigationBar(
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.white,
-        selectedItemColor: AppColors.primary,
-        unselectedItemColor: AppColors.textGrey,
-        selectedFontSize: 11,
-        unselectedFontSize: 11,
-        currentIndex: _tab,
-        elevation: 8,
-        items: const [
-          BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home),
-              label: 'Home'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.category_outlined),
-              activeIcon: Icon(Icons.category),
-              label: 'Categories'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.favorite_outline),
-              activeIcon: Icon(Icons.favorite),
-              label: 'Wishlist'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.shopping_cart_outlined),
-              activeIcon: Icon(Icons.shopping_cart),
-              label: 'Cart'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              activeIcon: Icon(Icons.person),
-              label: 'Account'),
-        ],
-        onTap: (i) => setState(() => _tab = i),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tab = ref.watch(homeTabProvider);
+    final cartCount = ref.watch(cartCountProvider);
+    return PopScope(
+      // Back on another tab returns Home instead of leaving the app.
+      canPop: tab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) ref.read(homeTabProvider.notifier).state = 0;
+      },
+      child: Scaffold(
+        body: IndexedStack(index: tab, children: _tabs),
+        bottomNavigationBar: Container(
+          decoration: const BoxDecoration(border: Border(top: BorderSide(color: Brand.line))),
+          child: NavigationBar(
+            selectedIndex: tab,
+            onDestinationSelected: (i) => ref.read(homeTabProvider.notifier).state = i,
+            destinations: [
+              const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
+              const NavigationDestination(
+                  icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded), label: 'Categories'),
+              NavigationDestination(
+                icon: Badge(
+                  isLabelVisible: cartCount > 0,
+                  backgroundColor: Brand.violet,
+                  label: Text(cartCount > 9 ? '9+' : '$cartCount'),
+                  child: const Icon(Icons.shopping_cart_outlined),
+                ),
+                selectedIcon: Badge(
+                  isLabelVisible: cartCount > 0,
+                  backgroundColor: Brand.violet,
+                  label: Text(cartCount > 9 ? '9+' : '$cartCount'),
+                  child: const Icon(Icons.shopping_cart_rounded),
+                ),
+                label: 'Cart',
+              ),
+              const NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Profile'),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
 
-// ── Home feed tab ─────────────────────────────────────────────────────────────
+// ── Home feed ─────────────────────────────────────────────────────────────────
 
 class _HomeTab extends ConsumerWidget {
   const _HomeTab();
 
+  void _openQuery(BuildContext context, ProductQuery q) => context.push('/search', extra: q);
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final homeAsync = ref.watch(homeProvider);
+    final signedIn = ref.watch(authProvider).value != null;
 
-    return homeAsync.when(
-      loading: () => const _HomeSkeleton(),
-      error: (e, _) => _ErrorView(
-          message: e.toString(),
-          onRetry: () => ref.invalidate(homeProvider)),
-      data: (home) => RefreshIndicator(
-        color: AppColors.primary,
-        onRefresh: () => ref.read(homeProvider.notifier).refresh(),
-        child: CustomScrollView(
-          slivers: [
-            // ── App Bar ─────────────────────────────────────────
-            SliverAppBar(
-              pinned: true,
-              backgroundColor: AppColors.dark,
-              elevation: 0,
-              title: GestureDetector(
-                onTap: () => context.push('/search'),
-                child: Container(
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Row(
-                    children: [
-                      SizedBox(width: 10),
-                      Icon(Icons.search, color: AppColors.textGrey, size: 18),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Search Valley Rush',
-                          style: TextStyle(
-                              color: AppColors.textGrey, fontSize: 13),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                Consumer(builder: (context, ref, _) {
-                  final count = ref.watch(cartCountProvider);
-                  return Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      IconButton(
-                        tooltip: 'Cart',
-                        icon: const Icon(Icons.shopping_cart_outlined,
-                            color: Colors.white),
-                        onPressed: () => context.push('/cart'),
-                      ),
-                      if (count > 0)
-                        Positioned(
-                          top: 6, right: 6,
-                          child: Container(
-                            padding: const EdgeInsets.all(2),
-                            decoration: const BoxDecoration(
-                              color: AppColors.primary,
-                              shape: BoxShape.circle,
-                            ),
-                            constraints: const BoxConstraints(
-                                minWidth: 16, minHeight: 16),
-                            child: Text(
-                              count > 9 ? '9+' : '$count',
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                  color: Colors.black,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        ),
-                    ],
-                  );
-                }),
-              ],
-              bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(30),
-                child: Container(
-                  color: AppColors.dark.withValues(alpha: 0.9),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                    children: [
-                      const Icon(Icons.location_on_outlined,
-                          color: Colors.white70, size: 14),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          home.greeting,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 12),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        bottom: false,
+        child: homeAsync.when(
+          loading: () => const _HomeSkeleton(),
+          error: (e, _) => EmptyState(
+            icon: isOffline(e) ? Icons.wifi_off_rounded : Icons.storefront_outlined,
+            title: "Couldn't load the store",
+            message: apiMessage(e),
+            actionLabel: 'Retry',
+            onAction: () => ref.invalidate(homeProvider),
+          ),
+          data: (home) => RefreshIndicator(
+            color: Brand.violet,
+            onRefresh: () => ref.read(homeProvider.notifier).refresh(),
+            child: CustomScrollView(slivers: [
+              SliverToBoxAdapter(child: _TopBar(signedIn: signedIn)),
+              SliverPersistentHeader(pinned: true, delegate: _SearchHeader()),
+              if (signedIn) const SliverToBoxAdapter(child: _DeliverTo()),
 
-            // ── Banners ──────────────────────────────────────────
-            if (home.banners.isNotEmpty)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 10, bottom: 6),
-                  child: HomeBannerSlider(banners: home.banners),
-                ),
-              ),
-
-            // ── Categories strip ──────────────────────────────────
-            if (home.categories.isNotEmpty) ...[
-              const _SectionHeader(title: 'Shop by Category'),
-              SliverToBoxAdapter(
-                child: CategoryChipRow(
-                  categories: home.categories,
-                  onTap: (cat) => context.push('/search',
-                      extra: ProductQuery(categoryId: cat.id, title: cat.name)),
-                ),
-              ),
-            ],
-
-            // ── Recently viewed (personalised) ───────────────────
-            if (home.recentlyViewed.isNotEmpty) ...[
-              const _SectionHeader(title: '🕘 Recently Viewed'),
-              SliverToBoxAdapter(
-                child: _HorizontalProductList(products: home.recentlyViewed),
-              ),
-            ],
-
-            // ── Deals of the Day ─────────────────────────────────
-            if (home.dealsOfTheDay.isNotEmpty) ...[
-              const _SectionHeader(title: '⚡ Deals of the Day'),
-              SliverToBoxAdapter(
-                child: _HorizontalProductList(products: home.dealsOfTheDay),
-              ),
-            ],
-
-            // ── Featured ─────────────────────────────────────────
-            if (home.featured.isNotEmpty) ...[
-              const _SectionHeader(title: '⭐ Featured Products'),
-              SliverToBoxAdapter(
-                child: _HorizontalProductList(products: home.featured),
-              ),
-            ],
-
-            // ── New arrivals ──────────────────────────────────────
-            if (home.newArrivals.isNotEmpty) ...[
-              const _SectionHeader(title: '🆕 New Arrivals'),
-              SliverToBoxAdapter(
-                child: _HorizontalProductList(products: home.newArrivals),
-              ),
-            ],
-
-            // ── Top selling ───────────────────────────────────────
-            if (home.topSelling.isNotEmpty) ...[
-              const _SectionHeader(title: '🔥 Top Selling'),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                sliver: SliverGrid(
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
-                    mainAxisExtent: 260,
-                  ),
-                  delegate: SliverChildBuilderDelegate(
-                    (_, i) => ProductGridCard(
-                      product: home.topSelling[i],
-                      onTap: () => context.push('/product/${home.topSelling[i].id}'),
+              if (home.banners.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: HomeBannerSlider(
+                      banners: home.banners,
+                      onTap: (_) => _openQuery(context, const ProductQuery(title: 'Deals for you', sort: SortOption.discount)),
                     ),
-                    childCount: home.topSelling.length,
                   ),
                 ),
-              ),
-            ],
 
-            // ── Most ordered (real order aggregate) ───────────────
-            if (home.mostOrdered.isNotEmpty) ...[
-              const _SectionHeader(title: '🏆 Most Ordered'),
-              SliverToBoxAdapter(
-                child: _HorizontalProductList(products: home.mostOrdered),
-              ),
-            ],
+              if (home.categories.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: SectionHeader(
+                    title: 'Shop by category',
+                    onSeeAll: () => ref.read(homeTabProvider.notifier).state = 1,
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: CategoryChipRow(
+                    categories: home.categories,
+                    onTap: (cat) => _openQuery(context, ProductQuery(categoryId: cat.id, title: cat.name)),
+                  ),
+                ),
+              ],
 
-            // ── Most viewed ───────────────────────────────────────
-            if (home.mostViewed.isNotEmpty) ...[
-              const _SectionHeader(title: '👀 Most Viewed'),
-              SliverToBoxAdapter(
-                child: _HorizontalProductList(products: home.mostViewed),
-              ),
-            ],
+              ..._rail(context, 'Recently viewed', home.recentlyViewed, null),
+              ..._rail(context, 'Trending now', home.dealsOfTheDay,
+                  const ProductQuery(title: 'Trending now', sort: SortOption.discount)),
+              ..._rail(context, 'Featured', home.featured, null),
+              ..._rail(context, 'New arrivals', home.newArrivals,
+                  const ProductQuery(title: 'New arrivals', sort: SortOption.newest)),
 
-            // ── Recommended for you ───────────────────────────────
-            if (home.recommended.isNotEmpty) ...[
-              const _SectionHeader(title: '💡 Recommended for You'),
-              SliverToBoxAdapter(
-                child: _HorizontalProductList(products: home.recommended),
-              ),
-            ],
+              if (home.topSelling.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: SectionHeader(
+                    title: 'Top selling',
+                    onSeeAll: () => _openQuery(context, const ProductQuery(title: 'Top selling', sort: SortOption.popularity)),
+                  ),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  sliver: SliverGrid(
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                      mainAxisExtent: 262,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (_, i) => ProductGridCard(
+                        product: home.topSelling[i],
+                        onTap: () => context.push('/product/${home.topSelling[i].id}'),
+                      ),
+                      childCount: home.topSelling.length,
+                    ),
+                  ),
+                ),
+              ],
 
-            const SliverToBoxAdapter(child: SizedBox(height: 24)),
-          ],
+              ..._rail(context, 'Most ordered', home.mostOrdered, null),
+              ..._rail(context, 'Recommended for you', home.recommended, null),
+
+              const SliverToBoxAdapter(child: _Promises()),
+              const SliverToBoxAdapter(child: SizedBox(height: 28)),
+            ]),
+          ),
         ),
+      ),
+    );
+  }
+
+  List<Widget> _rail(BuildContext context, String title, List<ProductModel> products, ProductQuery? seeAll) {
+    if (products.isEmpty) return const [];
+    return [
+      SliverToBoxAdapter(
+        child: SectionHeader(title: title, onSeeAll: seeAll == null ? null : () => _openQuery(context, seeAll)),
+      ),
+      SliverToBoxAdapter(
+        child: SizedBox(
+          height: 262,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            itemCount: products.length,
+            itemBuilder: (_, i) => ProductCard(
+              product: products[i],
+              onTap: () => context.push('/product/${products[i].id}'),
+            ),
+          ),
+        ),
+      ),
+    ];
+  }
+}
+
+class _TopBar extends ConsumerWidget {
+  final bool signedIn;
+  const _TopBar({required this.signedIn});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final unread = signedIn ? (ref.watch(unreadCountProvider).value ?? 0) : 0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 6, 4),
+      child: Row(children: [
+        const VrLogo(height: 30),
+        const Spacer(),
+        IconButton(
+          tooltip: 'Wishlist',
+          icon: const Icon(Icons.favorite_border_rounded, color: Brand.ink),
+          onPressed: () => signedIn
+              ? Navigator.push(context, MaterialPageRoute(builder: (_) => const WishlistScreen()))
+              : context.push('/login'),
+        ),
+        IconButton(
+          tooltip: 'Notifications',
+          icon: Badge(
+            isLabelVisible: unread > 0,
+            backgroundColor: Brand.violet,
+            label: Text(unread > 9 ? '9+' : '$unread'),
+            child: const Icon(Icons.notifications_none_rounded, color: Brand.ink),
+          ),
+          onPressed: () => signedIn
+              ? Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()))
+              : context.push('/login'),
+        ),
+      ]),
+    );
+  }
+}
+
+class _SearchHeader extends SliverPersistentHeaderDelegate {
+  @override
+  double get minExtent => 62;
+  @override
+  double get maxExtent => 62;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+      child: Material(
+        color: Brand.page,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => context.push('/search'),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Brand.line),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: const Row(children: [
+              Icon(Icons.search_rounded, color: Brand.muted, size: 21),
+              SizedBox(width: 10),
+              Expanded(child: Text('Search for products...', style: TextStyle(color: Brand.faint, fontSize: 14))),
+              Icon(Icons.tune_rounded, color: Brand.violet, size: 20),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) => false;
+}
+
+class _DeliverTo extends ConsumerWidget {
+  const _DeliverTo();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final addresses = ref.watch(addressProvider).value ?? const [];
+    final def = addresses.isEmpty ? null : addresses.firstWhere((a) => a.isDefault, orElse: () => addresses.first);
+    final label = def == null
+        ? 'Add a delivery address'
+        : '${def.type[0]}${def.type.substring(1).toLowerCase()} · ${[def.addressLine2, def.city].whereType<String>().where((s) => s.isNotEmpty).join(', ')}';
+    return InkWell(
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddressListScreen())),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+        child: Row(children: [
+          const Icon(Icons.location_on_rounded, size: 17, color: Brand.violet),
+          const SizedBox(width: 6),
+          const Text('Deliver to ', style: TextStyle(fontSize: 12.5, color: Brand.muted)),
+          Flexible(
+            child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12.5, color: Brand.ink, fontWeight: FontWeight.w600)),
+          ),
+          const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Brand.ink),
+        ]),
       ),
     );
   }
 }
 
-class _HorizontalProductList extends StatelessWidget {
-  final List<ProductModel> products;
-  const _HorizontalProductList({required this.products});
+/// Brand promises strip — Fast Delivery · Secure Payment · Great Deals · 24/7 Support.
+class _Promises extends StatelessWidget {
+  const _Promises();
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 260,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        itemCount: products.length,
-        itemBuilder: (_, i) => ProductCard(
-          product: products[i],
-          onTap: () => context.push('/product/${products[i].id}'),
-        ),
-      ),
+    const items = [
+      (Icons.local_shipping_outlined, 'Fast Delivery', 'At your doorstep'),
+      (Icons.verified_user_outlined, 'Secure Payment', 'Shop with confidence'),
+      (Icons.local_offer_outlined, 'Great Deals', 'Everyday savings'),
+      (Icons.headset_mic_outlined, '24/7 Support', "We're here for you"),
+    ];
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 24, 14, 0),
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+      decoration: BoxDecoration(color: Brand.lavender, borderRadius: BorderRadius.circular(Brand.radiusLg)),
+      child: Row(children: [
+        for (final (icon, title, sub) in items)
+          Expanded(
+            child: Column(children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(13)),
+                child: Icon(icon, color: Brand.violet, size: 21),
+              ),
+              const SizedBox(height: 6),
+              Text(title, textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Brand.ink)),
+              Text(sub, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 9, color: Brand.muted)),
+            ]),
+          ),
+      ]),
     );
   }
-}
-
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  const _SectionHeader({required this.title});
-
-  @override
-  Widget build(BuildContext context) => SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 18, 14, 8),
-          child: Text(
-            title,
-            style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textDark),
-          ),
-        ),
-      );
 }
 
 // ── Loading skeleton ──────────────────────────────────────────────────────────
@@ -351,330 +357,29 @@ class _HomeSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Widget box(double w, double h, {double r = 14}) => Container(
+          width: w,
+          height: h,
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(r)),
+        );
     return Shimmer.fromColors(
-      baseColor: const Color(0xFFE0E0E0),
-      highlightColor: const Color(0xFFF5F5F5),
-      child: SingleChildScrollView(
+      baseColor: Brand.lavender,
+      highlightColor: Colors.white,
+      child: ListView(
         physics: const NeverScrollableScrollPhysics(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // App bar placeholder
-            Container(height: 80, color: Colors.white),
-            const SizedBox(height: 10),
-            // Banner placeholder
-            Container(
-                margin: const EdgeInsets.symmetric(horizontal: 12),
-                height: 180,
-                decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10))),
-            const SizedBox(height: 16),
-            // Category chips
-            SizedBox(
-              height: 56,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                itemCount: 5,
-                itemBuilder: (_, __) => Container(
-                    margin: const EdgeInsets.only(right: 10),
-                    width: 56,
-                    height: 56,
-                    decoration: const BoxDecoration(
-                        color: Colors.white, shape: BoxShape.circle)),
-              ),
-            ),
-            const SizedBox(height: 20),
-            // Product cards row
-            SizedBox(
-              height: 240,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                itemCount: 3,
-                itemBuilder: (_, __) => Container(
-                  margin: const EdgeInsets.only(right: 8),
-                  width: 158,
-                  height: 240,
-                  decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(8)),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Account tab ───────────────────────────────────────────────────────────────
-
-class _AccountTab extends ConsumerWidget {
-  const _AccountTab();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(authProvider).value;
-
-    if (user == null) {
-      // Guest — prompt to sign in.
-      return Scaffold(
-        backgroundColor: AppColors.surface,
-        appBar: AppBar(
-          backgroundColor: AppColors.dark,
-          title: const Text('My Account',
-              style: TextStyle(color: Colors.white, fontSize: 18)),
-        ),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.person_outline, size: 72, color: Colors.grey.shade300),
-                const SizedBox(height: 12),
-                const Text("You're browsing as a guest",
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                const Text('Sign in to shop, track orders, and save your wishlist.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: AppColors.textGrey)),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  height: 46,
-                  child: ElevatedButton(
-                    onPressed: () => context.push('/login'),
-                    child: const Text('Sign in / Create account',
-                        style: TextStyle(fontWeight: FontWeight.w700)),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                // Policies stay reachable without an account.
-                TextButton.icon(
-                  icon: const Icon(Icons.policy_outlined, size: 18),
-                  label: const Text('Legal & Policies'),
-                  style: TextButton.styleFrom(foregroundColor: AppColors.textGrey),
-                  onPressed: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const LegalHubScreen())),
-                ),
-                TextButton.icon(
-                  icon: const Icon(Icons.support_agent_outlined, size: 18),
-                  label: const Text('Contact Us'),
-                  style: TextButton.styleFrom(foregroundColor: AppColors.textGrey),
-                  onPressed: () => Navigator.push(context,
-                      MaterialPageRoute(builder: (_) => const ContactUsScreen())),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        backgroundColor: AppColors.dark,
-        title: const Text('My Account',
-            style: TextStyle(color: Colors.white, fontSize: 18)),
-      ),
-      body: ListView(
+        padding: const EdgeInsets.all(16),
         children: [
-          // Profile header
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 30,
-                  backgroundColor: AppColors.dark,
-                  child: Text(
-                    user.name.isNotEmpty == true
-                        ? user.name[0].toUpperCase()
-                        : '?',
-                    style: const TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(user.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w600)),
-                      Text(user.email,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 13, color: AppColors.textGrey)),
-                      Container(
-                        margin: const EdgeInsets.only(top: 4),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          user.role,
-                          style: const TextStyle(
-                              fontSize: 10,
-                              color: AppColors.dark,
-                              fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          // Menu items
-          _AccountMenuItem(
-            icon: Icons.person_outline,
-            label: 'Edit Profile',
-            onTap: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const ProfileEditScreen())),
-          ),
-          _AccountMenuItem(
-            icon: Icons.receipt_long_outlined,
-            label: 'My Orders',
-            onTap: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const OrdersScreen())),
-          ),
-          _AccountMenuItem(
-            icon: Icons.location_on_outlined,
-            label: 'Saved Addresses',
-            onTap: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const AddressListScreen())),
-          ),
-          _AccountMenuItem(
-            icon: Icons.favorite_outline,
-            label: 'Wishlist',
-            onTap: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const WishlistScreen())),
-          ),
-          if (user.role == 'ADMIN') ...[
-            const Divider(height: 1),
-            _AccountMenuItem(
-              icon: Icons.bar_chart,
-              label: 'Analytics Dashboard',
-              onTap: () => context.push('/analytics'),
-            ),
-          ],
-          const Divider(height: 1),
-          _AccountMenuItem(
-            icon: Icons.support_agent_outlined,
-            label: 'Contact Us',
-            onTap: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const ContactUsScreen())),
-          ),
-          _AccountMenuItem(
-            icon: Icons.policy_outlined,
-            label: 'Legal & Policies',
-            onTap: () => Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const LegalHubScreen())),
-          ),
-          const Divider(height: 1),
-          _AccountMenuItem(
-            icon: Icons.logout,
-            label: 'Sign Out',
-            textColor: AppColors.error,
-            iconColor: AppColors.error,
-            onTap: () async {
-              await ref.read(authProvider.notifier).logout();
-              if (context.mounted) context.go('/login');
-            },
-          ),
+          Row(children: [box(150, 30), const Spacer(), box(30, 30, r: 15), const SizedBox(width: 12), box(30, 30, r: 15)]),
+          const SizedBox(height: 16),
+          box(double.infinity, 48),
+          const SizedBox(height: 16),
+          box(double.infinity, 172, r: 20),
+          const SizedBox(height: 22),
+          Row(children: List.generate(5, (_) => Padding(padding: const EdgeInsets.only(right: 12), child: box(56, 56, r: 18)))),
+          const SizedBox(height: 22),
+          Row(children: List.generate(2, (_) => Padding(padding: const EdgeInsets.only(right: 12), child: box(156, 240)))),
         ],
       ),
     );
   }
-}
-
-class _AccountMenuItem extends StatelessWidget {
-  final IconData  icon;
-  final String    label;
-  final Color     textColor;
-  final Color     iconColor;
-  final VoidCallback onTap;
-
-  const _AccountMenuItem({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.textColor = AppColors.textDark,
-    this.iconColor = AppColors.textGrey,
-  });
-
-  @override
-  Widget build(BuildContext context) => Material(
-        color: Colors.white,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-            child: Row(
-              children: [
-                Icon(icon, size: 20, color: iconColor),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Text(label,
-                      style: TextStyle(
-                          fontSize: 14, color: textColor)),
-                ),
-                Icon(Icons.chevron_right,
-                    size: 18, color: Colors.grey.shade400),
-              ],
-            ),
-          ),
-        ),
-      );
-}
-
-// ── Shared error view ─────────────────────────────────────────────────────────
-
-class _ErrorView extends StatelessWidget {
-  final String    message;
-  final VoidCallback onRetry;
-  const _ErrorView({required this.message, required this.onRetry});
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.wifi_off_outlined,
-                  size: 56, color: AppColors.textGrey),
-              const SizedBox(height: 12),
-              Text(message,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: AppColors.textGrey, fontSize: 14)),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                onPressed: onRetry,
-                icon: const Icon(Icons.refresh, size: 16),
-                label: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
-      );
 }

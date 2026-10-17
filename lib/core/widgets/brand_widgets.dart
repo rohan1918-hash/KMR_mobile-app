@@ -1,0 +1,362 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../theme/brand.dart';
+
+final _rupee = NumberFormat('#,##,##0', 'en_IN');
+final _rupeeExact = NumberFormat('#,##,##0.00', 'en_IN');
+
+/// ₹1,299 (or ₹1,299.50 when there are paise).
+String rupees(num v) {
+  final r = v.toDouble();
+  return r == r.roundToDouble() ? '₹${_rupee.format(r.round())}' : '₹${_rupeeExact.format(r)}';
+}
+
+/// VR monogram + "Valley Rush" wordmark, as in the brand artwork.
+class VrLogo extends StatelessWidget {
+  final double height;
+  final bool onDark;
+  final bool showWordmark;
+  const VrLogo({super.key, this.height = 28, this.onDark = false, this.showWordmark = true});
+
+  @override
+  Widget build(BuildContext context) {
+    final mark = Image.asset(
+      onDark ? 'assets/branding/vr_mark_white.png' : 'assets/branding/vr_mark.png',
+      height: height,
+      fit: BoxFit.contain,
+      semanticLabel: 'Valley Rush',
+    );
+    if (!showWordmark) return mark;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      mark,
+      SizedBox(width: height * 0.22),
+      BrandWordmark(size: height * 0.72, onDark: onDark),
+    ]);
+  }
+}
+
+class BrandWordmark extends StatelessWidget {
+  final double size;
+  final bool onDark;
+  const BrandWordmark({super.key, this.size = 20, this.onDark = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(
+      fontFamily: Brand.font,
+      fontSize: size,
+      fontWeight: FontWeight.w800,
+      fontStyle: FontStyle.italic,
+      letterSpacing: -0.4,
+      height: 1,
+    );
+    return Text.rich(
+      TextSpan(children: [
+        TextSpan(text: 'Valley ', style: style.copyWith(color: onDark ? Colors.white : Brand.ink)),
+        TextSpan(text: 'Rush', style: style.copyWith(color: onDark ? Brand.lilac : Brand.violet)),
+      ]),
+      semanticsLabel: 'Valley Rush',
+    );
+  }
+}
+
+/// Pill call-to-action with the brand gradient, e.g. "Shop Now →".
+class GradientButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? trailingIcon;
+  final bool loading;
+  final double height;
+  final bool expand;
+  const GradientButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.trailingIcon,
+    this.loading = false,
+    this.height = 52,
+    this.expand = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null && !loading;
+    return Opacity(
+      opacity: enabled ? 1 : 0.55,
+      child: Container(
+        height: height,
+        width: expand ? double.infinity : null,
+        decoration: BoxDecoration(
+          gradient: Brand.button,
+          borderRadius: BorderRadius.circular(height / 2),
+          boxShadow: enabled
+              ? [BoxShadow(color: Brand.violet.withValues(alpha: 0.28), blurRadius: 16, offset: const Offset(0, 6))]
+              : null,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(height / 2),
+            onTap: enabled ? onPressed : null,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Row(
+                mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (loading)
+                    const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
+                  else ...[
+                    Text(label, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+                    if (trailingIcon != null) ...[
+                      const SizedBox(width: 10),
+                      Icon(trailingIcon, color: Colors.white, size: 20),
+                    ],
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lavender rounded tile with a violet icon (category / quick action).
+class IconTile extends StatelessWidget {
+  final IconData? icon;
+  final Widget? child;
+  final String label;
+  final VoidCallback? onTap;
+  final double size;
+  final int? badge;
+  const IconTile({super.key, this.icon, this.child, required this.label, this.onTap, this.size = 58, this.badge});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Stack(clipBehavior: Clip.none, children: [
+            Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                color: Brand.lavenderTile,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: Brand.lavenderLine),
+              ),
+              alignment: Alignment.center,
+              child: child ?? Icon(icon, color: Brand.violet, size: size * 0.46),
+            ),
+            if (badge != null && badge! > 0)
+              Positioned(right: -4, top: -4, child: CountBadge(count: badge!)),
+          ]),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: size + 14,
+            child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: Brand.inkSoft)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class CountBadge extends StatelessWidget {
+  final int count;
+  const CountBadge({super.key, required this.count});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: BoxDecoration(
+          color: Brand.violet,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: Colors.white, width: 1.6),
+        ),
+        alignment: Alignment.center,
+        child: Text(count > 99 ? '99+' : '$count',
+            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700, height: 1.1)),
+      );
+}
+
+/// "Trending Now ............ See All →"
+class SectionHeader extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onSeeAll;
+  final EdgeInsets padding;
+  const SectionHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.onSeeAll,
+    this.padding = const EdgeInsets.fromLTRB(16, 20, 8, 10),
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: padding,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Brand.ink)),
+              if (subtitle != null)
+                Text(subtitle!, style: const TextStyle(fontSize: 12, color: Brand.muted)),
+            ]),
+          ),
+          if (onSeeAll != null)
+            TextButton(
+              onPressed: onSeeAll,
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: const Size(0, 36)),
+              child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('See All', style: TextStyle(fontSize: 13)),
+                SizedBox(width: 4),
+                Icon(Icons.arrow_forward_rounded, size: 16),
+              ]),
+            ),
+        ]),
+      );
+}
+
+/// White rounded card with a hairline border.
+class AppCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets padding;
+  final EdgeInsets? margin;
+  final VoidCallback? onTap;
+  final Color? color;
+  const AppCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.margin, this.onTap, this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Padding(padding: padding, child: child);
+    return Container(
+      margin: margin,
+      decoration: BoxDecoration(
+        color: color ?? Brand.card,
+        borderRadius: BorderRadius.circular(Brand.radius),
+        border: Border.all(color: Brand.line),
+      ),
+      child: onTap == null
+          ? content
+          : Material(
+              color: Colors.transparent,
+              child: InkWell(borderRadius: BorderRadius.circular(Brand.radius), onTap: onTap, child: content),
+            ),
+    );
+  }
+}
+
+/// Small rounded status label, e.g. "Delivered", "Refund pending".
+class StatusPill extends StatelessWidget {
+  final String label;
+  final Color fg;
+  final Color bg;
+  final IconData? icon;
+  const StatusPill({super.key, required this.label, required this.fg, required this.bg, this.icon});
+
+  factory StatusPill.forOrder(String status) {
+    final (label, fg, bg) = switch (status) {
+      'PLACED' => ('Placed', Brand.info, Brand.infoBg),
+      'CONFIRMED' => ('Confirmed', Brand.violet, Brand.lavenderTile),
+      'SHIPPED' => ('Packed', Brand.violetDeep, Brand.lavenderTile),
+      'OUT_FOR_DELIVERY' => ('On the way', Brand.warning, Brand.warningBg),
+      'DELIVERED' => ('Delivered', Brand.success, Brand.successBg),
+      'CANCELLED' => ('Cancelled', Brand.danger, Brand.dangerBg),
+      _ => (status, Brand.muted, Brand.line),
+    };
+    return StatusPill(label: label, fg: fg, bg: bg);
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (icon != null) ...[Icon(icon, size: 13, color: fg), const SizedBox(width: 4)],
+          Text(label, style: TextStyle(color: fg, fontSize: 11.5, fontWeight: FontWeight.w600)),
+        ]),
+      );
+}
+
+/// Friendly empty / error state with an optional action.
+class EmptyState extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  const EmptyState({super.key, required this.icon, required this.title, this.message, this.actionLabel, this.onAction});
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 88,
+              height: 88,
+              decoration: const BoxDecoration(color: Brand.lavenderTile, shape: BoxShape.circle),
+              child: Icon(icon, size: 40, color: Brand.violet),
+            ),
+            const SizedBox(height: 18),
+            Text(title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Brand.ink)),
+            if (message != null) ...[
+              const SizedBox(height: 6),
+              Text(message!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13.5, color: Brand.muted, height: 1.45)),
+            ],
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 20),
+              GradientButton(label: actionLabel!, onPressed: onAction, expand: false),
+            ],
+          ]),
+        ),
+      );
+}
+
+/// Inline coloured notice (info / warning / success / danger).
+class NoticeBox extends StatelessWidget {
+  final String text;
+  final IconData icon;
+  final Color fg;
+  final Color bg;
+  const NoticeBox({super.key, required this.text, this.icon = Icons.info_outline_rounded, this.fg = Brand.info, this.bg = Brand.infoBg});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, size: 18, color: fg),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: TextStyle(fontSize: 13, color: fg, height: 1.4))),
+        ]),
+      );
+}
+
+void showSnack(BuildContext context, String message, {bool error = false}) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Row(children: [
+        Icon(error ? Icons.error_outline_rounded : Icons.check_circle_outline_rounded,
+            color: error ? const Color(0xFFFCA5A5) : const Color(0xFFC4B5FD), size: 20),
+        const SizedBox(width: 10),
+        Expanded(child: Text(message)),
+      ]),
+    ));
+}

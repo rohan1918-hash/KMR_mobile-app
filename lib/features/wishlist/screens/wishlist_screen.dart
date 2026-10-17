@@ -20,9 +20,8 @@ class WishlistScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        backgroundColor: AppColors.dark,
         title: const Text('My Wishlist',
-            style: TextStyle(color: Colors.white, fontSize: 18)),
+            style: TextStyle(color: AppColors.textDark, fontSize: 18)),
       ),
       body: async.when(
         loading: () =>
@@ -69,7 +68,7 @@ class _WishlistCard extends ConsumerWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFFEEEEEE)),
+          border: Border.all(color: AppColors.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -155,19 +154,19 @@ class _WishlistCard extends ConsumerWidget {
       return Container(
           height: h,
           width: double.infinity,
-          color: const Color(0xFFF5F5F5),
-          child: const Icon(Icons.image_outlined, color: Color(0xFFCCCCCC), size: 36));
+          color: AppColors.fill,
+          child: const Icon(Icons.image_outlined, color: AppColors.textGrey, size: 36));
     }
     return CachedNetworkImage(
       imageUrl: item.imageUrl!,
       height: h,
       width: double.infinity,
       fit: BoxFit.cover,
-      placeholder: (_, _) => Container(height: h, color: const Color(0xFFF0F0F0)),
+      placeholder: (_, _) => Container(height: h, color: AppColors.fill),
       errorWidget: (_, _, _) => Container(
           height: h,
-          color: const Color(0xFFF5F5F5),
-          child: const Icon(Icons.image_outlined, color: Color(0xFFCCCCCC), size: 36)),
+          color: AppColors.fill,
+          child: const Icon(Icons.image_outlined, color: AppColors.textGrey, size: 36)),
     );
   }
 }

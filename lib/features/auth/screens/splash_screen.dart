@@ -4,7 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../providers/auth_provider.dart';
 import '../../onboarding/screens/onboarding_screen.dart';
-import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/brand.dart';
+import '../../../core/widgets/brand_widgets.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -69,65 +70,24 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.dark,
-      body: FadeTransition(
-        opacity: _fade,
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Logo box
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.shopping_bag,
-                    color: AppColors.dark, size: 44),
-              ),
-              const SizedBox(height: 20),
-              // App name
-              RichText(
-                text: const TextSpan(
-                  children: [
-                    TextSpan(
-                      text: 'Valley Rush',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 32,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                    TextSpan(
-                      text: ' marketplace',
-                      style: TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w400,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Multi-vendor shopping',
-                style: TextStyle(color: Colors.white54, fontSize: 13),
-              ),
-              const SizedBox(height: 48),
-              const SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: AppColors.primary,
-                ),
-              ),
-            ],
+      body: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(gradient: Brand.hero),
+        child: FadeTransition(
+          opacity: _fade,
+          child: SafeArea(
+            child: Column(children: [
+              const Spacer(flex: 3),
+              Image.asset('assets/branding/vr_mark_white.png', height: 96),
+              const SizedBox(height: 18),
+              const BrandWordmark(size: 34, onDark: true),
+              const SizedBox(height: 10),
+              const Text('SHOP MORE  ·  LIVE BETTER',
+                  style: TextStyle(color: Color(0xFFE9D5FF), fontSize: 12, letterSpacing: 4, fontWeight: FontWeight.w500)),
+              const Spacer(flex: 4),
+              const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white)),
+              const SizedBox(height: 36),
+            ]),
           ),
         ),
       ),

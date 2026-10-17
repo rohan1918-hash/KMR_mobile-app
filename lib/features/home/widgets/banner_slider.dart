@@ -1,12 +1,17 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:flutter/material.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+
+import '../../../core/theme/brand.dart';
 import '../../auth/models/home_model.dart';
 
+/// Promo carousel in the brand style: violet gradient card, bold white
+/// headline, pill call-to-action and the product shot on the right.
 class HomeBannerSlider extends StatefulWidget {
   final List<BannerModel> banners;
-  const HomeBannerSlider({super.key, required this.banners});
+  final void Function(BannerModel)? onTap;
+  const HomeBannerSlider({super.key, required this.banners, this.onTap});
 
   @override
   State<HomeBannerSlider> createState() => _HomeBannerSliderState();
@@ -14,135 +19,132 @@ class HomeBannerSlider extends StatefulWidget {
 
 class _HomeBannerSliderState extends State<HomeBannerSlider> {
   int _current = 0;
-  final CarouselSliderController _controller = CarouselSliderController();
+  final _controller = CarouselSliderController();
 
   @override
   Widget build(BuildContext context) {
     if (widget.banners.isEmpty) return const SizedBox.shrink();
-
-    return Column(
-      children: [
-        CarouselSlider.builder(
-          carouselController: _controller,
-          itemCount: widget.banners.length,
-          options: CarouselOptions(
-            height: 180,
-            viewportFraction: 0.92,
-            autoPlay: true,
-            autoPlayInterval: const Duration(seconds: 4),
-            autoPlayAnimationDuration: const Duration(milliseconds: 600),
-            autoPlayCurve: Curves.easeInOutCubic,
-            enlargeCenterPage: true,
-            enlargeFactor: 0.05,
-            onPageChanged: (i, _) => setState(() => _current = i),
-          ),
-          itemBuilder: (_, i, _) {
-            final b = widget.banners[i];
-            return _BannerCard(banner: b);
-          },
+    return Column(children: [
+      CarouselSlider.builder(
+        carouselController: _controller,
+        itemCount: widget.banners.length,
+        options: CarouselOptions(
+          height: 172,
+          viewportFraction: 0.9,
+          autoPlay: widget.banners.length > 1,
+          autoPlayInterval: const Duration(seconds: 5),
+          autoPlayCurve: Curves.easeInOutCubic,
+          enableInfiniteScroll: widget.banners.length > 1,
+          padEnds: true,
+          onPageChanged: (i, _) => setState(() => _current = i),
         ),
+        itemBuilder: (_, i, _) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 5),
+          child: _BannerCard(banner: widget.banners[i], onTap: () => widget.onTap?.call(widget.banners[i])),
+        ),
+      ),
+      if (widget.banners.length > 1) ...[
         const SizedBox(height: 10),
         AnimatedSmoothIndicator(
           activeIndex: _current,
           count: widget.banners.length,
+          onDotClicked: _controller.animateToPage,
           effect: const ExpandingDotsEffect(
             dotHeight: 6,
             dotWidth: 6,
-            expansionFactor: 3,
-            activeDotColor: Color(0xFFFF9900),
-            dotColor: Color(0xFFDDDDDD),
+            expansionFactor: 3.2,
+            spacing: 5,
+            activeDotColor: Brand.violet,
+            dotColor: Brand.lavenderLine,
           ),
-          onDotClicked: (i) => _controller.animateToPage(i),
         ),
       ],
-    );
+    ]);
   }
 }
 
 class _BannerCard extends StatelessWidget {
   final BannerModel banner;
-  const _BannerCard({required this.banner});
+  final VoidCallback onTap;
+  const _BannerCard({required this.banner, required this.onTap});
+
+  Color? _tint() {
+    final hex = banner.bgColorHex;
+    if (hex == null || !RegExp(r'^#?[0-9a-fA-F]{6}$').hasMatch(hex)) return null;
+    return Color(int.parse('FF${hex.replaceAll('#', '')}', radix: 16));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = _hexColor(banner.bgColorHex) ?? const Color(0xFF1E3A5F);
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Background — image or solid colour
-          if (banner.imageUrl != null && banner.imageUrl!.isNotEmpty)
-            CachedNetworkImage(
-              imageUrl: banner.imageUrl!,
-              fit: BoxFit.cover,
-              errorWidget: (_, _, _) => Container(color: bgColor),
-            )
-          else
-            Container(color: bgColor),
-
-          // Gradient overlay for text readability
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.centerRight,
-                  end: Alignment.centerLeft,
-                  colors: [
-                    Colors.transparent,
-                    Colors.black.withValues(alpha: 0.55),
-                  ],
-                ),
+    final tint = _tint();
+    return GestureDetector(
+      onTap: onTap,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(Brand.radiusLg),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: tint == null
+                ? Brand.hero
+                : LinearGradient(colors: [Color.lerp(tint, Colors.black, 0.25)!, tint],
+                    begin: Alignment.topLeft, end: Alignment.bottomRight),
+          ),
+          child: Stack(children: [
+            // Soft light wave, as in the brand artwork.
+            Positioned(
+              right: -40,
+              top: -50,
+              child: Container(
+                width: 200,
+                height: 200,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.10)),
               ),
             ),
-          ),
-
-          // Text
-          Positioned(
-            left: 16, bottom: 20, right: 80,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  banner.title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    shadows: [Shadow(blurRadius: 4, color: Colors.black45)],
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+            if (banner.imageUrl != null && banner.imageUrl!.isNotEmpty)
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: 160,
+                child: CachedNetworkImage(
+                  imageUrl: banner.imageUrl!,
+                  fit: BoxFit.cover,
+                  errorWidget: (_, _, _) => const SizedBox.shrink(),
                 ),
-                if (banner.subtitle != null && banner.subtitle!.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    banner.subtitle!,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12,
-                      shadows: [Shadow(blurRadius: 4, color: Colors.black45)],
-                    ),
-                    maxLines: 1,
+              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 150, 18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                Text(banner.title,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                  ),
+                    style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w700, height: 1.15)),
+                if (banner.subtitle != null && banner.subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(banner.subtitle!,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Color(0xFFE9D5FF), fontSize: 12.5, height: 1.3)),
                 ],
-              ],
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(6, 5, 14, 5),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Container(
+                      width: 22,
+                      height: 22,
+                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                      child: const Icon(Icons.arrow_forward_rounded, size: 14, color: Brand.violetDeep),
+                    ),
+                    const SizedBox(width: 8),
+                    const Text('Shop now', style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
+              ]),
             ),
-          ),
-        ],
+          ]),
+        ),
       ),
     );
-  }
-
-  Color? _hexColor(String? hex) {
-    if (hex == null || hex.isEmpty) return null;
-    try {
-      return Color(int.parse(hex.replaceFirst('#', '0xFF')));
-    } catch (_) {
-      return null;
-    }
   }
 }

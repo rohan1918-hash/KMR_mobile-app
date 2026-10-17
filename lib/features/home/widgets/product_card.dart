@@ -1,257 +1,132 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+
+import '../../../core/theme/brand.dart';
+import '../../../core/widgets/brand_widgets.dart';
 import '../../auth/models/home_model.dart';
-import '../../../core/constants/app_colors.dart';
 
-final _rupee = NumberFormat('#,##,##0', 'en_IN');
+const _kImageHeight = 128.0;
 
-const _kImageHeight = 110.0;
-
+/// Product tile: soft lavender image well, name, price with MRP and
+/// discount, rating and the selling shop.
 class ProductCard extends StatelessWidget {
   final ProductModel product;
   final double cardWidth;
   final VoidCallback? onTap;
 
-  const ProductCard({
-    super.key,
-    required this.product,
-    this.cardWidth = 158,
-    this.onTap,
-  });
+  const ProductCard({super.key, required this.product, this.cardWidth = 156, this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final hasDiscount = product.discountPercent > 0;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: cardWidth == double.infinity ? null : cardWidth,
-        margin: const EdgeInsets.only(right: 8),
-        clipBehavior: Clip.hardEdge,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFFEEEEEE)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── Image ──────────────────────────────────────────
-            Stack(
-              children: [
-                ClipRRect(
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(8)),
-                  child: _productImage(),
-                ),
-                if (hasDiscount)
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 3),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFCC0C39),
-                        borderRadius: BorderRadius.only(
-                          topLeft: Radius.circular(8),
-                          bottomRight: Radius.circular(6),
-                        ),
-                      ),
-                      child: Text(
-                        '${product.discountPercent}% off',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
+    final hasDiscount = product.discountPercent > 0 && product.mrp > product.sellingPrice;
+    return Container(
+      width: cardWidth == double.infinity ? null : cardWidth,
+      margin: EdgeInsets.only(right: cardWidth == double.infinity ? 0 : 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(Brand.radius),
+        border: Border.all(color: Brand.line),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(Brand.radius),
+          onTap: onTap,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Stack(children: [
+              Container(
+                height: _kImageHeight,
+                margin: const EdgeInsets.all(6),
+                decoration: BoxDecoration(color: Brand.lavender, borderRadius: BorderRadius.circular(12)),
+                clipBehavior: Clip.antiAlias,
+                child: _image(),
+              ),
+              if (hasDiscount)
+                Positioned(
+                  top: 12,
+                  left: 12,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(color: Brand.violet, borderRadius: BorderRadius.circular(8)),
+                    child: Text('${product.discountPercent}% OFF',
+                        style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 0.3)),
                   ),
-              ],
-            ),
-
-            // ── Product info (Expanded so it never overflows the card) ──
+                ),
+            ]),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.max,
-                  children: [
-                    // Brand
-                    if (product.brandName != null)
-                      Text(
-                        product.brandName!,
-                        style: const TextStyle(
-                            fontSize: 10,
-                            color: AppColors.textGrey,
-                            fontWeight: FontWeight.w500),
+                padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (product.brandName != null)
+                    Text(product.brandName!.toUpperCase(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                      ),
-
-                    // Name — Flexible so it compresses when space is tight
-                    Flexible(
-                      child: Text(
-                        product.name,
-                        style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textDark,
-                            fontWeight: FontWeight.w500,
-                            height: 1.3),
+                        style: const TextStyle(fontSize: 9.5, letterSpacing: 0.6, color: Brand.faint, fontWeight: FontWeight.w600)),
+                  Flexible(
+                    child: Text(product.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-
-                    // Rating
-                    if (product.ratingAvg > 0) ...[
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Icon(Icons.star, size: 11, color: AppColors.primary),
-                          const SizedBox(width: 2),
-                          Text(
-                            product.ratingAvg.toStringAsFixed(1),
-                            style: const TextStyle(
-                                fontSize: 10,
-                                color: AppColors.textGrey,
-                                fontWeight: FontWeight.w500),
-                          ),
-                          if (product.reviewCount > 0)
-                            Text(
-                              ' (${product.reviewCount})',
-                              style: const TextStyle(
-                                  fontSize: 10, color: AppColors.textGrey),
-                            ),
-                        ],
-                      ),
-                    ],
-                    const SizedBox(height: 4),
-
-                    // Selling price
-                    Text(
-                      '₹${_rupee.format(product.sellingPrice.round())}',
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textDark,
-                      ),
-                    ),
-
-                    // MRP + discount
-                    if (hasDiscount) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        'M.R.P: ₹${_rupee.format(product.mrp.round())}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: AppColors.textGrey,
-                          decoration: TextDecoration.lineThrough,
-                          decorationColor: AppColors.textGrey,
-                        ),
-                      ),
-                    ],
+                        style: const TextStyle(fontSize: 12.5, color: Brand.ink, fontWeight: FontWeight.w500, height: 1.3)),
+                  ),
+                  if (product.ratingAvg > 0) ...[
                     const SizedBox(height: 3),
-
-                    // Delivery tag
-                    Row(
-                      children: [
-                        const Icon(Icons.local_shipping_outlined,
-                            size: 11, color: AppColors.success),
-                        const SizedBox(width: 3),
-                        Expanded(
-                          child: Text(
-                            product.deliveryDays <= 1
-                                ? 'Tomorrow'
-                                : 'In ${product.deliveryDays} days',
+                    Row(children: [
+                      const Icon(Icons.star_rounded, size: 13, color: Color(0xFFF59E0B)),
+                      const SizedBox(width: 2),
+                      Text(product.ratingAvg.toStringAsFixed(1),
+                          style: const TextStyle(fontSize: 11, color: Brand.inkSoft, fontWeight: FontWeight.w600)),
+                      if (product.reviewCount > 0)
+                        Text(' (${product.reviewCount})', style: const TextStyle(fontSize: 11, color: Brand.faint)),
+                    ]),
+                  ],
+                  const Spacer(),
+                  Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                    Text(rupees(product.sellingPrice),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Brand.ink)),
+                    if (hasDiscount) ...[
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(rupees(product.mrp),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 10, color: AppColors.success),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    // Shop name
-                    if (product.shopName != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        'by ${product.shopName}',
-                        style: const TextStyle(
-                            fontSize: 10, color: AppColors.textGrey),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11, color: Brand.faint, decoration: TextDecoration.lineThrough)),
                       ),
                     ],
-                  ],
-                ),
+                  ]),
+                  if (product.shopName != null)
+                    Text('by ${product.shopName}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 10.5, color: Brand.muted)),
+                ]),
               ),
             ),
-          ],
+          ]),
         ),
       ),
     );
   }
 
-  Widget _productImage() {
+  Widget _image() {
     if (product.imageUrl != null && product.imageUrl!.isNotEmpty) {
       return CachedNetworkImage(
         imageUrl: product.imageUrl!,
-        height: _kImageHeight,
         width: double.infinity,
+        height: _kImageHeight,
         fit: BoxFit.cover,
-        placeholder: (_, _) => const _ImageSkeleton(height: _kImageHeight),
-        errorWidget: (_, _, _) => const _ImagePlaceholder(height: _kImageHeight),
+        placeholder: (_, _) => const SizedBox.shrink(),
+        errorWidget: (_, _, _) => const Center(child: Icon(Icons.image_outlined, color: Brand.lilac, size: 34)),
       );
     }
-    return const _ImagePlaceholder(height: _kImageHeight);
+    return const Center(child: Icon(Icons.shopping_bag_outlined, color: Brand.lilac, size: 34));
   }
-}
-
-class _ImageSkeleton extends StatelessWidget {
-  final double height;
-  const _ImageSkeleton({required this.height});
-  @override
-  Widget build(BuildContext context) => Container(
-        height: height,
-        color: const Color(0xFFF0F0F0),
-      );
-}
-
-class _ImagePlaceholder extends StatelessWidget {
-  final double height;
-  const _ImagePlaceholder({required this.height});
-  @override
-  Widget build(BuildContext context) => Container(
-        height: height,
-        color: const Color(0xFFF5F5F5),
-        child: const Center(
-          child: Icon(Icons.image_outlined, color: Color(0xFFCCCCCC), size: 36),
-        ),
-      );
 }
 
 class ProductGridCard extends StatelessWidget {
   final ProductModel product;
   final VoidCallback? onTap;
-
   const ProductGridCard({super.key, required this.product, this.onTap});
 
   @override
-  Widget build(BuildContext context) =>
-      ProductCard(product: product, cardWidth: double.infinity, onTap: onTap);
+  Widget build(BuildContext context) => ProductCard(product: product, cardWidth: double.infinity, onTap: onTap);
 }

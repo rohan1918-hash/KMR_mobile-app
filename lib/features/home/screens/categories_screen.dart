@@ -1,3 +1,4 @@
+import '../../../core/network/api_error.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -63,14 +64,13 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        backgroundColor: AppColors.dark,
         elevation: 0,
         title: GestureDetector(
           onTap: () => context.push('/search'),
           child: Container(
             height: 36,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.textDark,
               borderRadius: BorderRadius.circular(6),
             ),
             child: const Row(
@@ -97,7 +97,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
               const Icon(Icons.wifi_off_outlined,
                   size: 56, color: AppColors.textGrey),
               const SizedBox(height: 8),
-              Text(e.toString(),
+              Text(apiMessage(e),
                   textAlign: TextAlign.center,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
@@ -263,8 +263,8 @@ class _CategoriesSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Shimmer.fromColors(
-      baseColor: const Color(0xFFE0E0E0),
-      highlightColor: const Color(0xFFF5F5F5),
+      baseColor: AppColors.border,
+      highlightColor: AppColors.fill,
       child: Row(
         children: [
           // Sidebar skeleton
@@ -315,8 +315,8 @@ class _ProductGridSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Shimmer.fromColors(
-        baseColor: const Color(0xFFE0E0E0),
-        highlightColor: const Color(0xFFF5F5F5),
+        baseColor: AppColors.border,
+        highlightColor: AppColors.fill,
         child: GridView.builder(
           padding: const EdgeInsets.all(8),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -358,7 +358,7 @@ class _SidebarTile extends StatelessWidget {
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.white : const Color(0xFFF3F3F3),
+          color: isSelected ? Colors.white : AppColors.surface,
           border: Border(
             left: BorderSide(
               color: isSelected ? AppColors.primary : Colors.transparent,

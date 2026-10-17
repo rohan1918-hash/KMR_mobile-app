@@ -75,3 +75,13 @@ class CartNotifier extends AsyncNotifier<CartData> {
 final cartCountProvider = Provider<int>((ref) {
   return ref.watch(cartProvider).value?.totalItems ?? 0;
 });
+
+/// Cart priced for a chosen delivery address: the delivery fee uses the road
+/// distance from the shop, so checkout shows exactly what the order will charge.
+final cartQuoteProvider =
+    FutureProvider.autoDispose.family<CartData, int>((ref, addressId) async {
+  ref.watch(cartProvider); // re-quote whenever the cart changes
+  final res = await ApiClient.dio
+      .get(ApiConstants.cart, queryParameters: {'addressId': addressId});
+  return CartData.fromJson(res.data as Map<String, dynamic>);
+});

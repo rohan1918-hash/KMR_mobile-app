@@ -6,6 +6,10 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../models/order_model.dart';
 import '../providers/orders_provider.dart';
+import '../../checkout/services/payment_flow.dart';
+import '../../../core/widgets/brand_widgets.dart';
+import 'package:dio/dio.dart';
+import '../widgets/live_tracking_card.dart';
 import '../../support/services/support_service.dart';
 import '../../support/screens/support_chat_screen.dart';
 import 'orders_screen.dart' show statusChip;
@@ -16,7 +20,7 @@ final _rupee = NumberFormat('#,##,##0', 'en_IN');
 const _flow = [
   ('PLACED', 'Order Placed'),
   ('CONFIRMED', 'Confirmed'),
-  ('SHIPPED', 'Shipped'),
+  ('SHIPPED', 'Packed'),
   ('OUT_FOR_DELIVERY', 'Out for Delivery'),
   ('DELIVERED', 'Delivered'),
 ];
@@ -32,9 +36,8 @@ class OrderDetailScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        backgroundColor: AppColors.dark,
         title: const Text('Order Details',
-            style: TextStyle(color: Colors.white, fontSize: 18)),
+            style: TextStyle(color: AppColors.textDark, fontSize: 18)),
       ),
       body: async.when(
         loading: () =>
@@ -56,6 +59,13 @@ class OrderDetailScreen extends ConsumerWidget {
           children: [
             _header(o),
             const SizedBox(height: 12),
+            if (o.hasActiveDelivery) ...[
+              _card('Live Tracking', LiveTrackingCard(
+                orderId: o.id,
+                onDelivered: () => ref.invalidate(orderDetailProvider(orderId)),
+              )),
+              const SizedBox(height: 12),
+            ],
             if (o.status != 'CANCELLED')
               _card('Track Order', Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -68,10 +78,19 @@ class OrderDetailScreen extends ConsumerWidget {
                 ],
               ))
             else
-              _card('Status', const _CancelledBanner()),
+              _card('Status', _CancelledBanner(reason: o.cancelReason, by: o.cancelledBy,
+                  refundPending: o.refundStatus == 'PENDING')),
             const SizedBox(height: 12),
             _card('Items (${o.items.length})', _items(o)),
             const SizedBox(height: 12),
+            if (o.shop != null) ...[
+              _card('Sold by', _seller(o.shop!)),
+              const SizedBox(height: 12),
+            ],
+            if (o.customerNote != null && o.customerNote!.isNotEmpty) ...[
+              _card('Your note', Text(o.customerNote!, style: const TextStyle(fontSize: 13.5, height: 1.4))),
+              const SizedBox(height: 12),
+            ],
             if (o.shippingAddress != null)
               _card('Delivery Address', _address(o)),
             const SizedBox(height: 12),
@@ -166,6 +185,26 @@ class OrderDetailScreen extends ConsumerWidget {
             .toList(),
       );
 
+  Widget _seller(OrderShop shop) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(color: const Color(0xFFEFE6FF), borderRadius: BorderRadius.circular(12)),
+          child: const Icon(Icons.storefront_outlined, color: AppColors.primary),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(shop.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+            if ((shop.address ?? '').isNotEmpty || (shop.city ?? '').isNotEmpty)
+              Text([shop.address, shop.city].where((e) => e != null && e.isNotEmpty).join(', '),
+                  style: const TextStyle(fontSize: 12.5, color: AppColors.textGrey, height: 1.4)),
+            if ((shop.gstin ?? '').isNotEmpty)
+              Text('GSTIN ${shop.gstin}', style: const TextStyle(fontSize: 12, color: AppColors.textGrey)),
+          ]),
+        ),
+      ]);
+
   Widget _address(OrderDetail o) {
     final a = o.shippingAddress!;
     return Column(
@@ -199,16 +238,31 @@ class OrderDetailScreen extends ConsumerWidget {
     final paid = o.paymentStatus == 'PAID';
     return Column(
       children: [
-        _row('Method', o.paymentMethod == 'COD' ? 'Cash on Delivery' : 'Online (Razorpay)'),
+        _row('Method', o.paymentMethod == 'COD' ? 'Cash on Delivery' : 'Online (Cashfree)'),
         _row('Status', _paymentLabel(o.paymentStatus),
             valueColor: paid
                 ? AppColors.success
                 : o.paymentStatus == 'FAILED'
                     ? AppColors.error
                     : AppColors.textGrey),
+        if (o.refundStatus != null)
+          _row('Refund', '${_refundLabel(o.refundStatus!)}${o.refundAmount != null ? ' · ₹${_rupee.format(o.refundAmount!.round())}' : ''}',
+              valueColor: o.refundStatus == 'SUCCESS' ? AppColors.success : o.refundStatus == 'FAILED' ? AppColors.error : AppColors.textGrey),
+        if (o.refundStatus == 'PENDING')
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text('Refunds reach UPI in 1–3 working days and cards in 5–7.',
+                style: TextStyle(fontSize: 12, color: AppColors.textGrey)),
+          ),
       ],
     );
   }
+
+  String _refundLabel(String s) => switch (s) {
+        'SUCCESS' => 'Refunded',
+        'FAILED' => 'Refund failed — support is on it',
+        _ => 'Refund in progress',
+      };
 
   String _paymentLabel(String s) => switch (s) {
         'PAID' => 'Paid',
@@ -218,33 +272,38 @@ class OrderDetailScreen extends ConsumerWidget {
       };
 
   Widget _actions(BuildContext context, WidgetRef ref, OrderDetail o) {
-    // Cancellable until the order is handed to a delivery agent (out for delivery).
-    final canCancel = o.status == 'PLACED' ||
-        o.status == 'CONFIRMED' ||
-        o.status == 'SHIPPED';
     return Column(
       children: [
+        if (o.canRetryPayment && o.checkoutRef != null) ...[
+          GradientButton(
+            label: 'Pay ${'₹'}${_rupee.format(o.totalAmount.round())} now',
+            trailingIcon: Icons.arrow_forward_rounded,
+            onPressed: () => _payNow(context, ref, o),
+          ),
+          const SizedBox(height: 6),
+          const Text('Unpaid orders are cancelled automatically after 30 minutes.',
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.textGrey)),
+          const SizedBox(height: 10),
+        ],
         SizedBox(
           width: double.infinity,
-          height: 46,
           child: OutlinedButton.icon(
             icon: const Icon(Icons.support_agent, size: 18),
             label: const Text('Need help with this order?'),
             onPressed: () => _showHelp(context, o),
           ),
         ),
-        if (canCancel) ...[
+        if (o.canCancel) ...[
           const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
-            height: 46,
             child: OutlinedButton(
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.error,
-                side: const BorderSide(color: AppColors.error),
+                side: const BorderSide(color: Color(0xFFF5C2C2)),
               ),
-              onPressed: () => _confirmCancel(context, ref, o.id),
-              child: const Text('Cancel Order'),
+              onPressed: () => _confirmCancel(context, ref, o),
+              child: const Text('Cancel order'),
             ),
           ),
         ],
@@ -252,33 +311,81 @@ class OrderDetailScreen extends ConsumerWidget {
     );
   }
 
-  void _confirmCancel(BuildContext context, WidgetRef ref, int id) {
-    showDialog(
+  Future<void> _payNow(BuildContext context, WidgetRef ref, OrderDetail o) async {
+    try {
+      final r = await PaymentFlow.retry(o.checkoutRef!);
+      await ref.read(orderDetailProvider(orderId).notifier).reload();
+      if (!context.mounted) return;
+      showSnack(context, switch (r) {
+        PayResult.paid => 'Payment received — the shop will confirm your order shortly',
+        PayResult.pending => 'Waiting for your bank to confirm the payment',
+        PayResult.cancelled => 'Payment not completed',
+        PayResult.failed => 'Payment failed. No money was taken.',
+      }, error: r == PayResult.failed || r == PayResult.cancelled);
+    } catch (e) {
+      if (context.mounted) showSnack(context, 'Couldn\'t start the payment. Try again.', error: true);
+    }
+  }
+
+  void _confirmCancel(BuildContext context, WidgetRef ref, OrderDetail o) {
+    const reasons = [
+      'Ordered by mistake',
+      'Found a better price elsewhere',
+      'Delivery is taking too long',
+      'Need to change the address or items',
+      'Other',
+    ];
+    var selected = reasons.first;
+    showModalBottomSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Cancel this order?'),
-        content: const Text(
-            'The order will be cancelled and any paid amount refunded.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Keep')),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              try {
-                await ref.read(orderDetailProvider(id).notifier).cancel();
-              } catch (_) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Could not cancel. Try again.')),
-                  );
-                }
-              }
-            },
-            child: const Text('Cancel Order', style: TextStyle(color: AppColors.error)),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Why are you cancelling?', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(o.paymentStatus == 'PAID'
+                      ? 'Your payment of ₹${_rupee.format(o.totalAmount.round())} will be refunded to the original method.'
+                      : 'Nothing will be charged.',
+                  style: const TextStyle(fontSize: 13, color: AppColors.textGrey)),
+              const SizedBox(height: 8),
+              for (final r in reasons)
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  value: r,
+                  groupValue: selected,
+                  onChanged: (v) => setSheet(() => selected = v!),
+                  title: Text(r, style: const TextStyle(fontSize: 14)),
+                ),
+              const SizedBox(height: 8),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  try {
+                    await ref.read(orderDetailProvider(o.id).notifier).cancel(selected);
+                    if (context.mounted) showSnack(context, 'Order cancelled');
+                  } catch (e) {
+                    if (context.mounted) showSnack(context, _apiError(e), error: true);
+                  }
+                },
+                child: const Text('Cancel order'),
+              ),
+            ]),
           ),
-        ],
+        ),
       ),
     );
+  }
+
+  static String _apiError(Object e) {
+    if (e is DioException && e.response?.data is Map) {
+      final m = (e.response!.data as Map)['message'];
+      if (m != null) return m.toString();
+    }
+    return "Couldn't cancel. Try again.";
   }
 
   void _showHelp(BuildContext context, OrderDetail o) {
@@ -373,8 +480,8 @@ class OrderDetailScreen extends ConsumerWidget {
       return Container(
           width: size,
           height: size,
-          color: const Color(0xFFF5F5F5),
-          child: const Icon(Icons.image_outlined, color: Color(0xFFCCCCCC)));
+          color: AppColors.fill,
+          child: const Icon(Icons.image_outlined, color: AppColors.textGrey));
     }
     return CachedNetworkImage(
       imageUrl: url,
@@ -382,12 +489,12 @@ class OrderDetailScreen extends ConsumerWidget {
       height: size,
       fit: BoxFit.cover,
       placeholder: (_, _) =>
-          Container(width: size, height: size, color: const Color(0xFFF0F0F0)),
+          Container(width: size, height: size, color: AppColors.fill),
       errorWidget: (_, _, _) => Container(
           width: size,
           height: size,
-          color: const Color(0xFFF5F5F5),
-          child: const Icon(Icons.image_outlined, color: Color(0xFFCCCCCC))),
+          color: AppColors.fill,
+          child: const Icon(Icons.image_outlined, color: AppColors.textGrey)),
     );
   }
 }
@@ -411,7 +518,7 @@ class _Timeline extends StatelessWidget {
   }
 
   Widget _step({required String label, required bool done, required bool isLast}) {
-    final color = done ? AppColors.success : const Color(0xFFCCCCCC);
+    final color = done ? AppColors.success : AppColors.textGrey;
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -482,16 +589,31 @@ class _EtaBanner extends StatelessWidget {
 }
 
 class _CancelledBanner extends StatelessWidget {
-  const _CancelledBanner();
+  final String? reason;
+  final String? by;
+  final bool refundPending;
+  const _CancelledBanner({this.reason, this.by, this.refundPending = false});
+
   @override
-  Widget build(BuildContext context) => Row(
-        children: const [
-          Icon(Icons.cancel, color: AppColors.error, size: 20),
-          SizedBox(width: 8),
-          Expanded(
-            child: Text('This order was cancelled. Any payment has been refunded.',
-                style: TextStyle(fontSize: 13, color: AppColors.textGrey)),
-          ),
-        ],
-      );
+  Widget build(BuildContext context) {
+    final who = switch (by) {
+      'CUSTOMER' => 'You cancelled this order',
+      'VENDOR' => 'The shop cancelled this order',
+      'SYSTEM' => 'This order was cancelled automatically',
+      _ => 'This order was cancelled',
+    };
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Icon(Icons.cancel_rounded, color: AppColors.error, size: 20),
+      const SizedBox(width: 10),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(who, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          if (reason != null && reason!.isNotEmpty)
+            Text('Reason: $reason', style: const TextStyle(fontSize: 13, color: AppColors.textGrey)),
+          if (refundPending)
+            const Text('Your refund is on its way.', style: TextStyle(fontSize: 13, color: AppColors.textGrey)),
+        ]),
+      ),
+    ]);
+  }
 }

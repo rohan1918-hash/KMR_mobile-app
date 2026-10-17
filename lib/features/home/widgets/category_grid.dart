@@ -1,151 +1,131 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import '../../auth/models/home_model.dart';
-import '../../../core/constants/app_colors.dart';
 
-/// Horizontal strip of category chips — used on the home tab.
+import '../../../core/theme/brand.dart';
+import '../../../core/widgets/brand_widgets.dart';
+import '../../auth/models/home_model.dart';
+
+/// Material icon for a category name, so tiles look right even without images.
+IconData categoryIcon(String name) {
+  final n = name.toLowerCase();
+  if (n.contains('electronic') || n.contains('headphone') || n.contains('audio')) return Icons.headphones_rounded;
+  if (n.contains('mobile') || n.contains('phone')) return Icons.smartphone_rounded;
+  if (n.contains('laptop') || n.contains('computer')) return Icons.laptop_mac_rounded;
+  if (n.contains('fashion') || n.contains('cloth') || n.contains('apparel')) return Icons.checkroom_rounded;
+  if (n.contains('home') || n.contains('furniture') || n.contains('decor')) return Icons.home_rounded;
+  if (n.contains('beauty') || n.contains('personal')) return Icons.spa_rounded;
+  if (n.contains('sport') || n.contains('fitness')) return Icons.directions_run_rounded;
+  if (n.contains('appliance') || n.contains('kitchen')) return Icons.kitchen_rounded;
+  if (n.contains('dairy') || n.contains('egg')) return Icons.egg_alt_rounded;
+  if (n.contains('beverage') || n.contains('drink')) return Icons.local_cafe_rounded;
+  if (n.contains('snack')) return Icons.cookie_rounded;
+  if (n.contains('clean')) return Icons.cleaning_services_rounded;
+  if (n.contains('staple') || n.contains('atta') || n.contains('rice') || n.contains('grocery')) return Icons.rice_bowl_rounded;
+  if (n.contains('toy') || n.contains('baby') || n.contains('kid')) return Icons.toys_rounded;
+  if (n.contains('book')) return Icons.menu_book_rounded;
+  if (n.contains('watch')) return Icons.watch_rounded;
+  return Icons.category_rounded;
+}
+
+/// Horizontal row of lavender category tiles on the home tab.
 class CategoryChipRow extends StatelessWidget {
   final List<CategoryModel> categories;
   final void Function(CategoryModel)? onTap;
-
-  const CategoryChipRow({
-    super.key,
-    required this.categories,
-    this.onTap,
-  });
+  const CategoryChipRow({super.key, required this.categories, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     if (categories.isEmpty) return const SizedBox.shrink();
-
     return SizedBox(
-      height: 82,
-      child: ListView.builder(
+      height: 96,
+      child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         itemCount: categories.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 6),
         itemBuilder: (_, i) {
           final cat = categories[i];
-          return _CategoryChip(category: cat, onTap: () => onTap?.call(cat));
+          return IconTile(
+            label: cat.name,
+            onTap: () => onTap?.call(cat),
+            child: CategoryGlyph(category: cat, size: 26),
+          );
         },
       ),
     );
   }
 }
 
-class _CategoryChip extends StatelessWidget {
+/// Category image, or a matching icon when there's no image.
+class CategoryGlyph extends StatelessWidget {
   final CategoryModel category;
-  final VoidCallback  onTap;
-
-  const _CategoryChip({required this.category, required this.onTap});
+  final double size;
+  const CategoryGlyph({super.key, required this.category, this.size = 26});
 
   @override
   Widget build(BuildContext context) {
-    final bg = _hexColor(category.colorHex)?.withValues(alpha: 0.15) ??
-        const Color(0xFFF0F0F0);
-    final iconColor =
-        _hexColor(category.colorHex) ?? AppColors.primary;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 64,
-        margin: const EdgeInsets.only(right: 10),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                color: bg,
-                shape: BoxShape.circle,
-              ),
-              child: Center(
-                child: category.emoji != null
-                    ? Text(category.emoji!,
-                        style: const TextStyle(fontSize: 22))
-                    : Icon(Icons.category_outlined,
-                        color: iconColor, size: 22),
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              category.name,
-              style: const TextStyle(
-                  fontSize: 10,
-                  color: AppColors.textDark,
-                  fontWeight: FontWeight.w500),
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+    final url = category.imageUrl;
+    // Seeded placeholder photos (picsum) aren't real category art — use icons instead.
+    if (url != null && url.isNotEmpty && !url.contains('picsum.photos')) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: CachedNetworkImage(
+          imageUrl: url,
+          width: size * 1.5,
+          height: size * 1.5,
+          fit: BoxFit.cover,
+          errorWidget: (_, _, _) => Icon(categoryIcon(category.name), color: Brand.violet, size: size),
         ),
-      ),
-    );
-  }
-
-  Color? _hexColor(String? hex) {
-    if (hex == null || hex.isEmpty) return null;
-    try {
-      return Color(int.parse(hex.replaceFirst('#', '0xFF')));
-    } catch (_) {
-      return null;
+      );
     }
+    return Icon(categoryIcon(category.name), color: Brand.violet, size: size);
   }
 }
 
 /// Left-sidebar item used on the Categories tab.
 class CategorySidebarItem extends StatelessWidget {
   final CategoryModel category;
-  final bool          isSelected;
-  final VoidCallback  onTap;
-
-  const CategorySidebarItem({
-    super.key,
-    required this.category,
-    required this.isSelected,
-    required this.onTap,
-  });
+  final bool isSelected;
+  final VoidCallback onTap;
+  const CategorySidebarItem({super.key, required this.category, required this.isSelected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.white : const Color(0xFFF3F3F3),
-          border: Border(
-            left: BorderSide(
-              color: isSelected ? AppColors.primary : Colors.transparent,
-              width: 3,
+          color: isSelected ? Colors.white : Colors.transparent,
+          border: Border(left: BorderSide(color: isSelected ? Brand.violet : Colors.transparent, width: 3)),
+        ),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: isSelected ? Brand.lavenderTile : Colors.white,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: isSelected ? Brand.lavenderLine : Brand.line),
+            ),
+            alignment: Alignment.center,
+            child: CategoryGlyph(category: category, size: 22),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            category.name,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10.5,
+              height: 1.2,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+              color: isSelected ? Brand.violetDeep : Brand.muted,
             ),
           ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              category.emoji ?? '📦',
-              style: const TextStyle(fontSize: 22),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              category.name,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight:
-                    isSelected ? FontWeight.w700 : FontWeight.normal,
-                color: isSelected ? AppColors.textDark : AppColors.textGrey,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
+        ]),
       ),
     );
   }

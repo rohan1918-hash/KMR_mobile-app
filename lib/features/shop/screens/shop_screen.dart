@@ -55,9 +55,8 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        backgroundColor: AppColors.dark,
         title: Text(widget.shop.name,
-            style: const TextStyle(color: Colors.white, fontSize: 18)),
+            style: const TextStyle(color: AppColors.textDark, fontSize: 18)),
       ),
       body: Column(
         children: [

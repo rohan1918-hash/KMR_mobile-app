@@ -1,3 +1,4 @@
+import '../../../core/network/api_error.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/constants/api_constants.dart';
@@ -87,7 +88,7 @@ class CategoryProductsNotifier
         page:     state.page + 1,
       );
     } catch (e) {
-      state = state.copyWith(loading: false, error: e.toString());
+      state = state.copyWith(loading: false, error: apiMessage(e));
     }
   }
 

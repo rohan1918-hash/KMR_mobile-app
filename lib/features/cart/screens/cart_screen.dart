@@ -1,5 +1,8 @@
+import '../../../core/network/api_error.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../../../core/widgets/brand_widgets.dart';
+import '../../../core/theme/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -21,8 +24,6 @@ class CartScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        backgroundColor: AppColors.dark,
-        foregroundColor: Colors.white,
         title: cartAsync.when(
           loading: () => const Text('Cart'),
           error: (_, _) => const Text('Cart'),
@@ -38,7 +39,7 @@ class CartScreen extends ConsumerWidget {
             TextButton(
               onPressed: () => _confirmClear(context, ref),
               child: const Text('Clear',
-                  style: TextStyle(color: Colors.white70, fontSize: 13)),
+                  style: TextStyle(color: AppColors.textGrey, fontSize: 13)),
             ),
         ],
       ),
@@ -52,7 +53,7 @@ class CartScreen extends ConsumerWidget {
               const Icon(Icons.shopping_cart_outlined,
                   size: 64, color: AppColors.textGrey),
               const SizedBox(height: 12),
-              Text(e.toString(),
+              Text(apiMessage(e),
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: AppColors.textGrey)),
               const SizedBox(height: 16),
@@ -72,19 +73,32 @@ class CartScreen extends ConsumerWidget {
             child: Column(
               children: [
                 Expanded(
-                  child: ListView.builder(
+                  child: ListView(
                     padding: const EdgeInsets.only(top: 8, bottom: 8),
-                    itemCount: cart.items.length,
-                    itemBuilder: (_, i) => _CartItemCard(
-                      item: cart.items[i],
-                      onUpdateQty: (qty) => ref
-                          .read(cartProvider.notifier)
-                          .updateQuantity(
-                              cart.items[i].cartItemId, qty),
-                      onRemove: () => ref
-                          .read(cartProvider.notifier)
-                          .removeItem(cart.items[i].cartItemId),
-                    ),
+                    children: [
+                      if (cart.closedShops.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                          child: NoticeBox(
+                            text: '${cart.closedShops.join(', ')} ${cart.closedShops.length == 1 ? 'is' : 'are'} closed right now. '
+                                'Remove ${cart.closedShops.length == 1 ? 'its' : 'their'} items to check out, or try again later.',
+                            icon: Icons.storefront_outlined,
+                            fg: Brand.warning,
+                            bg: Brand.warningBg,
+                          ),
+                        ),
+                      // One block per shop: each shop packs and ships separately.
+                      for (final group in _groupByShop(cart)) ...[
+                        _ShopHeader(name: group.name, delivery: group.delivery, open: group.open),
+                        for (final item in group.items)
+                          _CartItemCard(
+                            item: item,
+                            onUpdateQty: (qty) => ref.read(cartProvider.notifier).updateQuantity(item.cartItemId, qty),
+                            onRemove: () => ref.read(cartProvider.notifier).removeItem(item.cartItemId),
+                          ),
+                        const SizedBox(height: 8),
+                      ],
+                    ],
                   ),
                 ),
                 _PriceBreakdown(cart: cart),
@@ -120,6 +134,55 @@ class CartScreen extends ConsumerWidget {
   }
 }
 
+class _ShopGroup {
+  final String name;
+  final bool open;
+  final ShopDelivery? delivery;
+  final List<CartItemModel> items;
+  _ShopGroup(this.name, this.open, this.delivery, this.items);
+}
+
+List<_ShopGroup> _groupByShop(CartData cart) {
+  final groups = <String, _ShopGroup>{};
+  for (final item in cart.items) {
+    final key = item.shopId?.toString() ?? item.shopName;
+    final delivery = cart.deliveries.where((d) => d.shopId == item.shopId).firstOrNull;
+    groups.putIfAbsent(key, () => _ShopGroup(item.shopName, delivery?.open ?? item.shopOpen, delivery, [])).items.add(item);
+  }
+  return groups.values.toList();
+}
+
+class _ShopHeader extends StatelessWidget {
+  final String name;
+  final bool open;
+  final ShopDelivery? delivery;
+  const _ShopHeader({required this.name, required this.open, required this.delivery});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = delivery;
+    final parts = <String>[
+      if (d != null) d.deliveryCharge == 0 ? 'Free delivery' : 'Delivery ₹${_rupee.format(d.deliveryCharge.round())}',
+      if (d?.distanceKm != null) '${d!.distanceKm!.toStringAsFixed(1)} km',
+      if (d != null) 'packs in ~${d.prepMinutes} min',
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+      child: Row(children: [
+        Icon(Icons.storefront_rounded, size: 18, color: open ? Brand.violet : Brand.muted),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            if (parts.isNotEmpty) Text(parts.join(' · '), style: const TextStyle(fontSize: 12, color: Brand.muted)),
+          ]),
+        ),
+        if (!open) const StatusPill(label: 'Closed', fg: Brand.danger, bg: Brand.dangerBg),
+      ]),
+    );
+  }
+}
+
 // ── Cart item card ────────────────────────────────────────────────────────────
 
 class _CartItemCard extends StatelessWidget {
@@ -140,7 +203,7 @@ class _CartItemCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFEEEEEE)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -165,7 +228,7 @@ class _CartItemCard extends StatelessWidget {
                             placeholder: (_, _) => Container(
                                 width: 90,
                                 height: 90,
-                                color: const Color(0xFFF0F0F0)),
+                                color: AppColors.fill),
                             errorWidget: (_, _, _) => _ImgPlaceholder(),
                           )
                         : _ImgPlaceholder(),
@@ -258,7 +321,7 @@ class _CartItemCard extends StatelessWidget {
           Container(
             decoration: const BoxDecoration(
               border: Border(
-                  top: BorderSide(color: Color(0xFFEEEEEE))),
+                  top: BorderSide(color: AppColors.border)),
             ),
             padding:
                 const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -295,9 +358,9 @@ class _ImgPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         width: 90,
         height: 90,
-        color: const Color(0xFFF5F5F5),
+        color: AppColors.fill,
         child: const Icon(Icons.image_outlined,
-            color: Color(0xFFCCCCCC), size: 32),
+            color: AppColors.textGrey, size: 32),
       );
 }
 
@@ -318,7 +381,7 @@ class _QtySelector extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        border: Border.all(color: const Color(0xFFDDDDDD)),
+        border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
@@ -450,35 +513,13 @@ class _PriceBreakdown extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const CheckoutScreen()),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.dark,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('Proceed to Checkout',
-                      style: TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w700)),
-                  Text(
-                    '₹${_rupee.format(cart.totalAmount.round())}',
-                    style: const TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w500),
-                  ),
-                ],
-              ),
-            ),
+          GradientButton(
+            label: cart.closedShops.isEmpty
+                ? 'Proceed to checkout · ₹${_rupee.format(cart.totalAmount.round())}'
+                : 'Remove items from closed shops',
+            onPressed: cart.closedShops.isEmpty
+                ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CheckoutScreen()))
+                : null,
           ),
         ],
       ),

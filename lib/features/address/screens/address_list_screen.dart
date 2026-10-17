@@ -19,9 +19,8 @@ class AddressListScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        backgroundColor: AppColors.dark,
         title: Text(selectable ? 'Select Delivery Address' : 'Saved Addresses',
-            style: const TextStyle(color: Colors.white, fontSize: 18)),
+            style: const TextStyle(color: AppColors.textDark, fontSize: 18)),
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppColors.primary,

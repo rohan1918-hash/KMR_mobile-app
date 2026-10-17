@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../core/network/api_error.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -103,6 +104,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
             widget.regData['email']    ?? '',
             widget.regData['password'] ?? '',
             _phone,
+            acceptTerms: widget.regData['acceptTerms'] == 'true',
           );
 
       if (mounted) context.go('/home');
@@ -114,7 +116,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
         }
         _focusNodes[0].requestFocus();
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(e.toString()),
+          content: Text(apiMessage(e)),
           backgroundColor: AppColors.error,
         ));
       }
@@ -146,7 +148,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(e.toString()),
+          content: Text(apiMessage(e)),
           backgroundColor: AppColors.error,
         ));
       }
@@ -164,9 +166,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.dark,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: const Icon(Icons.arrow_back, color: AppColors.textDark),
           onPressed: () => context.pop(),
         ),
         title: Row(
@@ -175,7 +176,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
             const SizedBox(width: 8),
             Text(_isEmail ? 'Verify email' : 'Verify number',
                 style: const TextStyle(
-                    color: Colors.white,
+                    color: AppColors.textDark,
                     fontSize: 16,
                     fontWeight: FontWeight.w600)),
           ],

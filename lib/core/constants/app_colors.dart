@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 
+import '../theme/brand.dart';
+
+/// Legacy colour names used across older screens, now mapped onto the Valley
+/// Rush brand palette (see core/theme/brand.dart). Prefer [Brand] in new code.
 class AppColors {
   AppColors._();
 
-  static const Color primary    = Color(0xFFFF9900); // Primary orange
-  static const Color dark       = Color(0xFF232F3E); // Dark navy
-  static const Color blue       = Color(0xFF146EB4); // Link blue
-  static const Color background = Color(0xFFFFFFFF);
-  static const Color surface    = Color(0xFFF3F3F3);
-  static const Color border     = Color(0xFFDDDDDD);
-  static const Color textDark   = Color(0xFF111111);
-  static const Color textGrey   = Color(0xFF565959);
-  static const Color error      = Color(0xFFCC0000);
-  static const Color success    = Color(0xFF067D62);
+  static const Color primary    = Brand.violet;
+  static const Color dark       = Brand.ink;
+  static const Color blue       = Brand.violetDeep;   // links & accents
+  static const Color background = Colors.white;
+  static const Color surface    = Brand.page;
+  static const Color fill       = Brand.lavender;      // light wells (images, chips)
+  static const Color border     = Brand.line;
+  static const Color textDark   = Brand.ink;
+  static const Color textGrey   = Brand.muted;
+  static const Color error      = Brand.danger;
+  static const Color success    = Brand.success;
+  static const Color deal       = Brand.deal;
 }

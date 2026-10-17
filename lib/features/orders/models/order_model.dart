@@ -10,6 +10,10 @@ class OrderSummary {
   final int itemCount;
   final String? firstItemImage;
   final String? createdAt;
+  final String? checkoutRef;
+  final String? shopName;
+  final String? deliveryState;
+  final String? refundStatus;
 
   const OrderSummary({
     required this.id,
@@ -21,6 +25,10 @@ class OrderSummary {
     required this.itemCount,
     this.firstItemImage,
     this.createdAt,
+    this.checkoutRef,
+    this.shopName,
+    this.deliveryState,
+    this.refundStatus,
   });
 
   factory OrderSummary.fromJson(Map<String, dynamic> j) => OrderSummary(
@@ -33,6 +41,10 @@ class OrderSummary {
         itemCount: (j['itemCount'] as num).toInt(),
         firstItemImage: j['firstItemImage'] as String?,
         createdAt: j['createdAt'] as String?,
+        checkoutRef: j['checkoutRef'] as String?,
+        shopName: j['shopName'] as String?,
+        deliveryState: j['deliveryState'] as String?,
+        refundStatus: j['refundStatus'] as String?,
       );
 }
 
@@ -112,6 +124,17 @@ class OrderDetail {
   final List<String> statusTimeline;
   final String? estimatedDeliveryAt;
   final String? createdAt;
+  final int? deliveryAgentId;
+  final String? deliveryState; // ASSIGNED | ACCEPTED | PICKED_UP | ARRIVED | DELIVERED
+  final String? checkoutRef;
+  final OrderShop? shop;
+  final String? customerNote;
+  final String? cancelReason;
+  final String? cancelledBy;
+  final String? refundStatus; // PENDING | SUCCESS | FAILED
+  final double? refundAmount;
+  final bool canCancel;
+  final bool canRetryPayment;
 
   const OrderDetail({
     required this.id,
@@ -132,7 +155,25 @@ class OrderDetail {
     required this.statusTimeline,
     this.estimatedDeliveryAt,
     this.createdAt,
+    this.deliveryAgentId,
+    this.deliveryState,
+    this.checkoutRef,
+    this.shop,
+    this.customerNote,
+    this.cancelReason,
+    this.cancelledBy,
+    this.refundStatus,
+    this.refundAmount,
+    this.canCancel = false,
+    this.canRetryPayment = false,
   });
+
+  /// A rider is assigned and the order hasn't reached the customer yet.
+  bool get hasActiveDelivery =>
+      deliveryAgentId != null &&
+      const {'ASSIGNED', 'ACCEPTED', 'PICKED_UP', 'ARRIVED'}.contains(deliveryState) &&
+      status != 'DELIVERED' &&
+      status != 'CANCELLED';
 
   factory OrderDetail.fromJson(Map<String, dynamic> j) => OrderDetail(
         id: (j['id'] as num).toInt(),
@@ -161,43 +202,103 @@ class OrderDetail {
             (j['statusTimeline'] as List? ?? []).map((e) => e as String).toList(),
         estimatedDeliveryAt: j['estimatedDeliveryAt'] as String?,
         createdAt: j['createdAt'] as String?,
+        deliveryAgentId: (j['deliveryAgentId'] as num?)?.toInt(),
+        deliveryState: j['deliveryState'] as String?,
+        checkoutRef: j['checkoutRef'] as String?,
+        shop: j['shop'] is Map ? OrderShop.fromJson(j['shop'] as Map<String, dynamic>) : null,
+        customerNote: j['customerNote'] as String?,
+        cancelReason: j['cancelReason'] as String?,
+        cancelledBy: j['cancelledBy'] as String?,
+        refundStatus: j['refundStatus'] as String?,
+        refundAmount: (j['refundAmount'] as num?)?.toDouble(),
+        canCancel: j['canCancel'] == true,
+        canRetryPayment: j['canRetryPayment'] == true,
       );
 }
 
 /// Response of POST /api/orders.
+/// The seller of an order (shown per the Consumer Protection (E-Commerce) Rules).
+class OrderShop {
+  final int id;
+  final String name;
+  final String? phone;
+  final String? address;
+  final String? city;
+  final String? gstin;
+  const OrderShop(this.id, this.name, this.phone, this.address, this.city, this.gstin);
+
+  factory OrderShop.fromJson(Map<String, dynamic> j) => OrderShop(
+        (j['id'] as num).toInt(),
+        (j['name'] ?? '') as String,
+        j['phone'] as String?,
+        j['address'] as String?,
+        j['city'] as String?,
+        j['gstin'] as String?,
+      );
+}
+
+/// Result of checkout: one order per shop, paid together.
 class PlaceOrderResult {
+  final String checkoutRef;
   final int orderId;
   final String orderNumber;
   final String paymentMethod;
   final String paymentStatus;
   final double amountPayable;
-  final String? razorpayOrderId;
-  final String? razorpayKeyId;
+  final List<ShopOrderSummary> orders;
+  final String? gateway; // CASHFREE | DEV
+  final String? environment; // SANDBOX | PRODUCTION | DEV
+  final String? gatewayOrderId;
+  final String? paymentSessionId;
 
   const PlaceOrderResult({
+    required this.checkoutRef,
     required this.orderId,
     required this.orderNumber,
     required this.paymentMethod,
     required this.paymentStatus,
     required this.amountPayable,
-    this.razorpayOrderId,
-    this.razorpayKeyId,
+    required this.orders,
+    this.gateway,
+    this.environment,
+    this.gatewayOrderId,
+    this.paymentSessionId,
   });
 
   bool get isOnline => paymentMethod == 'ONLINE';
 
-  /// Live Razorpay checkout is possible only when the backend returned a real key.
+  /// A real Cashfree checkout is needed (otherwise the server simulates payment).
   bool get hasLiveGateway =>
-      razorpayKeyId != null && razorpayKeyId!.isNotEmpty &&
-      razorpayOrderId != null && razorpayOrderId!.isNotEmpty;
+      gateway == 'CASHFREE' && paymentSessionId != null && paymentSessionId!.isNotEmpty;
 
   factory PlaceOrderResult.fromJson(Map<String, dynamic> j) => PlaceOrderResult(
+        checkoutRef: (j['checkoutRef'] ?? j['orderNumber']) as String,
         orderId: (j['orderId'] as num).toInt(),
         orderNumber: j['orderNumber'] as String,
         paymentMethod: j['paymentMethod'] as String,
         paymentStatus: j['paymentStatus'] as String,
         amountPayable: (j['amountPayable'] as num).toDouble(),
-        razorpayOrderId: j['razorpayOrderId'] as String?,
-        razorpayKeyId: j['razorpayKeyId'] as String?,
+        orders: (j['orders'] as List? ?? [])
+            .map((e) => ShopOrderSummary.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        gateway: j['gateway'] as String?,
+        environment: j['environment'] as String?,
+        gatewayOrderId: j['gatewayOrderId'] as String?,
+        paymentSessionId: j['paymentSessionId'] as String?,
+      );
+}
+
+class ShopOrderSummary {
+  final int orderId;
+  final String orderNumber;
+  final String shopName;
+  final double total;
+  const ShopOrderSummary(this.orderId, this.orderNumber, this.shopName, this.total);
+
+  factory ShopOrderSummary.fromJson(Map<String, dynamic> j) => ShopOrderSummary(
+        (j['orderId'] as num).toInt(),
+        j['orderNumber'] as String,
+        (j['shopName'] ?? '') as String,
+        (j['total'] as num? ?? 0).toDouble(),
       );
 }

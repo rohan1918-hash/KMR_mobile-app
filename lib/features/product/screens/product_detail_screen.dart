@@ -1,3 +1,4 @@
+import '../../../core/network/api_error.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -81,7 +82,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
       body: detailAsync.when(
         loading: () => const _DetailSkeleton(),
         error: (e, _) => _DetailError(
-          message: e.toString(),
+          message: apiMessage(e),
           onRetry: () => ref
               .read(productDetailProvider(widget.productId).notifier)
               .refresh(),
@@ -175,7 +176,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(e.toString()),
+          content: Text(apiMessage(e)),
           backgroundColor: AppColors.error,
           behavior: SnackBarBehavior.floating,
         ));
@@ -211,7 +212,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString()),
+            content: Text(apiMessage(e)),
             backgroundColor: AppColors.error,
             behavior: SnackBarBehavior.floating,
           ),
@@ -267,7 +268,7 @@ class _ImageGalleryAppBar extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             child: const Icon(Icons.arrow_back_ios_new,
-                size: 16, color: Colors.white),
+                size: 16, color: AppColors.textDark),
           ),
         ),
       ),
@@ -299,7 +300,7 @@ class _ImageGalleryAppBar extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             child: const Icon(Icons.share_outlined,
-                color: Colors.white, size: 18),
+                color: AppColors.textDark, size: 18),
           ),
         ),
       ],
@@ -380,7 +381,7 @@ class _GalleryView extends StatelessWidget {
                   imageUrl: images[i],
                   fit: BoxFit.contain,
                   placeholder: (_, _) => Container(
-                    color: const Color(0xFFF0F0F0),
+                    color: AppColors.fill,
                     child: const Center(
                       child: CircularProgressIndicator(
                         strokeWidth: 1.5,
@@ -389,10 +390,10 @@ class _GalleryView extends StatelessWidget {
                     ),
                   ),
                   errorWidget: (_, _, _) => Container(
-                    color: const Color(0xFFF5F5F5),
+                    color: AppColors.fill,
                     child: const Center(
                       child: Icon(Icons.image_outlined,
-                          size: 60, color: Color(0xFFCCCCCC)),
+                          size: 60, color: AppColors.textGrey),
                     ),
                   ),
                 ),
@@ -483,9 +484,9 @@ class _GalleryView extends StatelessWidget {
                           imageUrl: images[i],
                           fit: BoxFit.cover,
                           placeholder: (_, _) =>
-                              Container(color: const Color(0xFFF0F0F0)),
+                              Container(color: AppColors.fill),
                           errorWidget: (_, _, _) =>
-                              Container(color: const Color(0xFFF5F5F5)),
+                              Container(color: AppColors.fill),
                         ),
                       ),
                     ),
@@ -502,10 +503,10 @@ class _GalleryView extends StatelessWidget {
 class _EmptyImagePlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
-        color: const Color(0xFFF5F5F5),
+        color: AppColors.fill,
         child: const Center(
           child: Icon(Icons.image_outlined,
-              size: 80, color: Color(0xFFCCCCCC)),
+              size: 80, color: AppColors.textGrey),
         ),
       );
 }
@@ -720,7 +721,7 @@ class _NameSection extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF007185)),
+                          color: AppColors.primary),
                     ),
                   ),
                 ],
@@ -783,7 +784,7 @@ class _PriceSection extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 7, vertical: 3),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFCC0C39),
+                    color: AppColors.deal,
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -931,9 +932,9 @@ class _SellerCard extends StatelessWidget {
               duration: const Duration(milliseconds: 150),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8F8F8),
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFE8E8E8)),
+                border: Border.all(color: AppColors.border),
               ),
               child: Row(
                 children: [
@@ -944,7 +945,7 @@ class _SellerCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: seller.isOfficial
                           ? AppColors.dark
-                          : const Color(0xFFEEEEEE),
+                          : AppColors.border,
                       shape: BoxShape.circle,
                     ),
                     child: seller.shopLogoUrl != null
@@ -1206,7 +1207,7 @@ class _SellerSheetState extends State<_SellerSheet> {
                         color: AppColors.primary, width: 1.5),
                   ),
                   filled: true,
-                  fillColor: const Color(0xFFF8F8F8),
+                  fillColor: AppColors.surface,
                 ),
               ),
             ),
@@ -1253,10 +1254,11 @@ class _SellerSheetState extends State<_SellerSheet> {
                           onTap: () {
                             setState(() => _picked = entry.key);
                             widget.onSelected(entry.key);
+                            final nav = Navigator.of(context);
                             Future.delayed(
                               const Duration(milliseconds: 220),
                               () {
-                                if (mounted) Navigator.pop(context);
+                                if (mounted) nav.pop();
                               },
                             );
                           },
@@ -1296,7 +1298,7 @@ class _SellerSheetTile extends StatelessWidget {
               : Colors.white,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? AppColors.primary : const Color(0xFFEEEEEE),
+            color: isSelected ? AppColors.primary : AppColors.border,
             width: isSelected ? 1.5 : 1,
           ),
         ),
@@ -1310,7 +1312,7 @@ class _SellerSheetTile extends StatelessWidget {
               decoration: BoxDecoration(
                 color: seller.isOfficial
                     ? AppColors.dark
-                    : const Color(0xFFF0F0F0),
+                    : AppColors.fill,
                 shape: BoxShape.circle,
               ),
               child: seller.shopLogoUrl != null
@@ -1481,7 +1483,7 @@ class _DescriptionSectionState extends State<_DescriptionSection> {
               _expanded ? 'Show less' : 'Read more',
               style: const TextStyle(
                   fontSize: 13,
-                  color: Color(0xFF007185),
+                  color: AppColors.primary,
                   fontWeight: FontWeight.w500),
             ),
           ),
@@ -1520,7 +1522,7 @@ class _SpecificationsTable extends StatelessWidget {
               1: FlexColumnWidth(3),
             },
             border: TableBorder.all(
-              color: const Color(0xFFEEEEEE),
+              color: AppColors.border,
               borderRadius: BorderRadius.circular(6),
             ),
             children: List.generate(entries.length, (i) {
@@ -1528,7 +1530,7 @@ class _SpecificationsTable extends StatelessWidget {
               return TableRow(
                 decoration: BoxDecoration(
                   color: isEven
-                      ? const Color(0xFFF8F8F8)
+                      ? AppColors.surface
                       : Colors.white,
                 ),
                 children: [
@@ -1640,7 +1642,7 @@ class _ReviewsSection extends StatelessWidget {
                                   value: frac,
                                   minHeight: 7,
                                   backgroundColor:
-                                      const Color(0xFFEEEEEE),
+                                      AppColors.border,
                                   color: AppColors.primary,
                                 ),
                               ),
@@ -1698,9 +1700,9 @@ class _ReviewCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFF8F8F8),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFEEEEEE)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1937,8 +1939,8 @@ class _DetailSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Shimmer.fromColors(
-        baseColor: const Color(0xFFE0E0E0),
-        highlightColor: const Color(0xFFF5F5F5),
+        baseColor: AppColors.border,
+        highlightColor: AppColors.fill,
         child: SingleChildScrollView(
           physics: const NeverScrollableScrollPhysics(),
           child: Column(

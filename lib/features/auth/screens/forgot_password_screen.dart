@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/network/api_error.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -48,7 +49,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         _snack(msg, AppColors.success);
       }
     } catch (e) {
-      if (mounted) _snack(e.toString(), AppColors.error);
+      if (mounted) _snack(apiMessage(e), AppColors.error);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -65,7 +66,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         context.go('/login');
       }
     } catch (e) {
-      if (mounted) _snack(e.toString(), AppColors.error);
+      if (mounted) _snack(apiMessage(e), AppColors.error);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -79,13 +80,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.dark,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: const Icon(Icons.arrow_back, color: AppColors.textDark),
           onPressed: () => _step == 2 ? setState(() => _step = 1) : context.go('/login'),
         ),
         title: const Text('Reset password',
-            style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+            style: TextStyle(color: AppColors.textDark, fontSize: 16, fontWeight: FontWeight.w600)),
         elevation: 0,
       ),
       body: SafeArea(
@@ -167,7 +167,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   onPressed: () => setState(() => _obscure = !_obscure),
                 ),
               ),
-              validator: (v) => (v == null || v.length < 6) ? 'Min 6 characters' : null,
+              validator: (v) => (v == null || v.length < 8) ? 'Use at least 8 characters' : null,
             ),
             const SizedBox(height: 20),
             PrimaryButton(label: 'Reset password', loading: _loading, onPressed: _reset),

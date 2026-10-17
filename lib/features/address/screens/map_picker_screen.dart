@@ -1,13 +1,12 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:geolocator/geolocator.dart' as geo;
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/maps/map_markers.dart';
+import '../../../core/maps/maps_api.dart';
 
 class MapPickerResult {
   final double latitude;
@@ -29,6 +28,9 @@ class MapPickerResult {
   });
 }
 
+/// Full-screen Mapbox picker: the pin stays in the centre, the customer moves
+/// the map under it, and the address under the pin is looked up when the map
+/// comes to rest.
 class MapPickerScreen extends StatefulWidget {
   final double? initialLat;
   final double? initialLng;
@@ -40,314 +42,518 @@ class MapPickerScreen extends StatefulWidget {
 }
 
 class _MapPickerScreenState extends State<MapPickerScreen> {
-  late final MapController _mapController;
-  late LatLng _center;
-  String _addressText = 'Move the pin to your delivery location';
-  bool _loading = false;
-  bool _geocoding = false;
-  MapPickerResult? _result;
-  Timer? _debounce;
+  MapsConfig? _config;
+  String? _configError;
+  MapboxMap? _map;
 
-  static const _defaultLat = 34.0837;  // Kashmir (user's region)
-  static const _defaultLng = 74.7973;
+  double? _lat;
+  double? _lng;
+  PlaceResult? _place;
+  bool _moving = false;
+  bool _resolving = false;
+  bool _locating = false;
+  int _lookupSeq = 0;
+  Timer? _idleDebounce;
+
+  bool _searching = false;
+  final _searchCtrl = TextEditingController();
+  Timer? _searchDebounce;
+  List<PlaceResult> _results = [];
+  bool _searchLoading = false;
 
   @override
   void initState() {
     super.initState();
-    _mapController = MapController();
-    _center = LatLng(
-      widget.initialLat ?? _defaultLat,
-      widget.initialLng ?? _defaultLng,
-    );
-    if (widget.initialLat == null) {
-      _useCurrentLocation();
-    } else {
-      _reverseGeocode(_center);
+    _lat = widget.initialLat;
+    _lng = widget.initialLng;
+    _loadConfig();
+  }
+
+  Future<void> _loadConfig() async {
+    setState(() => _configError = null);
+    try {
+      final cfg = await MapsApi.ensureReady();
+      if (!cfg.hasToken) {
+        setState(() => _configError = 'Maps are not set up on the server yet.');
+        return;
+      }
+      _lat ??= cfg.defaultLat;
+      _lng ??= cfg.defaultLng;
+      setState(() => _config = cfg);
+      if (widget.initialLat == null) {
+        _useCurrentLocation(silent: true);
+      }
+    } catch (_) {
+      setState(() => _configError = 'Could not load the map. Check your connection and try again.');
     }
   }
 
-  Future<void> _useCurrentLocation() async {
-    setState(() => _loading = true);
+  // ── Map events ───────────────────────────────────────────────────────────
+
+  void _onMapCreated(MapboxMap map) {
+    _map = map;
+    map.gestures.updateSettings(GesturesSettings(rotateEnabled: false, pitchEnabled: false));
+    map.scaleBar.updateSettings(ScaleBarSettings(enabled: false));
+    map.compass.updateSettings(CompassSettings(enabled: false));
+    _enableLocationPuck();
+  }
+
+  Future<void> _enableLocationPuck() async {
+    final perm = await geo.Geolocator.checkPermission();
+    if (perm == geo.LocationPermission.always || perm == geo.LocationPermission.whileInUse) {
+      await _map?.location.updateSettings(
+          LocationComponentSettings(enabled: true, pulsingEnabled: true));
+    }
+  }
+
+  void _onCameraChange(CameraChangedEventData _) {
+    if (!_moving) setState(() => _moving = true);
+  }
+
+  void _onMapIdle(MapIdleEventData _) {
+    _idleDebounce?.cancel();
+    _idleDebounce = Timer(const Duration(milliseconds: 250), () async {
+      final state = await _map?.getCameraState();
+      if (state == null || !mounted) return;
+      final c = state.center.coordinates;
+      setState(() {
+        _moving = false;
+        _lat = c.lat.toDouble();
+        _lng = c.lng.toDouble();
+      });
+      _lookup(_lat!, _lng!);
+    });
+  }
+
+  Future<void> _lookup(double lat, double lng) async {
+    final seq = ++_lookupSeq;
+    setState(() => _resolving = true);
     try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        _showSnack('Location services are disabled. Enable them in Settings.');
-        setState(() => _loading = false);
+      final place = await MapsApi.reverse(lat, lng);
+      if (!mounted || seq != _lookupSeq) return;
+      setState(() {
+        _place = place;
+        _resolving = false;
+      });
+    } catch (_) {
+      if (!mounted || seq != _lookupSeq) return;
+      setState(() {
+        _place = PlaceResult(lat: lat, lng: lng);
+        _resolving = false;
+      });
+    }
+  }
+
+  Future<void> _flyTo(double lat, double lng, {double zoom = 17}) async {
+    await _map?.flyTo(
+      CameraOptions(center: pointOf(lat, lng), zoom: zoom),
+      MapAnimationOptions(duration: 900),
+    );
+  }
+
+  // ── Current location ─────────────────────────────────────────────────────
+
+  Future<void> _useCurrentLocation({bool silent = false}) async {
+    setState(() => _locating = true);
+    try {
+      if (!await geo.Geolocator.isLocationServiceEnabled()) {
+        if (!silent) _snack('Turn on location services to use your current location.');
         return;
       }
-
-      LocationPermission perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) {
-        perm = await Geolocator.requestPermission();
-        if (perm == LocationPermission.denied) {
-          _showSnack('Location permission denied.');
-          setState(() => _loading = false);
-          return;
+      var perm = await geo.Geolocator.checkPermission();
+      if (perm == geo.LocationPermission.denied) {
+        perm = await geo.Geolocator.requestPermission();
+      }
+      if (perm == geo.LocationPermission.denied || perm == geo.LocationPermission.deniedForever) {
+        if (!silent) {
+          _snack(perm == geo.LocationPermission.deniedForever
+              ? 'Location access is off for Valley Rush. Allow it in Settings.'
+              : 'Location access denied. Move the map to place the pin instead.');
         }
-      }
-      if (perm == LocationPermission.deniedForever) {
-        _showSnack('Location permission permanently denied. Enable it in Settings.');
-        setState(() => _loading = false);
         return;
       }
-
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
+      _enableLocationPuck();
+      final pos = await geo.Geolocator.getCurrentPosition(
+        locationSettings: const geo.LocationSettings(
+          accuracy: geo.LocationAccuracy.high,
           timeLimit: Duration(seconds: 10),
         ),
       );
-      final newCenter = LatLng(pos.latitude, pos.longitude);
-      setState(() {
-        _center = newCenter;
-        _loading = false;
-      });
-      _mapController.move(newCenter, 16.0);
-      _reverseGeocode(newCenter);
-    } catch (e) {
-      setState(() => _loading = false);
-      _showSnack('Could not get location. Place the pin manually.');
-    }
-  }
-
-  Future<void> _reverseGeocode(LatLng pos) async {
-    setState(() => _geocoding = true);
-    try {
-      final resp = await Dio().get(
-        'https://nominatim.openstreetmap.org/reverse',
-        queryParameters: {
-          'lat': pos.latitude.toString(),
-          'lon': pos.longitude.toString(),
-          'format': 'json',
-          'addressdetails': '1',
-          'zoom': '18',
-        },
-        options: Options(headers: {
-          'User-Agent': 'ValleyRush/1.0',
-          'Accept-Language': 'en',
-        }),
-      );
-
-      if (resp.statusCode == 200) {
-        final data = resp.data is String ? json.decode(resp.data) : resp.data;
-        final addr = data['address'] as Map<String, dynamic>? ?? {};
-        final displayName = data['display_name'] as String? ?? '';
-
-        final road = addr['road'] ?? addr['pedestrian'] ?? addr['neighbourhood'] ?? '';
-        final houseNumber = addr['house_number'] ?? '';
-        final suburb = addr['suburb'] ?? addr['village'] ?? addr['hamlet'] ?? '';
-        final city = addr['city'] ?? addr['town'] ?? addr['county'] ?? addr['state_district'] ?? '';
-        final state = addr['state'] ?? '';
-        final pincode = addr['postcode'] ?? '';
-
-        final line1 = [houseNumber, road].where((s) => s.toString().isNotEmpty).join(', ');
-        final line2 = suburb.toString();
-
-        setState(() {
-          _addressText = displayName;
-          _geocoding = false;
-          _result = MapPickerResult(
-            latitude: pos.latitude,
-            longitude: pos.longitude,
-            addressLine1: line1.isNotEmpty ? line1 : null,
-            addressLine2: line2.isNotEmpty ? line2 : null,
-            city: city.toString().isNotEmpty ? city.toString() : null,
-            state: state.toString().isNotEmpty ? state.toString() : null,
-            pincode: pincode.toString().isNotEmpty ? pincode.toString() : null,
-          );
-        });
-      }
+      await _flyTo(pos.latitude, pos.longitude);
     } catch (_) {
+      if (!silent) _snack('Could not find your location. Move the map to place the pin.');
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  // ── Search ───────────────────────────────────────────────────────────────
+
+  void _onSearchChanged(String q) {
+    _searchDebounce?.cancel();
+    if (q.trim().length < 2) {
       setState(() {
-        _geocoding = false;
-        _result = MapPickerResult(
-          latitude: pos.latitude,
-          longitude: pos.longitude,
-        );
+        _results = [];
+        _searchLoading = false;
       });
+      return;
     }
+    setState(() => _searchLoading = true);
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () async {
+      try {
+        final r = await MapsApi.search(q, lat: _lat, lng: _lng);
+        if (!mounted || _searchCtrl.text != q) return;
+        setState(() {
+          _results = r;
+          _searchLoading = false;
+        });
+      } catch (_) {
+        if (mounted) setState(() => _searchLoading = false);
+      }
+    });
   }
 
-  void _showSnack(String msg) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg), duration: const Duration(seconds: 3)),
-      );
-    }
+  void _closeSearch() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _searching = false;
+      _results = [];
+      _searchCtrl.clear();
+    });
   }
 
-  void _onMapMoved(MapCamera camera, bool hasGesture) {
-    if (hasGesture) {
-      setState(() => _center = camera.center);
-      _debounce?.cancel();
-      _debounce = Timer(const Duration(milliseconds: 500), () {
-        _reverseGeocode(camera.center);
-      });
-    }
+  void _pickResult(PlaceResult p) {
+    _closeSearch();
+    setState(() => _place = p);
+    _flyTo(p.lat, p.lng);
+  }
+
+  // ── Confirm ──────────────────────────────────────────────────────────────
+
+  void _confirm() {
+    final p = _place;
+    if (_lat == null || _lng == null) return;
+    Navigator.pop(
+      context,
+      MapPickerResult(
+        latitude: _lat!,
+        longitude: _lng!,
+        addressLine1: p?.line1 ?? p?.name,
+        addressLine2: p?.line2,
+        city: p?.city,
+        state: p?.state,
+        pincode: p?.pincode,
+      ),
+    );
+  }
+
+  void _snack(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   @override
   void dispose() {
-    _debounce?.cancel();
+    _idleDebounce?.cancel();
+    _searchDebounce?.cancel();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
+  // ── UI ───────────────────────────────────────────────────────────────────
+
   @override
   Widget build(BuildContext context) {
+    final cfg = _config;
     return Scaffold(
-      body: Stack(
-        children: [
-          FlutterMap(
-            mapController: _mapController,
-            options: MapOptions(
-              initialCenter: _center,
-              initialZoom: 16.0,
-              onPositionChanged: _onMapMoved,
-              interactionOptions: const InteractionOptions(
-                flags: InteractiveFlag.all,
+      resizeToAvoidBottomInset: false,
+      body: cfg == null
+          ? _loadingOrError()
+          : Stack(
+              children: [
+                MapWidget(
+                  key: const ValueKey('address-picker-map'),
+                  styleUri: cfg.styleUrl,
+                  // ignore: deprecated_member_use
+                  cameraOptions: CameraOptions(center: pointOf(_lat!, _lng!), zoom: 16.5),
+                  onMapCreated: _onMapCreated,
+                  onCameraChangeListener: _onCameraChange,
+                  onMapIdleListener: _onMapIdle,
+                ),
+                _centrePin(),
+                _topBar(),
+                Positioned(right: 16, bottom: 236, child: _locateButton()),
+                Positioned(left: 0, right: 0, bottom: 0, child: _addressSheet()),
+                if (_searching) _searchOverlay(),
+              ],
+            ),
+    );
+  }
+
+  Widget _loadingOrError() {
+    return SafeArea(
+      child: Column(children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.pop(context),
+          ),
+        ),
+        Expanded(
+          child: Center(
+            child: _configError == null
+                ? const CircularProgressIndicator(color: AppColors.primary)
+                : Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.map_outlined, size: 48, color: AppColors.textGrey),
+                      const SizedBox(height: 12),
+                      Text(_configError!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AppColors.textGrey)),
+                      const SizedBox(height: 16),
+                      ElevatedButton(onPressed: _loadConfig, child: const Text('Try again')),
+                    ]),
+                  ),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _centrePin() {
+    return IgnorePointer(
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedSlide(
+              duration: const Duration(milliseconds: 150),
+              offset: _moving ? const Offset(0, -0.25) : Offset.zero,
+              child: const Icon(Icons.location_on, size: 52, color: AppColors.primary,
+                  shadows: [Shadow(color: Colors.black38, blurRadius: 8, offset: Offset(0, 4))]),
+            ),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: _moving ? 14 : 8,
+              height: _moving ? 5 : 4,
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: _moving ? 0.25 : 0.45),
+                borderRadius: BorderRadius.circular(4),
               ),
             ),
-            children: [
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'com.valleyrush.marketplace',
-              ),
-            ],
-          ),
+            // Offsets the column so the pin's tip, not its middle, marks the centre.
+            const SizedBox(height: 52),
+          ],
+        ),
+      ),
+    );
+  }
 
-          // Center pin (always in the middle of the screen)
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 36),
-              child: Icon(
-                Icons.location_on,
-                size: 48,
-                color: AppColors.primary,
-                shadows: const [
-                  Shadow(color: Colors.black38, blurRadius: 6, offset: Offset(0, 3)),
-                ],
+  Widget _topBar() {
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: Row(children: [
+            Material(
+              color: Colors.white,
+              shape: const CircleBorder(),
+              elevation: 2,
+              child: IconButton(
+                icon: const Icon(Icons.arrow_back, color: AppColors.dark),
+                onPressed: () => Navigator.pop(context),
               ),
             ),
-          ),
-
-          // Pin shadow dot
-          const Center(
-            child: Padding(
-              padding: EdgeInsets.only(top: 12),
-              child: Icon(Icons.fiber_manual_record, size: 8, color: Colors.black45),
-            ),
-          ),
-
-          // Top bar
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      backgroundColor: Colors.white,
-                      child: IconButton(
-                        icon: const Icon(Icons.arrow_back, color: AppColors.dark),
-                        onPressed: () => Navigator.pop(context),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Material(
+                color: Colors.white,
+                elevation: 2,
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => setState(() => _searching = true),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                    child: Row(children: [
+                      Icon(Icons.search, color: AppColors.primary, size: 20),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text('Search area, street or landmark',
+                            style: TextStyle(color: AppColors.textGrey, fontSize: 14)),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    const Text('Set delivery location',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.dark,
-                        )),
-                  ],
+                    ]),
+                  ),
                 ),
               ),
             ),
-          ),
+          ]),
+        ),
+      ),
+    );
+  }
 
-          // Use current location button
-          Positioned(
-            right: 16,
-            bottom: 200,
-            child: FloatingActionButton.small(
-              backgroundColor: Colors.white,
-              onPressed: _loading ? null : _useCurrentLocation,
-              child: _loading
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(Icons.my_location, color: AppColors.primary),
+  Widget _locateButton() {
+    return FloatingActionButton.small(
+      heroTag: 'locate',
+      backgroundColor: Colors.white,
+      onPressed: _locating ? null : () => _useCurrentLocation(),
+      child: _locating
+          ? const SizedBox(
+              width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.my_location, color: AppColors.primary),
+    );
+  }
+
+  Widget _addressSheet() {
+    final p = _place;
+    final busy = _moving || _resolving;
+    final title = p?.line1 ?? p?.name ?? p?.line2 ?? (busy ? 'Finding address…' : 'Pinned location');
+    final detail = p?.fullAddress ??
+        (busy ? 'Hold on while we look up this spot' : 'No street address found here — add details on the next screen');
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 12, offset: Offset(0, -2))],
+      ),
+      padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + MediaQuery.of(context).padding.bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('DELIVER TO',
+              style: TextStyle(
+                  fontSize: 11,
+                  letterSpacing: 1.2,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textGrey)),
+          const SizedBox(height: 8),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 2),
+              child: Icon(Icons.location_on, color: AppColors.primary, size: 22),
             ),
-          ),
-
-          // Bottom address card
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            child: Container(
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, -2))],
-              ),
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.location_on, color: AppColors.primary, size: 20),
-                      const SizedBox(width: 8),
-                      const Text('Delivery location',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textDark,
-                          )),
-                      const Spacer(),
-                      if (_geocoding)
-                        const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _addressText,
-                    maxLines: 2,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textGrey,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: (_geocoding || _result == null) ? null : () {
-                        Navigator.pop(context, _result);
-                      },
-                      child: const Text('Confirm location',
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                    ),
-                  ),
-                ],
+                        fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textDark)),
+                const SizedBox(height: 4),
+                Text(detail,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13, color: AppColors.textGrey, height: 1.4)),
+              ]),
+            ),
+            if (busy)
+              const Padding(
+                padding: EdgeInsets.only(left: 8, top: 4),
+                child: SizedBox(
+                    width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
               ),
+          ]),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: ElevatedButton(
+              onPressed: busy ? null : _confirm,
+              child: const Text('Confirm location',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _searchOverlay() {
+    return Positioned.fill(
+      child: Material(
+        color: Colors.white,
+        child: SafeArea(
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 12, 8),
+              child: Row(children: [
+                IconButton(icon: const Icon(Icons.arrow_back), onPressed: _closeSearch),
+                Expanded(
+                  child: TextField(
+                    controller: _searchCtrl,
+                    autofocus: true,
+                    textInputAction: TextInputAction.search,
+                    onChanged: _onSearchChanged,
+                    decoration: InputDecoration(
+                      hintText: 'Search area, street or landmark',
+                      filled: true,
+                      fillColor: AppColors.surface,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                      suffixIcon: _searchCtrl.text.isEmpty
+                          ? null
+                          : IconButton(
+                              icon: const Icon(Icons.close, size: 20),
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                _onSearchChanged('');
+                              },
+                            ),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+            ListTile(
+              leading: const Icon(Icons.my_location, color: AppColors.primary),
+              title: const Text('Use my current location',
+                  style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary)),
+              onTap: () {
+                _closeSearch();
+                _useCurrentLocation();
+              },
+            ),
+            const Divider(height: 1),
+            if (_searchLoading) const LinearProgressIndicator(minHeight: 2),
+            Expanded(
+              child: _results.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        _searchCtrl.text.trim().length < 2
+                            ? 'Type at least 2 letters, e.g. "Lal Chowk" or "Rajbagh".'
+                            : (_searchLoading ? '' : 'No matches. Try a nearby landmark or area name.'),
+                        style: const TextStyle(color: AppColors.textGrey),
+                      ),
+                    )
+                  : ListView.separated(
+                      itemCount: _results.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1, indent: 56),
+                      itemBuilder: (_, i) {
+                        final r = _results[i];
+                        return ListTile(
+                          leading: const Icon(Icons.location_on_outlined, color: AppColors.textGrey),
+                          title: Text(r.name ?? r.fullAddress ?? '',
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
+                          subtitle: Text(r.subtitle,
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
+                          onTap: () => _pickResult(r),
+                        );
+                      },
+                    ),
+            ),
+          ]),
+        ),
       ),
     );
   }

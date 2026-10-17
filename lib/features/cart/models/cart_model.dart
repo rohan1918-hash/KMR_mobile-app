@@ -5,7 +5,9 @@ class CartItemModel {
   final String productName;
   final String? productImageUrl;
   final String? brandName;
+  final int? shopId;
   final String shopName;
+  final bool shopOpen;
   final double mrp;
   final double sellingPrice;
   final int discountPercent;
@@ -21,7 +23,9 @@ class CartItemModel {
     required this.productName,
     this.productImageUrl,
     this.brandName,
+    this.shopId,
     required this.shopName,
+    this.shopOpen = true,
     required this.mrp,
     required this.sellingPrice,
     required this.discountPercent,
@@ -38,7 +42,9 @@ class CartItemModel {
         productName:      j['productName']      as String,
         productImageUrl:  j['productImageUrl']  as String?,
         brandName:        j['brandName']        as String?,
+        shopId:          (j['shopId']           as num?)?.toInt(),
         shopName:         j['shopName']         as String,
+        shopOpen:         j['shopOpen']         != false,
         mrp:             (j['mrp']              as num).toDouble(),
         sellingPrice:    (j['sellingPrice']     as num).toDouble(),
         discountPercent: (j['discountPercent']  as num).toInt(),
@@ -55,7 +61,9 @@ class CartItemModel {
         productName:     productName,
         productImageUrl: productImageUrl,
         brandName:       brandName,
+        shopId:          shopId,
         shopName:        shopName,
+        shopOpen:        shopOpen,
         mrp:             mrp,
         sellingPrice:    sellingPrice,
         discountPercent: discountPercent,
@@ -66,8 +74,31 @@ class CartItemModel {
       );
 }
 
+/// One shop's part of the cart — delivered separately, with its own fee.
+class ShopDelivery {
+  final int shopId;
+  final String shopName;
+  final bool open;
+  final double itemsTotal;
+  final double deliveryCharge;
+  final double? distanceKm;
+  final int prepMinutes;
+  const ShopDelivery(this.shopId, this.shopName, this.open, this.itemsTotal, this.deliveryCharge, this.distanceKm, this.prepMinutes);
+
+  factory ShopDelivery.fromJson(Map<String, dynamic> j) => ShopDelivery(
+        (j['shopId'] as num).toInt(),
+        (j['shopName'] ?? '') as String,
+        j['open'] != false,
+        (j['itemsTotal'] as num? ?? 0).toDouble(),
+        (j['deliveryCharge'] as num? ?? 0).toDouble(),
+        (j['distanceKm'] as num?)?.toDouble(),
+        (j['prepMinutes'] as num? ?? 20).toInt(),
+      );
+}
+
 class CartData {
   final List<CartItemModel> items;
+  final List<ShopDelivery> deliveries;
   final int    totalItems;
   final double subtotal;
   final double productFee;
@@ -78,6 +109,7 @@ class CartData {
 
   const CartData({
     required this.items,
+    this.deliveries = const [],
     required this.totalItems,
     required this.subtotal,
     this.productFee = 0,
@@ -89,6 +121,7 @@ class CartData {
 
   const CartData.empty()
       : items          = const [],
+        deliveries     = const [],
         totalItems     = 0,
         subtotal       = 0,
         productFee     = 0,
@@ -102,6 +135,9 @@ class CartData {
                            .map((e) => CartItemModel.fromJson(
                                e as Map<String, dynamic>))
                            .toList(),
+        deliveries:    (j['deliveries'] as List? ?? [])
+                           .map((e) => ShopDelivery.fromJson(e as Map<String, dynamic>))
+                           .toList(),
         totalItems:    (j['totalItems']    as num).toInt(),
         subtotal:      (j['subtotal']      as num).toDouble(),
         productFee:    (j['productFee']    as num?)?.toDouble() ?? (j['subtotal'] as num).toDouble(),
@@ -110,4 +146,9 @@ class CartData {
         deliveryCharge:(j['deliveryCharge'] as num).toDouble(),
         totalAmount:   (j['totalAmount']   as num).toDouble(),
       );
+}
+
+extension CartShops on CartData {
+  /// Shops in the cart that can't take orders right now.
+  List<String> get closedShops => deliveries.where((d) => !d.open).map((d) => d.shopName).toList();
 }

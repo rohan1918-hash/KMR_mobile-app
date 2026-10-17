@@ -19,6 +19,16 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// mapbox_maps_flutter assumes AGP 9's built-in Kotlin, but this project keeps
+// android.builtInKotlin=false, so apply the Kotlin plugin to that module ourselves.
+subprojects {
+    if (name == "mapbox_maps_flutter") {
+        plugins.withId("com.android.library") {
+            pluginManager.apply("org.jetbrains.kotlin.android")
+        }
+    }
+}
+
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
