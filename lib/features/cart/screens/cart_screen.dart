@@ -11,6 +11,7 @@ import '../../../core/constants/app_colors.dart';
 import '../models/cart_model.dart';
 import '../providers/cart_provider.dart';
 import '../../checkout/screens/checkout_screen.dart';
+import '../../home/screens/home_screen.dart';
 
 final _rupee = NumberFormat('#,##,##0', 'en_IN');
 
@@ -569,11 +570,11 @@ class _PriceRow extends StatelessWidget {
 
 // ── Empty cart ────────────────────────────────────────────────────────────────
 
-class _EmptyCart extends StatelessWidget {
+class _EmptyCart extends ConsumerWidget {
   const _EmptyCart();
 
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context, WidgetRef ref) => Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Column(
@@ -593,7 +594,7 @@ class _EmptyCart extends StatelessWidget {
                   style: TextStyle(color: AppColors.textGrey)),
               const SizedBox(height: 24),
               ElevatedButton(
-                onPressed: () => context.go('/home'),
+                onPressed: () => goShopping(context, ref),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   foregroundColor: AppColors.dark,

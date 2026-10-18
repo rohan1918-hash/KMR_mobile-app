@@ -1,20 +1,21 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/brand.dart';
 import '../../../core/widgets/brand_widgets.dart';
 import '../../orders/models/order_model.dart';
 import '../../orders/screens/order_detail_screen.dart';
 import '../../orders/screens/orders_screen.dart';
+import '../../home/screens/home_screen.dart';
 
-class OrderConfirmationScreen extends StatelessWidget {
+class OrderConfirmationScreen extends ConsumerWidget {
   final PlaceOrderResult result;
   final bool paid;
   final bool paymentPending;
   const OrderConfirmationScreen({super.key, required this.result, required this.paid, this.paymentPending = false});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final cod = !result.isOnline;
     final multi = result.orders.length > 1;
     final title = paymentPending ? 'Confirming your payment' : 'Order placed!';
@@ -27,7 +28,7 @@ class OrderConfirmationScreen extends StatelessWidget {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) context.go('/home');
+        if (!didPop) goShopping(context, ref);
       },
       child: Scaffold(
         backgroundColor: Colors.white,
@@ -94,7 +95,7 @@ class OrderConfirmationScreen extends StatelessWidget {
                       MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: result.orders.first.orderId))),
             ),
             const SizedBox(height: 10),
-            OutlinedButton(onPressed: () => context.go('/home'), child: const Text('Continue shopping')),
+            OutlinedButton(onPressed: () => goShopping(context, ref), child: const Text('Continue shopping')),
           ]),
         ),
       ),

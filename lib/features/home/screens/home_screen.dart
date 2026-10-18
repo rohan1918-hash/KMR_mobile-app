@@ -25,6 +25,13 @@ import 'categories_screen.dart';
 /// Which bottom tab is showing (other screens can switch it, e.g. "See All").
 final homeTabProvider = StateProvider<int>((ref) => 0);
 
+/// Back to the Home tab from anywhere ("Shop now", "Continue shopping"). The cart
+/// and profile are tabs inside /home, so a plain go('/home') would stay put.
+void goShopping(BuildContext context, WidgetRef ref) {
+  ref.read(homeTabProvider.notifier).state = 0;
+  context.go('/home');
+}
+
 // ── Root shell: Home · Categories · Cart · Profile ───────────────────────────
 
 class HomeScreen extends ConsumerWidget {

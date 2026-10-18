@@ -38,8 +38,9 @@ class TokenStorage {
       }
       _cachedToken = await _secure.read(key: _keyToken);
     } catch (_) {
-      // Secure storage can fail on some devices after OS restores; start signed out.
-      _cachedToken = null;
+      // Secure storage can fail on some devices (OS restores, broken keystore):
+      // fall back to the copy kept in app-private preferences, if any.
+      _cachedToken = prefs.getString(_keyToken);
     }
     _ready = true;
   }
@@ -53,8 +54,7 @@ class TokenStorage {
   }) async {
     await _init();
     final prefs = await SharedPreferences.getInstance();
-    await _secure.write(key: _keyToken, value: token);
-    _cachedToken = token;
+    await _writeToken(prefs, token);
     await prefs.setString(_keyName, name);
     await prefs.setString(_keyEmail, email);
     await prefs.setString(_keyRole, role);
@@ -66,10 +66,21 @@ class TokenStorage {
   static Future<void> updateToken(String token, String? expiresAt) async {
     await _init();
     final prefs = await SharedPreferences.getInstance();
-    await _secure.write(key: _keyToken, value: token);
-    _cachedToken = token;
+    await _writeToken(prefs, token);
     if (expiresAt != null) await prefs.setString(_keyExpiry, expiresAt);
     await prefs.setString(_keyRefreshedAt, DateTime.now().toUtc().toIso8601String());
+  }
+
+  /// Keystore first; if this device's keystore is broken, keep the session in
+  /// app-private preferences rather than failing sign-in.
+  static Future<void> _writeToken(SharedPreferences prefs, String token) async {
+    _cachedToken = token;
+    try {
+      await _secure.write(key: _keyToken, value: token);
+      await prefs.remove(_keyToken);
+    } catch (_) {
+      await prefs.setString(_keyToken, token);
+    }
   }
 
   static Future<String?> getToken() async {
@@ -86,6 +97,11 @@ class TokenStorage {
   static Future<DateTime?> lastRefreshed() async {
     final prefs = await SharedPreferences.getInstance();
     return DateTime.tryParse(prefs.getString(_keyRefreshedAt) ?? '');
+  }
+
+  static Future<bool> hasUser() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_keyEmail) != null;
   }
 
   static Future<Map<String, String?>> getUser() async {

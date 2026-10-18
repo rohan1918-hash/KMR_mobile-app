@@ -149,9 +149,11 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
       state = AsyncValue.data(
           AuthUser(name: auth.name, email: auth.email, role: auth.role));
       NotificationService.syncToken();
-    } on DioException catch (e) {
-      final msg = _parseError(e);
-      state = AsyncValue.error(msg, StackTrace.current);
+    } catch (e) {
+      // Any failure (network, storage, bad data) leaves the user signed out
+      // on the form with a readable message — never a stuck spinner.
+      final msg = apiMessage(e);
+      state = const AsyncValue.data(null);
       throw msg;
     }
   }
@@ -175,9 +177,11 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
       state = AsyncValue.data(
           AuthUser(name: auth.name, email: auth.email, role: auth.role));
       NotificationService.syncToken();
-    } on DioException catch (e) {
-      final msg = _parseError(e);
-      state = AsyncValue.error(msg, StackTrace.current);
+    } catch (e) {
+      // Any failure (network, storage, bad data) leaves the user signed out
+      // on the form with a readable message — never a stuck spinner.
+      final msg = apiMessage(e);
+      state = const AsyncValue.data(null);
       throw msg;
     }
   }
