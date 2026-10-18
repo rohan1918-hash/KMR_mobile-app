@@ -18,6 +18,7 @@ import '../models/coupon_models.dart';
 import '../services/checkout_service.dart';
 import '../services/payment_flow.dart';
 import 'order_confirmation_screen.dart';
+import '../../../core/widgets/async_view.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key});
@@ -240,12 +241,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   @override
   Widget build(BuildContext context) {
     final addressAsync = ref.watch(addressProvider);
-    final addresses = addressAsync.value;
+    final addresses = addressAsync.valueOrNull;
     if (addresses != null) _ensureAddress(addresses);
-    final baseCart = ref.watch(cartProvider).value;
-    final quote = _address == null ? null : ref.watch(cartQuoteProvider(_address!.id)).value;
+    final baseCart = ref.watch(cartProvider).valueOrNull;
+    final quote = _address == null ? null : ref.watch(cartQuoteProvider(_address!.id)).valueOrNull;
     final cart = quote ?? baseCart;
-    final cfg = ref.watch(appConfigProvider).value;
+    final cfg = ref.watch(appConfigProvider).valueOrNull;
 
     final empty = cart == null || cart.items.isEmpty;
     final subtotal = cart?.subtotal ?? 0;
@@ -273,7 +274,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               _Section(
                 title: 'Delivery address',
                 icon: Icons.location_on_outlined,
-                child: addressAsync.when(
+                child: addressAsync.view(
                   loading: () => const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator()),
                   error: (_, _) => TextButton(onPressed: () => ref.invalidate(addressProvider), child: const Text('Retry loading addresses')),
                   data: (_) => _address == null ? _addAddressPrompt() : _addressBlock(_address!),

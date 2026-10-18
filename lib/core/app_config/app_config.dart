@@ -87,7 +87,7 @@ class AppGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cfg = ref.watch(appConfigProvider).value;
+    final cfg = ref.watch(appConfigProvider).valueOrNull;
     if (cfg != null && cfg.maintenance) {
       return _GateScreen(
         icon: Icons.construction_rounded,

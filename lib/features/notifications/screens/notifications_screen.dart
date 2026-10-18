@@ -6,6 +6,8 @@ import '../../../core/network/api_client.dart';
 import '../../../core/theme/brand.dart';
 import '../../../core/widgets/brand_widgets.dart';
 import '../../orders/screens/order_detail_screen.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../../core/widgets/async_view.dart';
 
 class AppNotification {
   final int id;
@@ -29,6 +31,7 @@ class AppNotification {
 }
 
 final notificationsProvider = FutureProvider.autoDispose<List<AppNotification>>((ref) async {
+  if (await ref.watch(authProvider.future) == null) return [];
   final res = await ApiClient.dio.get('/api/notifications');
   return ((res.data as Map)['rows'] as List)
       .map((e) => AppNotification.fromJson(e as Map<String, dynamic>))
@@ -36,6 +39,7 @@ final notificationsProvider = FutureProvider.autoDispose<List<AppNotification>>(
 });
 
 final unreadCountProvider = FutureProvider.autoDispose<int>((ref) async {
+  if (await ref.watch(authProvider.future) == null) return 0;
   try {
     final res = await ApiClient.dio.get('/api/notifications/unread-count');
     return ((res.data as Map)['unread'] as num).toInt();
@@ -64,13 +68,9 @@ class NotificationsScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: list.when(
+      body: list.view(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => EmptyState(
-            icon: Icons.wifi_off_rounded,
-            title: "Couldn't load notifications",
-            actionLabel: 'Retry',
-            onAction: () => ref.invalidate(notificationsProvider)),
+        error: (e, _) => ErrorView(error: e, title: "Couldn't load notifications", onRetry: () => ref.invalidate(notificationsProvider)),
         data: (items) => items.isEmpty
             ? const EmptyState(
                 icon: Icons.notifications_none_rounded,

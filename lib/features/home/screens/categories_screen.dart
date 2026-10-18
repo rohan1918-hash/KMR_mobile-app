@@ -1,4 +1,3 @@
-import '../../../core/network/api_error.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +9,8 @@ import '../../shop/providers/shop_provider.dart';
 import '../../shop/screens/shop_screen.dart';
 import '../widgets/category_grid.dart';
 import '../widgets/product_card.dart';
+import '../../../core/widgets/async_view.dart';
+import '../../../core/widgets/brand_widgets.dart';
 
 class CategoriesScreen extends ConsumerStatefulWidget {
   const CategoriesScreen({super.key});
@@ -39,7 +40,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     if (_shopsSelected) return;
     if (_productScroll.position.pixels >=
         _productScroll.position.maxScrollExtent - 200) {
-      final home = ref.read(homeProvider).value;
+      final home = ref.read(homeProvider).valueOrNull;
       if (home == null || home.categories.isEmpty) return;
       final catId = home.categories[_selectedIndex].id;
       ref.read(categoryProductsProvider(catId).notifier).loadMore();
@@ -88,28 +89,9 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
           ),
         ),
       ),
-      body: homeAsync.when(
+      body: homeAsync.view(
         loading: () => const _CategoriesSkeleton(),
-        error: (e, _) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.wifi_off_outlined,
-                  size: 56, color: AppColors.textGrey),
-              const SizedBox(height: 8),
-              Text(apiMessage(e),
-                  textAlign: TextAlign.center,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: AppColors.textGrey)),
-              const SizedBox(height: 12),
-              ElevatedButton(
-                onPressed: () => ref.invalidate(homeProvider),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
+        error: (e, _) => ErrorView(error: e, title: "Couldn't load categories", onRetry: () => ref.invalidate(homeProvider)),
         data: (home) {
           if (home.categories.isEmpty) {
             return const Center(child: Text('No categories available'));
@@ -394,7 +376,7 @@ class _ShopListPane extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final shops = ref.watch(shopsProvider);
-    return shops.when(
+    return shops.view(
       loading: () =>
           const Center(child: CircularProgressIndicator(color: AppColors.primary)),
       error: (e, _) => Center(

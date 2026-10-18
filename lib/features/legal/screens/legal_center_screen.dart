@@ -5,6 +5,7 @@ import '../../../core/theme/brand.dart';
 import '../../../core/widgets/brand_widgets.dart';
 import '../legal_api.dart';
 import 'legal_document_screen.dart';
+import '../../../core/widgets/async_view.dart';
 
 /// All policies (Terms, Privacy, Refunds, Shipping, Grievance, ...) from the server.
 class LegalCenterScreen extends ConsumerWidget {
@@ -28,15 +29,9 @@ class LegalCenterScreen extends ConsumerWidget {
     final docs = ref.watch(legalListProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Legal & Policies')),
-      body: docs.when(
+      body: docs.view(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => EmptyState(
-          icon: Icons.wifi_off_rounded,
-          title: "Couldn't load policies",
-          message: 'Check your connection and try again.',
-          actionLabel: 'Retry',
-          onAction: () => ref.invalidate(legalListProvider),
-        ),
+        error: (e, _) => ErrorView(error: e, title: "Couldn't load policies", onRetry: () => ref.invalidate(legalListProvider)),
         data: (list) => ListView.separated(
           padding: const EdgeInsets.all(16),
           itemCount: list.length,

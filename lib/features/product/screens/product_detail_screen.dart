@@ -16,6 +16,7 @@ import '../../home/widgets/product_card.dart';
 import '../../wishlist/providers/wishlist_provider.dart';
 import '../models/product_detail_model.dart';
 import '../providers/product_provider.dart';
+import '../../../core/widgets/async_view.dart';
 
 final _rupee = NumberFormat('#,##,##0', 'en_IN');
 
@@ -79,7 +80,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.surface,
-      body: detailAsync.when(
+      body: detailAsync.view(
         loading: () => const _DetailSkeleton(),
         error: (e, _) => _DetailError(
           message: apiMessage(e),

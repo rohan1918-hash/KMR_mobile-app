@@ -2,21 +2,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/constants/api_constants.dart';
 import '../models/cart_model.dart';
+import '../../auth/providers/auth_provider.dart';
 
 final cartProvider =
     AsyncNotifierProvider<CartNotifier, CartData>(CartNotifier.new);
 
 class CartNotifier extends AsyncNotifier<CartData> {
   @override
-  Future<CartData> build() => _fetch();
+  Future<CartData> build() async {
+    // Waits for the sign-in state and reloads whenever the user signs in or out.
+    final user = await ref.watch(authProvider.future);
+    if (user == null) return const CartData.empty();
+    return _fetch();
+  }
 
   Future<CartData> _fetch() async {
-    try {
-      final res = await ApiClient.dio.get(ApiConstants.cart);
-      return CartData.fromJson(res.data as Map<String, dynamic>);
-    } catch (_) {
-      return const CartData.empty();
-    }
+    final res = await ApiClient.dio.get(ApiConstants.cart);
+    return CartData.fromJson(res.data as Map<String, dynamic>);
   }
 
   Future<void> addToCart(int shopProductId, {int quantity = 1}) async {
@@ -73,7 +75,7 @@ class CartNotifier extends AsyncNotifier<CartData> {
 
 // Quick cart-count provider (drives the badge without loading full cart)
 final cartCountProvider = Provider<int>((ref) {
-  return ref.watch(cartProvider).value?.totalItems ?? 0;
+  return ref.watch(cartProvider).valueOrNull?.totalItems ?? 0;
 });
 
 /// Cart priced for a chosen delivery address: the delivery fee uses the road

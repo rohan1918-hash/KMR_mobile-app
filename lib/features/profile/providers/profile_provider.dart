@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/constants/api_constants.dart';
+import '../../auth/providers/auth_provider.dart';
 
 class ProfileModel {
   final int id;
@@ -35,7 +36,12 @@ final profileProvider =
 
 class ProfileNotifier extends AsyncNotifier<ProfileModel> {
   @override
-  Future<ProfileModel> build() => _fetch();
+  Future<ProfileModel> build() async {
+    // Waits for the sign-in state and reloads whenever the user signs in or out.
+    final user = await ref.watch(authProvider.future);
+    if (user == null) throw 'Please sign in to see your profile.';
+    return _fetch();
+  }
 
   Future<ProfileModel> _fetch() async {
     final res = await ApiClient.dio.get(ApiConstants.profile);

@@ -8,7 +8,7 @@ import '../../features/auth/providers/auth_provider.dart';
 /// Returns true if a real user is signed in. For guests it shows a "sign in to
 /// continue" sheet and returns false — callers should abort the action.
 bool requireAuth(BuildContext context, WidgetRef ref, {String action = 'continue'}) {
-  final user = ref.read(authProvider).value;
+  final user = ref.read(authProvider).valueOrNull;
   if (user != null) return true;
 
   showModalBottomSheet(
@@ -58,4 +58,4 @@ bool requireAuth(BuildContext context, WidgetRef ref, {String action = 'continue
 }
 
 /// True when the current user is a guest (not signed in).
-bool isGuest(WidgetRef ref) => ref.read(authProvider).value == null;
+bool isGuest(WidgetRef ref) => ref.read(authProvider).valueOrNull == null;

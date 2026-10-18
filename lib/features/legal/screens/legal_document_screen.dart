@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/brand.dart';
 import '../../../core/widgets/brand_widgets.dart';
 import '../legal_api.dart';
+import '../../../core/widgets/async_view.dart';
 
 /// Renders one policy natively from the server's structured blocks.
 class LegalDocumentScreen extends ConsumerWidget {
@@ -16,15 +17,10 @@ class LegalDocumentScreen extends ConsumerWidget {
     final doc = ref.watch(legalDocProvider(slug));
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(title: Text(title ?? doc.value?.title ?? 'Policy')),
-      body: doc.when(
+      appBar: AppBar(title: Text(title ?? doc.valueOrNull?.title ?? 'Policy')),
+      body: doc.view(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => EmptyState(
-          icon: Icons.wifi_off_rounded,
-          title: "Couldn't load this document",
-          actionLabel: 'Retry',
-          onAction: () => ref.invalidate(legalDocProvider(slug)),
-        ),
+        error: (e, _) => ErrorView(error: e, title: "Couldn't load this document", onRetry: () => ref.invalidate(legalDocProvider(slug))),
         data: (d) => SelectionArea(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),

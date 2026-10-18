@@ -1,4 +1,3 @@
-import '../../../core/network/api_error.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../../core/widgets/brand_widgets.dart';
@@ -12,6 +11,7 @@ import '../models/cart_model.dart';
 import '../providers/cart_provider.dart';
 import '../../checkout/screens/checkout_screen.dart';
 import '../../home/screens/home_screen.dart';
+import '../../../core/widgets/async_view.dart';
 
 final _rupee = NumberFormat('#,##,##0', 'en_IN');
 
@@ -25,7 +25,7 @@ class CartScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: cartAsync.when(
+        title: cartAsync.view(
           loading: () => const Text('Cart'),
           error: (_, _) => const Text('Cart'),
           data: (cart) => Text(
@@ -36,7 +36,7 @@ class CartScreen extends ConsumerWidget {
           ),
         ),
         actions: [
-          if ((cartAsync.value?.totalItems ?? 0) > 0)
+          if ((cartAsync.valueOrNull?.totalItems ?? 0) > 0)
             TextButton(
               onPressed: () => _confirmClear(context, ref),
               child: const Text('Clear',
@@ -44,27 +44,10 @@ class CartScreen extends ConsumerWidget {
             ),
         ],
       ),
-      body: cartAsync.when(
+      body: cartAsync.view(
         loading: () => const Center(
             child: CircularProgressIndicator(color: AppColors.primary)),
-        error: (e, _) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.shopping_cart_outlined,
-                  size: 64, color: AppColors.textGrey),
-              const SizedBox(height: 12),
-              Text(apiMessage(e),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.textGrey)),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () => ref.read(cartProvider.notifier).refresh(),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
+        error: (e, _) => ErrorView(error: e, title: "Couldn't load your cart", onRetry: () => ref.invalidate(cartProvider)),
         data: (cart) {
           if (cart.items.isEmpty) return const _EmptyCart();
 

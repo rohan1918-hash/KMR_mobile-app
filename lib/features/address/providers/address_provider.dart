@@ -3,13 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/constants/api_constants.dart';
 import '../models/address_model.dart';
+import '../../auth/providers/auth_provider.dart';
 
 final addressProvider =
     AsyncNotifierProvider<AddressNotifier, List<AddressModel>>(AddressNotifier.new);
 
 class AddressNotifier extends AsyncNotifier<List<AddressModel>> {
   @override
-  Future<List<AddressModel>> build() => _fetch();
+  Future<List<AddressModel>> build() async {
+    // Waits for the sign-in state and reloads whenever the user signs in or out.
+    final user = await ref.watch(authProvider.future);
+    if (user == null) return [];
+    return _fetch();
+  }
 
   Future<List<AddressModel>> _fetch() async {
     final res = await ApiClient.dio.get(ApiConstants.addresses);

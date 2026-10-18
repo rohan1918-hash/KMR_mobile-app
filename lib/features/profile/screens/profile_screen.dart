@@ -25,12 +25,12 @@ class ProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(authProvider).value;
+    final user = ref.watch(authProvider).valueOrNull;
     if (user == null) return _GuestProfile(onGo: (p) => _go(context, p));
 
-    final profile = ref.watch(profileProvider).value;
+    final profile = ref.watch(profileProvider).valueOrNull;
     final name = profile?.name ?? user.name;
-    final unread = ref.watch(unreadCountProvider).value ?? 0;
+    final unread = ref.watch(unreadCountProvider).valueOrNull ?? 0;
 
     return Scaffold(
       appBar: AppBar(

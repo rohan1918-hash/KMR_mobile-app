@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/constants/api_constants.dart';
 import '../models/home_model.dart';
+import 'auth_provider.dart';
 
 // ── Home feed provider ────────────────────────────────────────────────────────
 
@@ -11,7 +12,12 @@ final homeProvider =
 
 class HomeNotifier extends AsyncNotifier<HomeData> {
   @override
-  Future<HomeData> build() => _fetch();
+  Future<HomeData> build() async {
+    // The feed is personalised (recently viewed): wait for the sign-in state and
+    // reload when the user signs in or out, so nothing stale is ever shown.
+    await ref.watch(authProvider.future);
+    return _fetch();
+  }
 
   Future<HomeData> _fetch() async {
     final res = await ApiClient.dio.get(ApiConstants.home);

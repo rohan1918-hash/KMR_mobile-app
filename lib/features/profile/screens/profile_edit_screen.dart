@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../providers/profile_provider.dart';
+import '../../../core/widgets/async_view.dart';
+import '../../../core/widgets/brand_widgets.dart';
 
 class ProfileEditScreen extends ConsumerStatefulWidget {
   const ProfileEditScreen({super.key});
@@ -58,13 +60,9 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
         title: const Text('Edit Profile',
             style: TextStyle(color: AppColors.textDark, fontSize: 18)),
       ),
-      body: async.when(
+      body: async.view(
         loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-        error: (e, _) => Center(
-          child: ElevatedButton(
-              onPressed: () => ref.invalidate(profileProvider),
-              child: const Text('Retry')),
-        ),
+        error: (e, _) => ErrorView(error: e, title: "Couldn't load your profile", onRetry: () => ref.invalidate(profileProvider)),
         data: (p) {
           if (!_prefilled) {
             _name.text = p.name;

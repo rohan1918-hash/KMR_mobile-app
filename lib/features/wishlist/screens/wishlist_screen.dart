@@ -7,6 +7,8 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../models/wishlist_model.dart';
 import '../providers/wishlist_provider.dart';
+import '../../../core/widgets/async_view.dart';
+import '../../../core/widgets/brand_widgets.dart';
 
 final _rupee = NumberFormat('#,##,##0', 'en_IN');
 
@@ -23,14 +25,10 @@ class WishlistScreen extends ConsumerWidget {
         title: const Text('My Wishlist',
             style: TextStyle(color: AppColors.textDark, fontSize: 18)),
       ),
-      body: async.when(
+      body: async.view(
         loading: () =>
             const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-        error: (e, _) => Center(
-          child: ElevatedButton(
-              onPressed: () => ref.invalidate(wishlistProvider),
-              child: const Text('Retry')),
-        ),
+        error: (e, _) => ErrorView(error: e, title: "Couldn't load your wishlist", onRetry: () => ref.invalidate(wishlistProvider)),
         data: (items) {
           if (items.isEmpty) return const _EmptyWishlist();
           return RefreshIndicator(

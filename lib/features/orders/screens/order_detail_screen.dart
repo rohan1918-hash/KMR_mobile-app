@@ -16,6 +16,7 @@ import '../widgets/live_tracking_card.dart';
 import '../../support/services/support_service.dart';
 import '../../support/screens/support_chat_screen.dart';
 import 'orders_screen.dart' show statusChip;
+import '../../../core/widgets/async_view.dart';
 
 final _rupee = NumberFormat('#,##,##0', 'en_IN');
 
@@ -42,21 +43,10 @@ class OrderDetailScreen extends ConsumerWidget {
         title: const Text('Order Details',
             style: TextStyle(color: AppColors.textDark, fontSize: 18)),
       ),
-      body: async.when(
+      body: async.view(
         loading: () =>
             const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-        error: (e, _) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.wifi_off_outlined, size: 48, color: AppColors.textGrey),
-              const SizedBox(height: 12),
-              ElevatedButton(
-                  onPressed: () => ref.invalidate(orderDetailProvider(orderId)),
-                  child: const Text('Retry')),
-            ],
-          ),
-        ),
+        error: (e, _) => ErrorView(error: e, title: "Couldn't load this order", onRetry: () => ref.invalidate(orderDetailProvider(orderId))),
         data: (o) => ListView(
           padding: const EdgeInsets.all(12),
           children: [

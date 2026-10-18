@@ -5,6 +5,8 @@ import '../../../core/constants/app_colors.dart';
 import '../models/address_model.dart';
 import '../providers/address_provider.dart';
 import 'address_form_screen.dart';
+import '../../../core/widgets/async_view.dart';
+import '../../../core/widgets/brand_widgets.dart';
 
 /// Saved addresses. When [selectable] is true (checkout), tapping returns the
 /// chosen [AddressModel] via Navigator.pop.
@@ -33,9 +35,9 @@ class AddressListScreen extends ConsumerWidget {
           if (added == true) ref.invalidate(addressProvider);
         },
       ),
-      body: async.when(
+      body: async.view(
         loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-        error: (e, _) => _Retry(onRetry: () => ref.invalidate(addressProvider)),
+        error: (e, _) => ErrorView(error: e, title: "Couldn't load your addresses", onRetry: () => ref.invalidate(addressProvider)),
         data: (list) {
           if (list.isEmpty) return const _EmptyAddresses();
           return ListView.separated(
@@ -184,22 +186,6 @@ class _EmptyAddresses extends StatelessWidget {
             const SizedBox(height: 4),
             const Text('Add one to check out faster',
                 style: TextStyle(color: AppColors.textGrey, fontSize: 13)),
-          ],
-        ),
-      );
-}
-
-class _Retry extends StatelessWidget {
-  final VoidCallback onRetry;
-  const _Retry({required this.onRetry});
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.wifi_off_outlined, size: 48, color: AppColors.textGrey),
-            const SizedBox(height: 12),
-            ElevatedButton(onPressed: onRetry, child: const Text('Retry')),
           ],
         ),
       );

@@ -10,6 +10,7 @@ import '../../../core/widgets/brand_widgets.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../legal/screens/legal_center_screen.dart';
 import '../../legal/screens/legal_document_screen.dart';
+import '../../../core/widgets/async_view.dart';
 
 String apiMessage(Object e, [String fallback = 'Something went wrong. Try again.']) {
   if (e is DioException && e.response?.data is Map) {
@@ -48,7 +49,7 @@ class SettingsScreen extends ConsumerWidget {
           const _Heading('Notifications'),
           AppCard(
             padding: EdgeInsets.zero,
-            child: prefs.when(
+            child: prefs.view(
               loading: () => const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
               error: (_, _) => ListTile(
                 title: const Text("Couldn't load preferences"),

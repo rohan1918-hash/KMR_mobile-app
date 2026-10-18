@@ -21,6 +21,7 @@ import '../widgets/banner_slider.dart';
 import '../widgets/category_grid.dart';
 import '../widgets/product_card.dart';
 import 'categories_screen.dart';
+import '../../../core/widgets/async_view.dart';
 
 /// Which bottom tab is showing (other screens can switch it, e.g. "See All").
 final homeTabProvider = StateProvider<int>((ref) => 0);
@@ -94,13 +95,13 @@ class _HomeTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final homeAsync = ref.watch(homeProvider);
-    final signedIn = ref.watch(authProvider).value != null;
+    final signedIn = ref.watch(authProvider).valueOrNull != null;
 
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
         bottom: false,
-        child: homeAsync.when(
+        child: homeAsync.view(
           loading: () => const _HomeSkeleton(),
           error: (e, _) => EmptyState(
             icon: isOffline(e) ? Icons.wifi_off_rounded : Icons.storefront_outlined,
@@ -219,7 +220,7 @@ class _TopBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final unread = signedIn ? (ref.watch(unreadCountProvider).value ?? 0) : 0;
+    final unread = signedIn ? (ref.watch(unreadCountProvider).valueOrNull ?? 0) : 0;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 6, 4),
       child: Row(children: [
@@ -293,7 +294,7 @@ class _DeliverTo extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final addresses = ref.watch(addressProvider).value ?? const [];
+    final addresses = ref.watch(addressProvider).valueOrNull ?? const [];
     final def = addresses.isEmpty ? null : addresses.firstWhere((a) => a.isDefault, orElse: () => addresses.first);
     final label = def == null
         ? 'Add a delivery address'

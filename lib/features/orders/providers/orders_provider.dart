@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/constants/api_constants.dart';
 import '../models/order_model.dart';
+import '../../auth/providers/auth_provider.dart';
 
 // ── Orders list ───────────────────────────────────────────────────────────────
 
@@ -11,7 +12,12 @@ final ordersProvider =
 
 class OrdersNotifier extends AsyncNotifier<List<OrderSummary>> {
   @override
-  Future<List<OrderSummary>> build() => _fetch();
+  Future<List<OrderSummary>> build() async {
+    // Waits for the sign-in state and reloads whenever the user signs in or out.
+    final user = await ref.watch(authProvider.future);
+    if (user == null) return [];
+    return _fetch();
+  }
 
   Future<List<OrderSummary>> _fetch() async {
     final res = await ApiClient.dio.get(ApiConstants.orders);

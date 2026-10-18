@@ -7,6 +7,7 @@ import '../../../core/theme/brand.dart';
 import '../../../core/widgets/brand_widgets.dart';
 import '../legal_api.dart';
 import 'legal_document_screen.dart';
+import '../../../core/widgets/async_view.dart';
 
 /// Help & Contact: support channels, grievance officer, company details.
 class HelpContactScreen extends ConsumerWidget {
@@ -19,14 +20,9 @@ class HelpContactScreen extends ConsumerWidget {
     final info = ref.watch(companyProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Help & Contact')),
-      body: info.when(
+      body: info.view(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => EmptyState(
-          icon: Icons.wifi_off_rounded,
-          title: "Couldn't load contact details",
-          actionLabel: 'Retry',
-          onAction: () => ref.invalidate(companyProvider),
-        ),
+        error: (e, _) => ErrorView(error: e, title: "Couldn't load contact details", onRetry: () => ref.invalidate(companyProvider)),
         data: (c) => ListView(
           padding: const EdgeInsets.all(16),
           children: [

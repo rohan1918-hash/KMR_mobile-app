@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../theme/brand.dart';
+import '../network/api_error.dart';
 
 final _rupee = NumberFormat('#,##,##0', 'en_IN');
 final _rupeeExact = NumberFormat('#,##,##0.00', 'en_IN');
@@ -249,12 +250,16 @@ class AppCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(Brand.radius),
         border: Border.all(color: Brand.line),
       ),
-      child: onTap == null
-          ? content
-          : Material(
-              color: Colors.transparent,
-              child: InkWell(borderRadius: BorderRadius.circular(Brand.radius), onTap: onTap, child: content),
-            ),
+      // A Material layer so list tiles inside the card show their tap ripple
+      // (and don't trip Flutter's "ink splashes may be invisible" assertion).
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(Brand.radius),
+        clipBehavior: Clip.antiAlias,
+        child: onTap == null
+            ? content
+            : InkWell(borderRadius: BorderRadius.circular(Brand.radius), onTap: onTap, child: content),
+      ),
     );
   }
 }
@@ -292,6 +297,23 @@ class StatusPill extends StatelessWidget {
 }
 
 /// Friendly empty / error state with an optional action.
+/// A failed load: what went wrong (offline / the server's message) and Retry.
+class ErrorView extends StatelessWidget {
+  final Object error;
+  final String title;
+  final VoidCallback onRetry;
+  const ErrorView({super.key, required this.error, required this.title, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) => EmptyState(
+        icon: isOffline(error) ? Icons.wifi_off_rounded : Icons.error_outline_rounded,
+        title: isOffline(error) ? "You're offline" : title,
+        message: apiMessage(error),
+        actionLabel: 'Retry',
+        onAction: onRetry,
+      );
+}
+
 class EmptyState extends StatelessWidget {
   final IconData icon;
   final String title;

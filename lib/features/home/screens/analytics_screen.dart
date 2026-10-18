@@ -1,10 +1,11 @@
-import '../../../core/network/api_error.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../auth/providers/home_provider.dart';
+import '../../../core/widgets/async_view.dart';
+import '../../../core/widgets/brand_widgets.dart';
 
 final _rupee = NumberFormat('#,##,##0', 'en_IN');
 
@@ -26,26 +27,10 @@ class AnalyticsScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: async.when(
+      body: async.view(
         loading: () =>
             const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-        error: (e, _) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.bar_chart, size: 56, color: AppColors.textGrey),
-              const SizedBox(height: 8),
-              Text(apiMessage(e),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.textGrey)),
-              const SizedBox(height: 12),
-              ElevatedButton(
-                onPressed: () => ref.invalidate(analyticsProvider),
-                child: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
+        error: (e, _) => ErrorView(error: e, title: "Couldn't load analytics", onRetry: () => ref.invalidate(analyticsProvider)),
         data: (data) => RefreshIndicator(
           color: AppColors.primary,
           onRefresh: () async => ref.invalidate(analyticsProvider),

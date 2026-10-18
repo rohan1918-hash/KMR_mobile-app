@@ -3,23 +3,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/constants/api_constants.dart';
 import '../models/wishlist_model.dart';
+import '../../auth/providers/auth_provider.dart';
 
 final wishlistProvider =
     AsyncNotifierProvider<WishlistNotifier, List<WishlistItem>>(WishlistNotifier.new);
 
 class WishlistNotifier extends AsyncNotifier<List<WishlistItem>> {
   @override
-  Future<List<WishlistItem>> build() => _fetch();
+  Future<List<WishlistItem>> build() async {
+    // Waits for the sign-in state and reloads whenever the user signs in or out.
+    final user = await ref.watch(authProvider.future);
+    if (user == null) return [];
+    return _fetch();
+  }
 
   Future<List<WishlistItem>> _fetch() async {
-    try {
-      final res = await ApiClient.dio.get(ApiConstants.wishlist);
-      return (res.data as List)
-          .map((e) => WishlistItem.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } catch (_) {
-      return [];
-    }
+    final res = await ApiClient.dio.get(ApiConstants.wishlist);
+    return (res.data as List)
+        .map((e) => WishlistItem.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   Future<void> refresh() async {
@@ -44,5 +46,5 @@ class WishlistNotifier extends AsyncNotifier<List<WishlistItem>> {
 
 /// Fast set of wishlisted product ids for heart-icon state on cards/detail.
 final wishlistIdsProvider = Provider<Set<int>>((ref) {
-  return ref.watch(wishlistProvider).value?.map((w) => w.productId).toSet() ?? {};
+  return ref.watch(wishlistProvider).valueOrNull?.map((w) => w.productId).toSet() ?? {};
 });
