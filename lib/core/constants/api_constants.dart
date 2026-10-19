@@ -10,8 +10,8 @@ class ApiConstants {
   static const String login     = '/api/auth/login';
   static const String logout    = '/api/auth/logout';
   static const String me        = '/api/auth/me';
-  static const String sendOtp        = '/api/auth/send-otp';
-  static const String verifyOtp      = '/api/auth/verify-otp';
+  static const String signupCheck    = '/api/auth/signup-check';
+  static const String verifyPhone    = '/api/auth/verify-phone';
   static const String sendEmailOtp   = '/api/auth/send-email-otp';
   static const String verifyEmailOtp = '/api/auth/verify-email-otp';
   static const String forgotPassword = '/api/auth/forgot-password';

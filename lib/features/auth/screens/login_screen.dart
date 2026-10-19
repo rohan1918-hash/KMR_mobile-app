@@ -85,7 +85,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     NoticeBox(text: _error!, icon: Icons.error_outline_rounded, fg: Brand.danger, bg: Brand.dangerBg),
                     const SizedBox(height: 14),
                   ],
-                  const FieldLabel('Email'),
+                  const FieldLabel('Email or mobile number'),
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: _emailCtrl,
@@ -93,11 +93,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     textInputAction: TextInputAction.next,
                     autofillHints: const [AutofillHints.email, AutofillHints.username],
                     autocorrect: false,
-                    decoration: inputDecoration(hintText: 'you@example.com', icon: Icons.mail_outline_rounded),
+                    decoration: inputDecoration(hintText: 'you@example.com or 10-digit number', icon: Icons.person_outline_rounded),
                     validator: (v) {
                       final t = v?.trim() ?? '';
-                      if (t.isEmpty) return 'Enter your email';
-                      if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t)) return 'Enter a valid email address';
+                      if (t.isEmpty) return 'Enter your email or mobile number';
+                      final isEmail = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t);
+                      final isPhone = RegExp(r'^(\+?91)?[6-9]\d{9}$').hasMatch(t.replaceAll(' ', ''));
+                      if (!isEmail && !isPhone) return 'Enter a valid email or 10-digit mobile number';
                       return null;
                     },
                   ),

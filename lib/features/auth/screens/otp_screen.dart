@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../providers/auth_provider.dart';
+import '../../../core/auth/phone_otp.dart';
 import '../../../core/constants/app_colors.dart';
 
 class OtpScreen extends ConsumerStatefulWidget {
@@ -37,6 +38,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   void initState() {
     super.initState();
     _startTimer();
+    // Android may read the SMS by itself: finish without the user typing.
+    if (!_isEmail) PhoneOtp.onAutoVerified = (token) => _verify(phoneToken: token);
     // Auto-focus first box
     WidgetsBinding.instance.addPostFrameCallback(
         (_) => _focusNodes[0].requestFocus());
@@ -44,6 +47,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
   @override
   void dispose() {
+    PhoneOtp.onAutoVerified = null;
     _timer?.cancel();
     for (final c in _controllers) {
       c.dispose();
@@ -85,14 +89,17 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     setState(() {});
   }
 
-  Future<void> _verify() async {
-    if (!_isComplete || _verifying) return;
+  /// [phoneToken] is set when the phone was verified automatically.
+  Future<void> _verify({String? phoneToken}) async {
+    if ((phoneToken == null && !_isComplete) || _verifying) return;
     setState(() => _verifying = true);
 
     try {
       // Step 1: verify the code on the chosen channel
       final notifier = ref.read(authProvider.notifier);
-      if (_isEmail) {
+      if (phoneToken != null) {
+        await notifier.verifyPhoneToken(phoneToken);
+      } else if (_isEmail) {
         await notifier.verifyEmailOtp(_email, _enteredOtp);
       } else {
         await notifier.verifyOtp(_phone, _enteredOtp);
@@ -132,7 +139,12 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       if (_isEmail) {
         await ref.read(authProvider.notifier).sendEmailOtp(_email);
       } else {
-        await ref.read(authProvider.notifier).sendOtp(_phone);
+        final instant = await ref.read(authProvider.notifier).sendOtp(_phone);
+        if (instant != null) {
+          setState(() => _resending = false);
+          await _verify(phoneToken: instant);
+          return;
+        }
       }
       for (final c in _controllers) {
         c.clear();
@@ -161,7 +173,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   Widget build(BuildContext context) {
     final maskedTarget = _isEmail
         ? _email
-        : 'XXXXXX${_phone.length >= 4 ? _phone.substring(_phone.length - 4) : _phone}';
+        : '+91 XXXXXX${_phone.length >= 4 ? _phone.substring(_phone.length - 4) : _phone}';
 
     return Scaffold(
       backgroundColor: AppColors.background,

@@ -53,10 +53,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     });
     try {
       final notifier = ref.read(authProvider.notifier);
+      // Taken email/phone? Say so before anyone waits for a code.
+      await notifier.signupCheck(_emailCtrl.text.trim(), _phoneCtrl.text.trim());
       if (_channel == 'email') {
         await notifier.sendEmailOtp(_emailCtrl.text.trim());
       } else {
-        await notifier.sendOtp(_phoneCtrl.text.trim());
+        final instant = await notifier.sendOtp(_phoneCtrl.text.trim());
+        if (instant != null) {
+          // Android verified the number by itself: no code to type.
+          await notifier.verifyPhoneToken(instant);
+          await notifier.register(_nameCtrl.text.trim(), _emailCtrl.text.trim(), _passCtrl.text,
+              _phoneCtrl.text.trim(), acceptTerms: true);
+          if (mounted) context.go('/home');
+          return;
+        }
       }
       if (mounted) {
         // The OTP screen creates the account once the code is verified.
@@ -157,8 +167,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         .copyWith(counterText: '', prefixText: '+91  '),
                     validator: (v) {
                       final t = (v ?? '').trim();
-                      if (_channel == 'phone' && t.isEmpty) return 'Enter your mobile number';
-                      if (t.isNotEmpty && !RegExp(r'^[6-9]\d{9}$').hasMatch(t)) return 'Enter a valid 10-digit mobile number';
+                      if (t.isEmpty) return 'Enter your mobile number';
+                      if (!RegExp(r'^[6-9]\d{9}$').hasMatch(t)) return 'Enter a valid 10-digit mobile number';
                       return null;
                     },
                   ),

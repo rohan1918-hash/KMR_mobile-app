@@ -6,10 +6,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../providers/auth_provider.dart';
+import '../../../core/auth/phone_otp.dart';
 import 'auth_widgets.dart';
 
 /// Two-step password recovery:
-///   1. Enter email or phone → a reset code is sent.
+///   1. Enter email or phone → a reset code is sent (email: by us; phone: an SMS
+///      from Firebase).
 ///   2. Enter the code + a new password → password is reset.
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -28,9 +30,20 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   int _step = 1;          // 1 = request code, 2 = reset
   bool _loading = false;
   bool _obscure = true;
+  /// Set when Android verified the phone by itself (no code to type).
+  String? _phoneToken;
+
+  @override
+  void initState() {
+    super.initState();
+    PhoneOtp.onAutoVerified = (token) {
+      if (mounted) setState(() => _phoneToken = token);
+    };
+  }
 
   @override
   void dispose() {
+    PhoneOtp.onAutoVerified = null;
     _idCtrl.dispose();
     _codeCtrl.dispose();
     _passCtrl.dispose();
@@ -39,11 +52,26 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   String get _identifier => _idCtrl.text.trim();
 
+  /// The 10-digit number if the user typed a phone, else null (email).
+  String? get _phone {
+    final d = _identifier.replaceAll(RegExp(r'\D'), '');
+    if (_identifier.contains('@')) return null;
+    if (d.length == 12 && d.startsWith('91')) return d.substring(2);
+    return d.length == 10 ? d : null;
+  }
+
   Future<void> _sendCode() async {
     if (!_requestKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
-      final msg = await ref.read(authProvider.notifier).forgotPassword(_identifier);
+      final phone = _phone;
+      String msg;
+      if (phone != null) {
+        _phoneToken = await PhoneOtp.send(phone);
+        msg = _phoneToken != null ? 'Phone number verified.' : 'We sent an SMS code to +91 $phone.';
+      } else {
+        msg = await ref.read(authProvider.notifier).forgotPassword(_identifier);
+      }
       if (mounted) {
         setState(() => _step = 2);
         _snack(msg, AppColors.success);
@@ -59,8 +87,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     if (!_resetKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
-      await ref.read(authProvider.notifier)
-          .resetPassword(_identifier, _codeCtrl.text.trim(), _passCtrl.text.trim());
+      final auth = ref.read(authProvider.notifier);
+      if (_phone != null) {
+        final token = _phoneToken ?? await PhoneOtp.confirm(_codeCtrl.text.trim());
+        await auth.resetPasswordWithPhone(token, _passCtrl.text.trim());
+      } else {
+        await auth.resetPassword(_identifier, _codeCtrl.text.trim(), _passCtrl.text.trim());
+      }
       if (mounted) {
         _snack('Password reset. Please sign in.', AppColors.success);
         context.go('/login');
@@ -118,9 +151,15 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             const SizedBox(height: 4),
             TextFormField(
               controller: _idCtrl,
+              keyboardType: TextInputType.emailAddress,
+              autocorrect: false,
               decoration: inputDecoration(hintText: 'you@example.com or 10-digit number'),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Enter your email or phone' : null,
+              validator: (v) {
+                final t = v?.trim() ?? '';
+                if (t.isEmpty) return 'Enter your email or mobile number';
+                if (!t.contains('@') && _phone == null) return 'Enter a valid email or 10-digit mobile number';
+                return null;
+              },
             ),
             const SizedBox(height: 20),
             PrimaryButton(label: 'Send reset code', loading: _loading, onPressed: _sendCode),
@@ -139,28 +178,36 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: AppColors.textDark)),
             const SizedBox(height: 8),
-            Text('We sent a 6-digit code to $_identifier.',
+            Text(
+                _phoneToken != null
+                    ? 'Your phone number is verified. Choose a new password.'
+                    : _phone != null
+                        ? 'We sent a 6-digit SMS code to +91 $_phone.'
+                        : 'We sent a 6-digit code to $_identifier.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 13, color: AppColors.textGrey)),
             const SizedBox(height: 24),
-            const FieldLabel('Reset code'),
-            const SizedBox(height: 4),
-            TextFormField(
-              controller: _codeCtrl,
-              keyboardType: TextInputType.number,
-              maxLength: 6,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: inputDecoration(hintText: '6-digit code').copyWith(counterText: ''),
-              validator: (v) =>
-                  (v == null || v.trim().length != 6) ? 'Enter the 6-digit code' : null,
-            ),
-            const SizedBox(height: 14),
+            if (_phoneToken == null) ...[
+              const FieldLabel('Reset code'),
+              const SizedBox(height: 4),
+              TextFormField(
+                controller: _codeCtrl,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: inputDecoration(hintText: '6-digit code').copyWith(counterText: ''),
+                validator: (v) =>
+                    (v == null || v.trim().length != 6) ? 'Enter the 6-digit code' : null,
+              ),
+              const SizedBox(height: 14),
+            ],
             const FieldLabel('New password'),
             const SizedBox(height: 4),
             TextFormField(
               controller: _passCtrl,
               obscureText: _obscure,
-              decoration: inputDecoration(hintText: 'At least 6 characters').copyWith(
+              decoration: inputDecoration(hintText: 'At least 8 characters').copyWith(
                 suffixIcon: IconButton(
                   icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                       color: AppColors.textGrey, size: 20),
@@ -172,12 +219,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             const SizedBox(height: 20),
             PrimaryButton(label: 'Reset password', loading: _loading, onPressed: _reset),
             const SizedBox(height: 12),
-            Center(
-              child: TextButton(
-                onPressed: _loading ? null : _sendCode,
-                child: const Text('Resend code', style: TextStyle(color: AppColors.blue)),
+            if (_phoneToken == null)
+              Center(
+                child: TextButton(
+                  onPressed: _loading ? null : _sendCode,
+                  child: const Text('Resend code', style: TextStyle(color: AppColors.blue)),
+                ),
               ),
-            ),
           ],
         ),
       );

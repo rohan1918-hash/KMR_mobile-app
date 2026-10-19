@@ -5,6 +5,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../../core/storage/token_storage.dart';
 import '../../../core/network/api_error.dart';
+import '../../../core/auth/phone_otp.dart';
 import '../../notifications/services/notification_service.dart';
 
 class AuthNotifier extends AsyncNotifier<AuthUser?> {
@@ -57,22 +58,29 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
     state = const AsyncValue.data(null);
   }
 
-  // ── OTP ──────────────────────────────────────────────────────
+  // ── Sign-up checks & SMS codes (Firebase Phone Auth) ─────────
 
-  Future<void> sendOtp(String phone) async {
+  /// Before sending any code: are this email and phone free to sign up with?
+  Future<void> signupCheck(String email, String phone) async {
     try {
-      await ApiClient.dio.post(ApiConstants.sendOtp, data: {'phone': phone});
+      await ApiClient.dio.post(ApiConstants.signupCheck, data: {'email': email, 'phone': phone});
     } on DioException catch (e) {
       throw _parseError(e);
     }
   }
 
+  /// Sends the SMS code. Returns an ID token if the phone was verified instantly.
+  Future<String?> sendOtp(String phone) => PhoneOtp.send(phone);
+
+  /// Checks the SMS code and tells the server the number is verified.
   Future<void> verifyOtp(String phone, String otp) async {
+    await verifyPhoneToken(await PhoneOtp.confirm(otp));
+  }
+
+  /// The phone was verified (typed code or read automatically): tell the server.
+  Future<void> verifyPhoneToken(String idToken) async {
     try {
-      await ApiClient.dio.post(ApiConstants.verifyOtp, data: {
-        'phone': phone,
-        'otp': otp,
-      });
+      await ApiClient.dio.post(ApiConstants.verifyPhone, data: {'idToken': idToken});
     } on DioException catch (e) {
       throw _parseError(e);
     }
@@ -107,6 +115,18 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
           data: {'identifier': identifier});
       return (res.data as Map)['message']?.toString() ??
           'If an account exists, a reset code has been sent.';
+    } on DioException catch (e) {
+      throw _parseError(e);
+    }
+  }
+
+  /// Reset after verifying the account's phone number by SMS.
+  Future<void> resetPasswordWithPhone(String idToken, String newPassword) async {
+    try {
+      await ApiClient.dio.post(ApiConstants.resetPassword, data: {
+        'phoneToken': idToken,
+        'newPassword': newPassword,
+      });
     } on DioException catch (e) {
       throw _parseError(e);
     }
@@ -158,11 +178,12 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
     }
   }
 
-  Future<void> login(String email, String password) async {
+  /// [identifier] is the email or the 10-digit mobile number.
+  Future<void> login(String identifier, String password) async {
     state = const AsyncValue.loading();
     try {
       final res = await ApiClient.dio.post(ApiConstants.login, data: {
-        'email': email,
+        'identifier': identifier,
         'password': password,
       });
       final auth = AuthResponse.fromJson(res.data as Map<String, dynamic>);
