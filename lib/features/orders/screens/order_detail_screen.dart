@@ -17,6 +17,9 @@ import '../../support/services/support_service.dart';
 import '../../support/screens/support_chat_screen.dart';
 import 'orders_screen.dart' show statusChip;
 import '../../../core/widgets/async_view.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/network/api_error.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 final _rupee = NumberFormat('#,##,##0', 'en_IN');
 
@@ -286,6 +289,17 @@ class OrderDetailScreen extends ConsumerWidget {
               textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.textGrey)),
           const SizedBox(height: 10),
         ],
+        if (o.status == 'DELIVERED') ...[
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.receipt_long_outlined, size: 18),
+              label: const Text('Download receipt'),
+              onPressed: () => _downloadReceipt(context, o),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
@@ -310,6 +324,18 @@ class OrderDetailScreen extends ConsumerWidget {
         ],
       ],
     );
+  }
+
+  /// Gets a short-lived link to the PDF and opens it, so the phone downloads it.
+  Future<void> _downloadReceipt(BuildContext context, OrderDetail o) async {
+    try {
+      final r = await ApiClient.dio.get('/api/orders/${o.id}/receipt-link');
+      final url = Uri.parse((r.data as Map)['url'] as String);
+      final opened = await launchUrl(url, mode: LaunchMode.externalApplication);
+      if (!opened && context.mounted) showSnack(context, "Couldn't open the receipt. Try again.", error: true);
+    } catch (e) {
+      if (context.mounted) showSnack(context, apiMessage(e), error: true);
+    }
   }
 
   Future<void> _payNow(BuildContext context, WidgetRef ref, OrderDetail o) async {
