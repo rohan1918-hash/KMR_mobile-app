@@ -95,17 +95,23 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     setState(() => _verifying = true);
 
     try {
-      // Step 1: verify the code on the chosen channel
       final notifier = ref.read(authProvider.notifier);
-      if (phoneToken != null) {
-        await notifier.verifyPhoneToken(phoneToken);
-      } else if (_isEmail) {
+      if (_isEmail) {
+        // Step 1 of 2: email confirmed — now the SMS code for the mobile number.
         await notifier.verifyEmailOtp(_email, _enteredOtp);
+        final instant = await notifier.sendOtp(_phone);
+        if (instant == null) {
+          if (mounted) context.pushReplacement('/otp', extra: {...widget.regData, 'channel': 'phone'});
+          return;
+        }
+        await notifier.verifyPhoneToken(instant); // Android verified the number by itself
+      } else if (phoneToken != null) {
+        await notifier.verifyPhoneToken(phoneToken);
       } else {
         await notifier.verifyOtp(_phone, _enteredOtp);
       }
 
-      // Step 2: create account
+      // Both confirmed: create the account.
       await notifier.register(
             widget.regData['name']     ?? '',
             widget.regData['email']    ?? '',
@@ -186,7 +192,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
           children: [
             const Icon(Icons.shopping_bag, color: AppColors.primary, size: 22),
             const SizedBox(width: 8),
-            Text(_isEmail ? 'Verify email' : 'Verify number',
+            Text(_isEmail ? 'Step 1 of 2 · Email' : 'Step 2 of 2 · Mobile',
                 style: const TextStyle(
                     color: AppColors.textDark,
                     fontSize: 16,
@@ -261,7 +267,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                         child: CircularProgressIndicator(
                             strokeWidth: 2, color: AppColors.textDark),
                       )
-                    : const Text('Verify & Create Account',
+                    : Text(_isEmail ? 'Verify email' : 'Verify & create account',
                         style: TextStyle(
                             fontSize: 15, fontWeight: FontWeight.w600)),
               ),
@@ -308,7 +314,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
               Center(
                 child: TextButton(
                   onPressed: () => context.pop(),
-                  child: const Text('Change number',
+                  child: const Text('Change details',
                       style: TextStyle(
                           color: AppColors.textGrey, fontSize: 13)),
                 ),

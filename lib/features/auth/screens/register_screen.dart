@@ -30,7 +30,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _accepted = false;
   bool _showTermsError = false;
   String? _error;
-  String _channel = 'phone'; // 'phone' (SMS OTP) or 'email' (email code)
 
   @override
   void dispose() {
@@ -55,27 +54,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       final notifier = ref.read(authProvider.notifier);
       // Taken email/phone? Say so before anyone waits for a code.
       await notifier.signupCheck(_emailCtrl.text.trim(), _phoneCtrl.text.trim());
-      if (_channel == 'email') {
-        await notifier.sendEmailOtp(_emailCtrl.text.trim());
-      } else {
-        final instant = await notifier.sendOtp(_phoneCtrl.text.trim());
-        if (instant != null) {
-          // Android verified the number by itself: no code to type.
-          await notifier.verifyPhoneToken(instant);
-          await notifier.register(_nameCtrl.text.trim(), _emailCtrl.text.trim(), _passCtrl.text,
-              _phoneCtrl.text.trim(), acceptTerms: true);
-          if (mounted) context.go('/home');
-          return;
-        }
-      }
+      // Step 1 of 2: the email code. (Step 2, the SMS code, follows on the OTP screen.)
+      await notifier.sendEmailOtp(_emailCtrl.text.trim());
       if (mounted) {
-        // The OTP screen creates the account once the code is verified.
+        // The OTP screens create the account once both codes are verified.
         context.push('/otp', extra: {
           'name': _nameCtrl.text.trim(),
           'email': _emailCtrl.text.trim(),
           'phone': _phoneCtrl.text.trim(),
           'password': _passCtrl.text,
-          'channel': _channel,
+          'channel': 'email',
           'acceptTerms': 'true',
         });
       }
@@ -117,27 +105,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     NoticeBox(text: _error!, icon: Icons.error_outline_rounded, fg: Brand.danger, bg: Brand.dangerBg),
                     const SizedBox(height: 14),
                   ],
-                  const FieldLabel('Verify with'),
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    Expanded(
-                      child: _ChannelChip(
-                        label: 'SMS code',
-                        icon: Icons.sms_outlined,
-                        selected: _channel == 'phone',
-                        onTap: () => setState(() => _channel = 'phone'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _ChannelChip(
-                        label: 'Email code',
-                        icon: Icons.alternate_email,
-                        selected: _channel == 'email',
-                        onTap: () => setState(() => _channel = 'email'),
-                      ),
-                    ),
-                  ]),
+                  const NoticeBox(
+                    text: 'We\'ll confirm your email and your mobile number with a code each.',
+                    icon: Icons.verified_user_outlined,
+                  ),
                   const SizedBox(height: 18),
                   const FieldLabel('Full name'),
                   const SizedBox(height: 6),
@@ -155,7 +126,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     },
                   ),
                   const SizedBox(height: 14),
-                  FieldLabel(_channel == 'email' ? 'Mobile number (optional)' : 'Mobile number'),
+                  const FieldLabel('Mobile number'),
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: _phoneCtrl,
@@ -275,7 +246,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     ),
                   const SizedBox(height: 12),
                   PrimaryButton(
-                    label: _channel == 'email' ? 'Email me a code' : 'Send OTP',
+                    label: 'Continue',
                     loading: _loading,
                     onPressed: _sendOtpAndNavigate,
                   ),
@@ -293,45 +264,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             ),
           ),
         ]),
-      ),
-    );
-  }
-}
-
-class _ChannelChip extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _ChannelChip({required this.label, required this.icon, required this.selected, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: selected ? Brand.lavender : Colors.white,
-            border: Border.all(color: selected ? Brand.violet : Brand.line, width: selected ? 1.5 : 1),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon, size: 18, color: selected ? Brand.violet : Brand.muted),
-            const SizedBox(width: 8),
-            Text(label,
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected ? Brand.violetDeep : Brand.muted)),
-          ]),
-        ),
       ),
     );
   }
