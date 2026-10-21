@@ -323,7 +323,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 title: 'Bill details',
                 icon: Icons.receipt_long_outlined,
                 child: Column(children: [
-                  _row('Product fee (${cart.totalItems} ${cart.totalItems == 1 ? 'item' : 'items'})', cart.subtotal),
+                  _row('Price (${cart.totalItems} ${cart.totalItems == 1 ? 'item' : 'items'})', cart.subtotal + cart.totalSavings),
+                  if (cart.totalSavings > 0) _row('Discount', -cart.totalSavings, color: Brand.success),
                   if (cart.deliveries.length > 1)
                     for (final d in cart.deliveries)
                       _row('Delivery · ${d.shopName}${d.distanceKm != null ? ' (${d.distanceKm!.toStringAsFixed(1)} km)' : ''}',

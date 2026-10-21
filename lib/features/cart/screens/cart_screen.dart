@@ -451,11 +451,17 @@ class _PriceBreakdown extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          // Rows add up to the total: product fee (taxes included) + delivery.
+          // Rows add up to the total: price (MRP) − discount + delivery.
           // Promo codes are applied at checkout.
           _PriceRow(
-              label: 'Product fee (${cart.totalItems} ${cart.totalItems == 1 ? 'item' : 'items'})',
-              value: '₹${_rupee.format(cart.subtotal.round())}'),
+              label: 'Price (${cart.totalItems} ${cart.totalItems == 1 ? 'item' : 'items'})',
+              value: '₹${_rupee.format((cart.subtotal + cart.totalSavings).round())}'),
+          if (cart.totalSavings > 0)
+            _PriceRow(
+              label: 'Discount',
+              value: '− ₹${_rupee.format(cart.totalSavings.round())}',
+              valueColor: AppColors.success,
+            ),
           _PriceRow(
             label: 'Delivery fee',
             value: cart.deliveryCharge == 0
