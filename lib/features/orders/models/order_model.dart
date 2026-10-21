@@ -137,6 +137,8 @@ class OrderDetail {
   final bool canRetryPayment;
   /// 4-digit code the customer gives the rider at the door (set once picked up).
   final String? deliveryOtp;
+  /// Promo code used at checkout, if any.
+  final String? couponCode;
 
   const OrderDetail({
     required this.id,
@@ -169,6 +171,7 @@ class OrderDetail {
     this.canCancel = false,
     this.canRetryPayment = false,
     this.deliveryOtp,
+    this.couponCode,
   });
 
   /// A rider is assigned and the order hasn't reached the customer yet.
@@ -217,6 +220,7 @@ class OrderDetail {
         canCancel: j['canCancel'] == true,
         canRetryPayment: j['canRetryPayment'] == true,
         deliveryOtp: j['deliveryOtp'] as String?,
+        couponCode: j['couponCode'] as String?,
       );
 }
 

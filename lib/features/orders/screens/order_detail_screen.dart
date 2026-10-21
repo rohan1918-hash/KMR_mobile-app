@@ -225,13 +225,12 @@ class OrderDetailScreen extends ConsumerWidget {
 
   Widget _priceBlock(OrderDetail o) => Column(
         children: [
-          _row('Product fee', '₹${_rupee.format(o.productFee.round())}'),
-          if (o.gst > 0) _row('GST', '₹${_rupee.format(o.gst.round())}'),
+          _row('Product fee', '₹${_rupee.format(o.subtotal.round())}'),
           _row('Delivery fee',
               o.deliveryCharge == 0 ? 'FREE' : '₹${_rupee.format(o.deliveryCharge.round())}',
               valueColor: o.deliveryCharge == 0 ? AppColors.success : null),
           if (o.discountAmount > 0)
-            _row('Discount', '- ₹${_rupee.format(o.discountAmount.round())}',
+            _row(o.couponCode != null ? 'Promo code ${o.couponCode}' : 'Discount', '- ₹${_rupee.format(o.discountAmount.round())}',
                 valueColor: AppColors.success),
           const Divider(height: 16),
           _row('Total', '₹${_rupee.format(o.totalAmount.round())}', bold: true),
@@ -255,7 +254,7 @@ class OrderDetailScreen extends ConsumerWidget {
         if (o.refundStatus == 'PENDING')
           const Padding(
             padding: EdgeInsets.only(top: 6),
-            child: Text('Refunds reach UPI in 1–3 working days and cards in 5–7.',
+            child: Text('Approved refunds are initiated within 3 days. Then UPI takes 1–3 working days and cards 5–7.',
                 style: TextStyle(fontSize: 12, color: AppColors.textGrey)),
           ),
       ],

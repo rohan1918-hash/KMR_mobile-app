@@ -323,18 +323,22 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 title: 'Bill details',
                 icon: Icons.receipt_long_outlined,
                 child: Column(children: [
-                  _row('Items (${cart.totalItems})', cart.productFee),
-                  if (cart.gst > 0) _row('GST (included in price)', cart.gst),
+                  _row('Product fee (${cart.totalItems} ${cart.totalItems == 1 ? 'item' : 'items'})', cart.subtotal),
                   if (cart.deliveries.length > 1)
                     for (final d in cart.deliveries)
                       _row('Delivery · ${d.shopName}${d.distanceKm != null ? ' (${d.distanceKm!.toStringAsFixed(1)} km)' : ''}',
                           d.deliveryCharge)
                   else
                     _row('Delivery fee', delivery, valueLabel: delivery == 0 ? 'FREE' : null, color: delivery == 0 ? Brand.success : null),
-                  if (cart.totalSavings > 0) _row('You save on MRP', -cart.totalSavings, color: Brand.success),
-                  if (_discount > 0) _row('Coupon ${_appliedCoupon!.code}', -_discount, color: Brand.success),
+                  if (_discount > 0) _row('Promo code ${_appliedCoupon!.code}', -_discount, color: Brand.success),
                   const Divider(height: 22),
                   _row('To pay', payable, bold: true),
+                  if (cart.totalSavings + _discount > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text('You save ₹${(cart.totalSavings + _discount).round()} on this order',
+                          style: const TextStyle(fontSize: 12, color: Brand.success, fontWeight: FontWeight.w600)),
+                    ),
                 ]),
               ),
               const SizedBox(height: 14),
