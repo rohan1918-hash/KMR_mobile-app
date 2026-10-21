@@ -9,6 +9,8 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../models/order_model.dart';
 import '../providers/orders_provider.dart';
+import '../providers/return_provider.dart';
+import 'return_request_screen.dart';
 import '../../checkout/services/payment_flow.dart';
 import '../../../core/widgets/brand_widgets.dart';
 import 'package:dio/dio.dart';
@@ -59,6 +61,9 @@ class OrderDetailScreen extends ConsumerWidget {
               _AutoRefresh(onTick: () => ref.invalidate(orderDetailProvider(orderId))),
             _header(o),
             const SizedBox(height: 12),
+            if (o.status == 'DELIVERED') ...[
+              _ReturnSection(orderId: o.id),
+            ],
             if (o.status == 'OUT_FOR_DELIVERY' && o.deliveryOtp != null) ...[
               _DeliveryCode(code: o.deliveryOtp!),
               const SizedBox(height: 12),
@@ -288,6 +293,17 @@ class OrderDetailScreen extends ConsumerWidget {
               textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.textGrey)),
           const SizedBox(height: 10),
         ],
+        if (o.status == 'DELIVERED' && (ref.watch(orderReturnProvider(o.id)).valueOrNull?.open ?? false)) ...[
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.assignment_return_outlined, size: 18),
+              label: const Text('Return items'),
+              onPressed: () => _openReturn(context, o),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
         if (o.status == 'DELIVERED') ...[
           SizedBox(
             width: double.infinity,
@@ -431,7 +447,7 @@ class OrderDetailScreen extends ConsumerWidget {
             for (final issue in const [
               ('Where is my order?', 'ISSUE'),
               ('Item damaged or wrong', 'ISSUE'),
-              ('Request return / exchange', 'RETURN'),
+              ('Return items for a refund', 'RETURN'),
               ('Payment or refund issue', 'ISSUE'),
               ('Something else', 'ISSUE'),
             ])
@@ -440,6 +456,10 @@ class OrderDetailScreen extends ConsumerWidget {
                 title: Text(issue.$1, style: const TextStyle(fontSize: 14)),
                 onTap: () async {
                   Navigator.pop(ctx);
+                  if (issue.$2 == 'RETURN') {
+                    _openReturn(context, o);
+                    return;
+                  }
                   final navigator = Navigator.of(context);
                   final messenger = ScaffoldMessenger.of(context);
                   try {
@@ -460,6 +480,11 @@ class OrderDetailScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  void _openReturn(BuildContext context, OrderDetail o) {
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => ReturnRequestScreen(orderId: o.id, orderNumber: o.orderNumber)));
   }
 
   // ── Small helpers ─────────────────────────────────────────────────────────
@@ -693,4 +718,20 @@ class _AutoRefreshState extends State<_AutoRefresh> {
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// The latest return on a delivered order, if any.
+class _ReturnSection extends ConsumerWidget {
+  final int orderId;
+  const _ReturnSection({required this.orderId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(orderReturnProvider(orderId)).valueOrNull?.current;
+    if (current == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ReturnStatusCard(orderId: orderId, r: current),
+    );
+  }
 }

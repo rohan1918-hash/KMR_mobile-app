@@ -124,8 +124,6 @@ class _NewRequestSheetState extends State<_NewRequestSheet> {
   static const _topics = [
     ('Order issue', 'ISSUE'),
     ('Payment or refund', 'ISSUE'),
-    ('Return a product', 'RETURN'),
-    ('Exchange a product', 'EXCHANGE'),
     ('My account', 'ISSUE'),
     ('Something else', 'ISSUE'),
   ];
@@ -176,6 +174,9 @@ class _NewRequestSheetState extends State<_NewRequestSheet> {
               onSelected: (_) => setState(() => _topic = i),
             ),
         ]),
+        const SizedBox(height: 10),
+        const Text('Returning something? Open the order in Orders and tap Return items.',
+            style: TextStyle(fontSize: 12, color: Colors.black54)),
         const SizedBox(height: 14),
         TextField(
           controller: _message,
