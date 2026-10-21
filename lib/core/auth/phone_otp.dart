@@ -83,11 +83,12 @@ class PhoneOtp {
     try {
       if (Firebase.apps.isEmpty) await Firebase.initializeApp();
     } catch (_) {
-      throw 'SMS verification isn\'t available in this version of the app. Please use your email instead.';
+      throw 'SMS codes aren\'t available in this version of the app yet (no Firebase config). Please contact Valley Rush support.';
     }
   }
 
-  /// A sentence the user can act on, for any Firebase phone-auth error.
+  /// A sentence the user can act on, for any Firebase phone-auth error. Setup
+  /// problems include Firebase's code so support can tell what to fix.
   static String message(Object e) {
     if (e is String) return e;
     final code = e is FirebaseAuthException ? e.code : '';
@@ -95,12 +96,12 @@ class PhoneOtp {
       'invalid-phone-number' => 'Enter a valid 10-digit mobile number.',
       'invalid-verification-code' => 'That code is wrong. Check the SMS and try again.',
       'session-expired' || 'code-expired' => 'The code has expired. Request a new one.',
-      'too-many-requests' => 'Too many attempts from this phone. Please try again later or use email.',
-      'quota-exceeded' => 'We can\'t send more SMS right now. Please use email instead.',
+      'too-many-requests' => 'Too many attempts from this phone. Please try again later.',
+      'quota-exceeded' => 'We can\'t send more SMS codes right now. Please try again later.',
       'network-request-failed' => 'You\'re offline. Check your internet connection and try again.',
       'app-not-authorized' || 'missing-client-identifier' || 'operation-not-allowed' || 'invalid-app-credential' =>
-        'SMS verification isn\'t set up yet. Please use your email instead.',
-      _ => 'Couldn\'t send the SMS code. Please try again or use email.',
+        'SMS codes aren\'t available in this version of the app yet ($code). Please contact Valley Rush support.',
+      _ => 'Couldn\'t send the SMS code${code.isEmpty ? '' : ' ($code)'}. Please try again.',
     };
   }
 }
