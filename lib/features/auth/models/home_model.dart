@@ -4,6 +4,9 @@ class BannerModel {
   final String? subtitle;
   final String? imageUrl;
   final String? bgColorHex;
+  /// What a tap opens (the server picks the products) and that page's layout.
+  final String  targetType;
+  final String  layout;
 
   const BannerModel({
     required this.id,
@@ -11,14 +14,62 @@ class BannerModel {
     this.subtitle,
     this.imageUrl,
     this.bgColorHex,
+    this.targetType = 'DEALS',
+    this.layout = 'GRID',
   });
 
   factory BannerModel.fromJson(Map<String, dynamic> j) => BannerModel(
         id:          j['id'] as int,
-        title:       j['title'] as String,
+        title:       j['title'] as String? ?? '',
         subtitle:    j['subtitle'] as String?,
         imageUrl:    j['imageUrl']   as String?,
         bgColorHex:  j['bgColorHex'] as String?,
+        targetType:  j['targetType'] as String? ?? 'DEALS',
+        layout:      j['layout'] as String? ?? 'GRID',
+      );
+}
+
+/// One block of the home screen as the admin arranged it. [kind] says which
+/// list is filled; [layout] names the template to draw it with.
+class HomeSectionModel {
+  final int     id;
+  final String  kind;      // BANNERS | CATEGORIES | PRODUCTS
+  final String? source;    // TRENDING, FEATURED, … COLLECTION
+  final String? title;
+  final String? subtitle;
+  final String  layout;
+  final String? bgColorHex;
+  final bool    showSeeAll;
+  final List<BannerModel>   banners;
+  final List<CategoryModel> categories;
+  final List<ProductModel>  products;
+
+  const HomeSectionModel({
+    required this.id,
+    required this.kind,
+    this.source,
+    this.title,
+    this.subtitle,
+    required this.layout,
+    this.bgColorHex,
+    this.showSeeAll = false,
+    this.banners = const [],
+    this.categories = const [],
+    this.products = const [],
+  });
+
+  factory HomeSectionModel.fromJson(Map<String, dynamic> j) => HomeSectionModel(
+        id:         (j['id'] as num).toInt(),
+        kind:       j['kind'] as String? ?? 'PRODUCTS',
+        source:     j['source'] as String?,
+        title:      j['title'] as String?,
+        subtitle:   j['subtitle'] as String?,
+        layout:     j['layout'] as String? ?? 'CARDS',
+        bgColorHex: j['bgColorHex'] as String?,
+        showSeeAll: j['showSeeAll'] == true,
+        banners:    HomeData._list(j['banners'], BannerModel.fromJson),
+        categories: HomeData._list(j['categories'], CategoryModel.fromJson),
+        products:   HomeData._list(j['products'], ProductModel.fromJson),
       );
 }
 
@@ -108,7 +159,10 @@ class HomeData {
   final List<ProductModel>  mostOrdered;
   final List<ProductModel>  mostViewed;
   final List<ProductModel>  recentlyViewed;
+  final List<ProductModel>  trending;
   final String              greeting;
+  /// The admin-arranged home screen; empty from servers that predate it.
+  final List<HomeSectionModel> sections;
 
   const HomeData({
     required this.banners,
@@ -121,7 +175,9 @@ class HomeData {
     required this.mostOrdered,
     required this.mostViewed,
     required this.recentlyViewed,
+    this.trending = const [],
     required this.greeting,
+    this.sections = const [],
   });
 
   factory HomeData.fromJson(Map<String, dynamic> j) => HomeData(
@@ -135,7 +191,9 @@ class HomeData {
         mostOrdered:    _list(j['mostOrdered'],    ProductModel.fromJson),
         mostViewed:     _list(j['mostViewed'],     ProductModel.fromJson),
         recentlyViewed: _list(j['recentlyViewed'], ProductModel.fromJson),
-        greeting:       j['greeting'] as String,
+        trending:       _list(j['trending'],       ProductModel.fromJson),
+        greeting:       j['greeting'] as String? ?? '',
+        sections:       _list(j['sections'],       HomeSectionModel.fromJson),
       );
 
   static List<T> _list<T>(dynamic raw, T Function(Map<String, dynamic>) f) =>

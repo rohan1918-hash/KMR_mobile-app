@@ -20,6 +20,8 @@ import '../../wishlist/screens/wishlist_screen.dart';
 import '../widgets/banner_slider.dart';
 import '../widgets/category_grid.dart';
 import '../widgets/product_card.dart';
+import '../widgets/home_sections.dart';
+import 'collection_screen.dart';
 import 'categories_screen.dart';
 import '../../../core/widgets/async_view.dart';
 
@@ -92,6 +94,10 @@ class _HomeTab extends ConsumerWidget {
 
   void _openQuery(BuildContext context, ProductQuery q) => context.push('/search', extra: q);
 
+  /// A banner opens the products the admin chose for it, in its page layout.
+  void _openBanner(BuildContext context, BannerModel b) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => CollectionScreen.banner(b)));
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final homeAsync = ref.watch(homeProvider);
@@ -118,13 +124,31 @@ class _HomeTab extends ConsumerWidget {
               SliverPersistentHeader(pinned: true, delegate: _SearchHeader()),
               if (signedIn) const SliverToBoxAdapter(child: _DeliverTo()),
 
+              // The home screen as the admin arranged it (order, layouts, sizes).
+              if (home.sections.isNotEmpty) ...[
+                for (final s in home.sections)
+                  SliverToBoxAdapter(
+                    child: HomeSectionView(
+                      section: s,
+                      onProduct: (p) => context.push('/product/${p.id}'),
+                      onBanner: (b) => _openBanner(context, b),
+                      onCategory: (cat) => _openQuery(context, ProductQuery(categoryId: cat.id, title: cat.name)),
+                      onSeeAll: s.kind == 'CATEGORIES'
+                          ? () => ref.read(homeTabProvider.notifier).state = 1
+                          : () => Navigator.push(context, MaterialPageRoute(builder: (_) => CollectionScreen.section(s))),
+                    ),
+                  ),
+                const SliverToBoxAdapter(child: _Promises()),
+                const SliverToBoxAdapter(child: SizedBox(height: 28)),
+              ] else ...[
+
               if (home.banners.isNotEmpty)
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: HomeBannerSlider(
                       banners: home.banners,
-                      onTap: (_) => _openQuery(context, const ProductQuery(title: 'Deals for you', sort: SortOption.discount)),
+                      onTap: (b) => _openBanner(context, b),
                     ),
                   ),
                 ),
@@ -145,7 +169,7 @@ class _HomeTab extends ConsumerWidget {
               ],
 
               ..._rail(context, 'Recently viewed', home.recentlyViewed, null),
-              ..._rail(context, 'Trending now', home.dealsOfTheDay,
+              ..._rail(context, 'Trending now', home.trending.isNotEmpty ? home.trending : home.dealsOfTheDay,
                   const ProductQuery(title: 'Trending now', sort: SortOption.discount)),
               ..._rail(context, 'Featured', home.featured, null),
               ..._rail(context, 'New arrivals', home.newArrivals,
@@ -183,6 +207,7 @@ class _HomeTab extends ConsumerWidget {
 
               const SliverToBoxAdapter(child: _Promises()),
               const SliverToBoxAdapter(child: SizedBox(height: 28)),
+              ],
             ]),
           ),
         ),

@@ -40,7 +40,7 @@ class _HomeBannerSliderState extends State<HomeBannerSlider> {
         ),
         itemBuilder: (_, i, _) => Padding(
           padding: const EdgeInsets.symmetric(horizontal: 5),
-          child: _BannerCard(banner: widget.banners[i], onTap: () => widget.onTap?.call(widget.banners[i])),
+          child: BannerCard(banner: widget.banners[i], onTap: () => widget.onTap?.call(widget.banners[i])),
         ),
       ),
       if (widget.banners.length > 1) ...[
@@ -63,10 +63,10 @@ class _HomeBannerSliderState extends State<HomeBannerSlider> {
   }
 }
 
-class _BannerCard extends StatelessWidget {
+class BannerCard extends StatelessWidget {
   final BannerModel banner;
   final VoidCallback onTap;
-  const _BannerCard({required this.banner, required this.onTap});
+  const BannerCard({super.key, required this.banner, required this.onTap});
 
   Color? _tint() {
     final hex = banner.bgColorHex;
