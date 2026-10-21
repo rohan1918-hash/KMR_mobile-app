@@ -102,20 +102,29 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
     final perm = await geo.Geolocator.checkPermission();
     if (perm == geo.LocationPermission.always || perm == geo.LocationPermission.whileInUse) {
       await _map?.location.updateSettings(
-          LocationComponentSettings(enabled: true, pulsingEnabled: true));
+          // No pulsing: a constant animation keeps the map from ever settling.
+          LocationComponentSettings(enabled: true, pulsingEnabled: false));
     }
   }
 
+  /// The pin is where the camera stops: look it up 400 ms after the last move.
+  /// (Not on "map idle" — animations such as the location dot can delay that
+  /// indefinitely, leaving the sheet stuck on "Finding address…".)
   void _onCameraChange(CameraChangedEventData _) {
     if (!_moving) setState(() => _moving = true);
+    _settle(const Duration(milliseconds: 400));
   }
 
-  void _onMapIdle(MapIdleEventData _) {
+  void _onMapIdle(MapIdleEventData _) => _settle(const Duration(milliseconds: 100));
+
+  void _settle(Duration after) {
     _idleDebounce?.cancel();
-    _idleDebounce = Timer(const Duration(milliseconds: 250), () async {
+    _idleDebounce = Timer(after, () async {
       final state = await _map?.getCameraState();
       if (state == null || !mounted) return;
       final c = state.center.coordinates;
+      final lat = c.lat.toDouble(), lng = c.lng.toDouble();
+      if (!_moving && _lat == lat && _lng == lng) return; // already looked up
       setState(() {
         _moving = false;
         _lat = c.lat.toDouble();
@@ -412,7 +421,10 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
 
   Widget _addressSheet() {
     final p = _place;
+    // The pin is what matters: it can be confirmed as soon as the map stops,
+    // even while (or if) the street address is still being looked up.
     final busy = _moving || _resolving;
+    final canConfirm = !_moving && _lat != null && _lng != null;
     final title = p?.line1 ?? p?.name ?? p?.line2 ?? (busy ? 'Finding address…' : 'Pinned location');
     final detail = p?.fullAddress ??
         (busy ? 'Hold on while we look up this spot' : 'No street address found here — add details on the next screen');
@@ -467,7 +479,7 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
             width: double.infinity,
             height: 50,
             child: ElevatedButton(
-              onPressed: busy ? null : _confirm,
+              onPressed: canConfirm ? _confirm : null,
               child: const Text('Confirm location',
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
             ),

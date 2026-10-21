@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
 import '../network/api_client.dart';
@@ -116,9 +117,12 @@ class MapsApi {
     }
   }
 
+  /// Street address for a point. Gives up after 6 s: the pin is what counts,
+  /// and the customer can type the address details themselves.
   static Future<PlaceResult> reverse(double lat, double lng) async {
-    final res = await ApiClient.dio
-        .get('/api/maps/reverse', queryParameters: {'lat': lat, 'lng': lng});
+    final res = await ApiClient.dio.get('/api/maps/reverse',
+        queryParameters: {'lat': lat, 'lng': lng},
+        options: Options(receiveTimeout: const Duration(seconds: 6), sendTimeout: const Duration(seconds: 6)));
     return PlaceResult.fromJson(res.data as Map<String, dynamic>);
   }
 

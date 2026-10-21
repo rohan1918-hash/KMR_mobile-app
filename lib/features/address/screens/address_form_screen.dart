@@ -98,6 +98,13 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_latitude == null || _longitude == null) {
+      // The pin is what the delivery partner navigates to: it's required.
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Set the delivery pin on the map so your delivery partner can find you.')));
+      await _openMapPicker();
+      if (_latitude == null || _longitude == null) return;
+    }
     setState(() => _saving = true);
     final body = {
       'name': _name.text.trim(),
@@ -151,7 +158,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
               child: OutlinedButton.icon(
                 icon: Icon(Icons.map_outlined, color: AppColors.primary),
                 label: Text(
-                  _latitude != null ? 'Location set — tap to change' : 'Pick location on map',
+                  _latitude != null ? 'Pin set — tap to change' : 'Set delivery pin on map (required)',
                   style: TextStyle(
                     color: AppColors.primary,
                     fontWeight: FontWeight.w600,
