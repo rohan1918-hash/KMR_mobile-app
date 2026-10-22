@@ -45,10 +45,14 @@ app.*.map.json
 /android/app/release
 .env
 
-# Android signing (never commit)
-android/key.properties
+# Android signing: the customer app's upload key IS committed on purpose (private
+# repo, owner's request) so future releases can be signed — see docs/RELEASE.md.
 *.jks
 *.keystore
+!android/keys/valleyrush-customer-upload.jks
+
+# Release outputs (too big for git; upload them to Play Console)
+/release-builds/
 
 # FCM service-account private key — never commit (backend-only secret)
 rush-valley-*.json

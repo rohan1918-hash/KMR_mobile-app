@@ -15,3 +15,8 @@ key.properties
 
 # Gradle build output
 /build/
+
+# The customer app's upload key is committed on purpose (private repo) — see docs/RELEASE.md.
+!key.properties
+!keys/
+!keys/valleyrush-customer-upload.jks
