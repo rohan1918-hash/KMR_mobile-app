@@ -60,6 +60,7 @@ class ReviewModel {
   final bool verifiedPurchase;
   final int helpfulCount;
   final String? createdAt;
+  final bool mine; // written by the signed-in customer
 
   const ReviewModel({
     required this.id,
@@ -71,6 +72,7 @@ class ReviewModel {
     required this.verifiedPurchase,
     required this.helpfulCount,
     this.createdAt,
+    this.mine = false,
   });
 
   factory ReviewModel.fromJson(Map<String, dynamic> j) => ReviewModel(
@@ -83,6 +85,7 @@ class ReviewModel {
         verifiedPurchase: j['verifiedPurchase'] as bool? ?? false,
         helpfulCount:    (j['helpfulCount']  as num).toInt(),
         createdAt:        j['createdAt']     as String?,
+        mine:             j['mine'] as bool? ?? false,
       );
 }
 

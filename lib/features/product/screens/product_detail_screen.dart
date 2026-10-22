@@ -17,6 +17,7 @@ import '../../wishlist/providers/wishlist_provider.dart';
 import '../models/product_detail_model.dart';
 import '../providers/product_provider.dart';
 import '../../../core/widgets/async_view.dart';
+import '../../../core/widgets/brand_widgets.dart' show showSnack;
 
 final _rupee = NumberFormat('#,##,##0', 'en_IN');
 
@@ -1691,12 +1692,51 @@ class _ReviewsSection extends StatelessWidget {
   }
 }
 
-class _ReviewCard extends StatelessWidget {
+class _ReviewCard extends ConsumerWidget {
   final ReviewModel review;
   const _ReviewCard({required this.review});
 
+  static const _reasons = [
+    'Offensive or abusive',
+    'Spam or advertising',
+    'Not about this product',
+    'Shares personal information',
+    'Other',
+  ];
+
+  /// Report an objectionable review; customer care hides or removes it.
+  Future<void> _report(BuildContext context, WidgetRef ref) async {
+    if (!requireAuth(context, ref, action: 'report a review')) return;
+    final reason = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 4),
+            child: Text('Report this review', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text("Tell us what's wrong. Our team reviews every report.",
+                style: TextStyle(fontSize: 13, color: AppColors.textGrey)),
+          ),
+          for (final r in _reasons) ListTile(title: Text(r), onTap: () => Navigator.pop(ctx, r)),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+    if (reason == null || !context.mounted) return;
+    try {
+      await ApiClient.dio.post('/api/reviews/${review.id}/report', data: {'reason': reason});
+      if (context.mounted) showSnack(context, 'Thanks — our team will review it.');
+    } catch (e) {
+      if (context.mounted) showSnack(context, apiMessage(e), error: true);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
@@ -1745,6 +1785,27 @@ class _ReviewCard extends StatelessWidget {
                 ),
               ),
               _StarBar(rating: review.rating.toDouble(), size: 13),
+              if (!review.mine)
+                SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: PopupMenuButton<String>(
+                    padding: EdgeInsets.zero,
+                    tooltip: 'More',
+                    icon: const Icon(Icons.more_vert, size: 18, color: AppColors.textGrey),
+                    onSelected: (_) => _report(context, ref),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'report',
+                        child: Row(children: [
+                          Icon(Icons.flag_outlined, size: 18),
+                          SizedBox(width: 8),
+                          Text('Report review'),
+                        ]),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
           if (review.title != null && review.title!.isNotEmpty) ...[
