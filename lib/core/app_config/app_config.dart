@@ -21,6 +21,8 @@ class AppConfig {
   final String maintenanceMessage;
   final bool codEnabled;
   final double codMaxAmount;
+  /// Online payment at checkout; off until the payment gateway is live (cash on delivery only).
+  final bool onlinePaymentsEnabled;
   final String paymentGateway; // CASHFREE | DEV
   final String paymentEnvironment; // SANDBOX | PRODUCTION | DEV
   final String currentVersion;
@@ -34,6 +36,7 @@ class AppConfig {
     required this.maintenanceMessage,
     required this.codEnabled,
     required this.codMaxAmount,
+    this.onlinePaymentsEnabled = false,
     required this.paymentGateway,
     required this.paymentEnvironment,
     required this.currentVersion,
@@ -70,6 +73,7 @@ final appConfigProvider = FutureProvider<AppConfig?>((ref) async {
       maintenanceMessage: (j['maintenanceMessage'] ?? '').toString(),
       codEnabled: c['codEnabled'] != false,
       codMaxAmount: (c['codMaxAmount'] as num?)?.toDouble() ?? 5000,
+      onlinePaymentsEnabled: c['onlinePaymentsEnabled'] == true,
       paymentGateway: (c['paymentGateway'] ?? 'DEV').toString(),
       paymentEnvironment: (c['paymentEnvironment'] ?? 'DEV').toString(),
       currentVersion: info.version,

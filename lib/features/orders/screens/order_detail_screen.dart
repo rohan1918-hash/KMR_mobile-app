@@ -247,6 +247,8 @@ class OrderDetailScreen extends ConsumerWidget {
     return Column(
       children: [
         _row('Method', o.paymentMethod == 'COD' ? 'Cash on Delivery' : 'Online (Cashfree)'),
+        if (o.paymentMethod == 'COD' && o.codMode != null)
+          _row('Paid by', o.codMode == 'UPI' ? 'UPI at delivery' : 'Cash at delivery', valueColor: AppColors.success),
         _row('Status', _paymentLabel(o.paymentStatus),
             valueColor: paid
                 ? AppColors.success

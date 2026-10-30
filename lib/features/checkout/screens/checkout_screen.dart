@@ -29,7 +29,7 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   AddressModel? _address;
-  String _method = 'ONLINE'; // ONLINE | COD
+  String _method = 'COD'; // COD | ONLINE (online only when the server turns it on)
   bool _placing = false;
   final _couponCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
@@ -253,7 +253,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final delivery = cart?.deliveryCharge ?? 0;
     final payable = ((cart?.totalAmount ?? 0) - _discount).clamp(0, double.infinity).toDouble();
     final codAllowed = cfg == null || (cfg.codEnabled && payable <= cfg.codMaxAmount);
-    if (!codAllowed && _method == 'COD') _method = 'ONLINE';
+    final onlineAllowed = cfg?.onlinePaymentsEnabled == true;
+    if (!onlineAllowed) _method = 'COD';
+    if (!codAllowed && onlineAllowed && _method == 'COD') _method = 'ONLINE';
+    // Cash on delivery only, and this order is over its limit (or COD is paused): can't place it.
+    final blocked = !onlineAllowed && !codAllowed;
     final closed = cart?.closedShops ?? const [];
 
     return Scaffold(
@@ -293,16 +297,27 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 title: 'Payment',
                 icon: Icons.account_balance_wallet_outlined,
                 child: Column(children: [
-                  _paymentOption('ONLINE', Icons.bolt_rounded, 'Pay online',
-                      'UPI, cards, net banking & wallets — secured by Cashfree'),
-                  const Divider(),
+                  if (onlineAllowed) ...[
+                    _paymentOption('ONLINE', Icons.bolt_rounded, 'Pay online',
+                        'UPI, cards, net banking & wallets — secured by Cashfree'),
+                    const Divider(),
+                  ],
                   _paymentOption('COD', Icons.payments_outlined, 'Cash on delivery',
                       codAllowed
-                          ? 'Pay by cash or UPI QR when it arrives'
+                          ? 'Pay by cash or UPI QR to the delivery partner when it arrives'
                           : !cfg.codEnabled
                               ? 'Not available right now'
-                              : 'Available up to ${rupees(cfg.codMaxAmount)}',
+                              : 'Available for orders up to ${rupees(cfg.codMaxAmount)}',
                       enabled: codAllowed),
+                  if (blocked)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                          !cfg.codEnabled
+                              ? 'Ordering is paused right now. Please try again later.'
+                              : 'Orders can be up to ${rupees(cfg.codMaxAmount)} for now. Remove some items to continue.',
+                          style: const TextStyle(fontSize: 12.5, color: Brand.danger)),
+                    ),
                 ]),
               ),
               const SizedBox(height: 12),
@@ -379,7 +394,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       label: _method == 'COD' ? 'Place order' : 'Pay ${rupees(payable)}',
                       trailingIcon: Icons.arrow_forward_rounded,
                       loading: _placing,
-                      onPressed: (_placing || closed.isNotEmpty || _address == null) ? null : _placeOrder,
+                      onPressed: (_placing || closed.isNotEmpty || _address == null || blocked) ? null : _placeOrder,
                     ),
                   ),
                 ]),

@@ -139,6 +139,7 @@ class OrderDetail {
   final String? deliveryOtp;
   /// Promo code used at checkout, if any.
   final String? couponCode;
+  final String? codMode; // CASH | UPI once a cash-on-delivery order is paid
 
   const OrderDetail({
     required this.id,
@@ -172,6 +173,7 @@ class OrderDetail {
     this.canRetryPayment = false,
     this.deliveryOtp,
     this.couponCode,
+    this.codMode,
   });
 
   /// A rider is assigned and the order hasn't reached the customer yet.
@@ -221,6 +223,7 @@ class OrderDetail {
         canRetryPayment: j['canRetryPayment'] == true,
         deliveryOtp: j['deliveryOtp'] as String?,
         couponCode: j['couponCode'] as String?,
+        codMode: j['codMode'] as String?,
       );
 }
 
