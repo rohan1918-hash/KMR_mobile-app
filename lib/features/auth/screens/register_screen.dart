@@ -134,8 +134,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     textInputAction: TextInputAction.next,
                     autofillHints: const [AutofillHints.telephoneNumberNational],
                     maxLength: 10,
-                    decoration: inputDecoration(hintText: '10-digit mobile number', icon: Icons.phone_outlined)
-                        .copyWith(counterText: '', prefixText: '+91  '),
+                    // "+91" always shown beside the icon (prefixText only appears once typing starts).
+                    decoration: inputDecoration(hintText: '10-digit mobile number', icon: Icons.phone_outlined).copyWith(
+                      counterText: '',
+                      prefixIcon: const Padding(
+                        padding: EdgeInsets.only(left: 14, right: 8),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.phone_outlined, size: 20, color: Brand.muted),
+                          SizedBox(width: 10),
+                          Text('+91', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Brand.ink)),
+                          SizedBox(width: 10),
+                          SizedBox(height: 22, child: VerticalDivider(width: 1, color: Brand.line)),
+                        ]),
+                      ),
+                    ),
                     validator: (v) {
                       final t = (v ?? '').trim();
                       if (t.isEmpty) return 'Enter your mobile number';

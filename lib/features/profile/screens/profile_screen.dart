@@ -75,7 +75,7 @@ class ProfileScreen extends ConsumerWidget {
                     Text(profile?.email ?? user.email, maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Color(0xFFE9D5FF), fontSize: 13)),
                     if (profile?.phone != null && profile!.phone!.isNotEmpty)
-                      Text('+91 ${profile.phone}', style: const TextStyle(color: Color(0xFFE9D5FF), fontSize: 13)),
+                      Text(profile.phone!.startsWith('+') ? profile.phone! : '+91 ${profile.phone}', style: const TextStyle(color: Color(0xFFE9D5FF), fontSize: 13)),
                   ]),
                 ),
                 IconButton(

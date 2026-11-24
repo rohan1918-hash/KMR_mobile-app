@@ -59,3 +59,6 @@ rush-valley-*.json
 *service-account*.json
 *-firebase-adminsdk-*.json
 **/google-services.json
+# Design-review screenshots (test/ui_audit_test.dart)
+test/ui_audit/
+

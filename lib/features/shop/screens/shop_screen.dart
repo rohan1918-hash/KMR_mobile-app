@@ -106,7 +106,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           crossAxisCount: 2,
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
-          mainAxisExtent: 262,
+          mainAxisExtent: kProductCardHeight,
         ),
         itemCount: state.products.length + (state.hasMore ? 2 : 0),
         itemBuilder: (_, i) {
@@ -215,7 +215,7 @@ class _ShopHeader extends StatelessWidget {
   }
 
   Widget _logoFallback() => Container(
-        width: 56, height: 56, color: AppColors.dark,
+        width: 56, height: 56, color: AppColors.fill,
         alignment: Alignment.center,
         child: Text(shop.name.isNotEmpty ? shop.name[0].toUpperCase() : '?',
             style: const TextStyle(color: AppColors.primary, fontSize: 22, fontWeight: FontWeight.w700)),

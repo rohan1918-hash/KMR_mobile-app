@@ -42,8 +42,8 @@ class AnalyticsScreen extends ConsumerWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
-                  color: AppColors.dark,
-                  borderRadius: BorderRadius.circular(8),
+                  color: AppColors.fill,
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   children: [
@@ -53,7 +53,7 @@ class AnalyticsScreen extends ConsumerWidget {
                     Text(
                       '${data.role} VIEW',
                       style: const TextStyle(
-                          color: Colors.white,
+                          color: AppColors.textDark,
                           fontWeight: FontWeight.w600,
                           fontSize: 13),
                     ),

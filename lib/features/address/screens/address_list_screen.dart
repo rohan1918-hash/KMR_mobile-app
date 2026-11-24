@@ -28,7 +28,10 @@ class AddressListScreen extends ConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppColors.primary,
-        foregroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        elevation: 2,
+        highlightElevation: 4,
+        shape: const StadiumBorder(),
         icon: const Icon(Icons.add),
         label: const Text('Add address'),
         onPressed: () async {

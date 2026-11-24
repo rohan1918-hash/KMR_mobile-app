@@ -28,7 +28,7 @@ class _Fake implements HttpClientAdapter {
     final p = o.path;
     if (p == '/api/home') {
       // No image URLs: the image cache needs a database the test runner doesn't have.
-      data = jsonDecode(File('$fx/home.json').readAsStringSync().replaceAll(RegExp(r'"https://[^"]+"'), 'null'));
+      data = jsonDecode(File('$fx/home.json').readAsStringSync().replaceAll(RegExp(r'"https://[^"]+"'), '""'));
     } else if (p == '/api/public/app-config') {
       data = jsonDecode(File('$fx/app_config.json').readAsStringSync());
     } else if (p == '/api/addresses') {

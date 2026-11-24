@@ -194,7 +194,7 @@ class _HomeTab extends ConsumerWidget {
                       crossAxisCount: 2,
                       mainAxisSpacing: 12,
                       crossAxisSpacing: 12,
-                      mainAxisExtent: 262,
+                      mainAxisExtent: kProductCardHeight,
                     ),
                     delegate: SliverChildBuilderDelegate(
                       (_, i) => ProductGridCard(
@@ -228,7 +228,7 @@ class _HomeTab extends ConsumerWidget {
       ),
       SliverToBoxAdapter(
         child: SizedBox(
-          height: 262,
+          height: kProductCardHeight,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -308,8 +308,7 @@ class _SearchHeader extends SliverPersistentHeaderDelegate {
             child: const Row(children: [
               Icon(Icons.search_rounded, color: Brand.muted, size: 21),
               SizedBox(width: 10),
-              Expanded(child: Text('Search for products...', style: TextStyle(color: Brand.faint, fontSize: 14))),
-              Icon(Icons.tune_rounded, color: Brand.violet, size: 20),
+              Expanded(child: Text('Search products, brands and more', style: TextStyle(color: Brand.faint, fontSize: 14))),
             ]),
           ),
         ),
@@ -372,19 +371,8 @@ class _AreaNotice extends ConsumerWidget {
         ? null
         : area.problem(def!.latitude!, def.longitude!, pincode: def.pincode);
 
-    if (problem == null) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-        child: Row(children: [
-          const Icon(Icons.verified_outlined, size: 15, color: Brand.muted),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(area.promise,
-                maxLines: 2, style: const TextStyle(fontSize: 11.5, color: Brand.muted, height: 1.3)),
-          ),
-        ]),
-      );
-    }
+    // Inside the area: nothing to say. Only a problem is worth the space.
+    if (problem == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
       child: Container(

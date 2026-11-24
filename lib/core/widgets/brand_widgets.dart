@@ -8,6 +8,15 @@ final _rupee = NumberFormat('#,##,##0', 'en_IN');
 final _rupeeExact = NumberFormat('#,##,##0.00', 'en_IN');
 
 /// ₹1,299 (or ₹1,299.50 when there are paise).
+/// "#3B82F6" → Color, or null when missing or malformed.
+Color? hexColor(String? hex) {
+  if (hex == null) return null;
+  final h = hex.replaceAll('#', '').trim();
+  if (h.length != 6) return null;
+  final v = int.tryParse(h, radix: 16);
+  return v == null ? null : Color(0xFF000000 | v);
+}
+
 String rupees(num v) {
   final r = v.toDouble();
   return r == r.roundToDouble() ? '₹${_rupee.format(r.round())}' : '₹${_rupeeExact.format(r)}';
@@ -92,7 +101,7 @@ class GradientButton extends StatelessWidget {
           gradient: Brand.button,
           borderRadius: BorderRadius.circular(height / 2),
           boxShadow: enabled
-              ? [BoxShadow(color: Brand.violet.withValues(alpha: 0.28), blurRadius: 16, offset: const Offset(0, 6))]
+              ? [BoxShadow(color: Brand.violet.withValues(alpha: 0.18), blurRadius: 12, offset: const Offset(0, 3))]
               : null,
         ),
         child: Material(
@@ -139,10 +148,24 @@ class IconTile extends StatelessWidget {
   final VoidCallback? onTap;
   final double size;
   final int? badge;
-  const IconTile({super.key, this.icon, this.child, required this.label, this.onTap, this.size = 58, this.badge});
+  /// Tile colour (e.g. the category's colour); violet when not set.
+  final Color? tint;
+  final int labelLines;
+  const IconTile({
+    super.key,
+    this.icon,
+    this.child,
+    required this.label,
+    this.onTap,
+    this.size = 58,
+    this.badge,
+    this.tint,
+    this.labelLines = 1,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final c = tint ?? Brand.violet;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(18),
@@ -154,24 +177,24 @@ class IconTile extends StatelessWidget {
               width: size,
               height: size,
               decoration: BoxDecoration(
-                color: Brand.lavenderTile,
+                color: tint == null ? Brand.lavenderTile : c.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Brand.lavenderLine),
+                border: Border.all(color: tint == null ? Brand.lavenderLine : c.withValues(alpha: 0.16)),
               ),
               alignment: Alignment.center,
-              child: child ?? Icon(icon, color: Brand.violet, size: size * 0.46),
+              child: child ?? Icon(icon, color: c, size: size * 0.46),
             ),
             if (badge != null && badge! > 0)
               Positioned(right: -4, top: -4, child: CountBadge(count: badge!)),
           ]),
-          const SizedBox(height: 6),
+          const SizedBox(height: 7),
           SizedBox(
-            width: size + 14,
+            width: size + 16,
             child: Text(label,
-                maxLines: 1,
+                maxLines: labelLines,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: Brand.inkSoft)),
+                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: Brand.inkSoft, height: 1.25)),
           ),
         ]),
       ),
@@ -209,29 +232,38 @@ class SectionHeader extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.onSeeAll,
-    this.padding = const EdgeInsets.fromLTRB(16, 20, 8, 10),
+    this.padding = const EdgeInsets.fromLTRB(16, 22, 8, 12),
   });
 
   @override
   Widget build(BuildContext context) => Padding(
         padding: padding,
-        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Brand.ink)),
-              if (subtitle != null)
-                Text(subtitle!, style: const TextStyle(fontSize: 12, color: Brand.muted)),
-            ]),
-          ),
-          if (onSeeAll != null)
-            TextButton(
-              onPressed: onSeeAll,
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: const Size(0, 36)),
-              child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                Text('See All', style: TextStyle(fontSize: 13)),
-                SizedBox(width: 4),
-                Icon(Icons.arrow_forward_rounded, size: 16),
-              ]),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Text(title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Brand.ink, height: 1.25)),
+            ),
+            if (onSeeAll != null)
+              InkWell(
+                onTap: onSeeAll,
+                borderRadius: BorderRadius.circular(20),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text('See all', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Brand.violet)),
+                    SizedBox(width: 2),
+                    Icon(Icons.chevron_right_rounded, size: 18, color: Brand.violet),
+                  ]),
+                ),
+              ),
+          ]),
+          if (subtitle != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Text(subtitle!, style: const TextStyle(fontSize: 12.5, color: Brand.muted)),
             ),
         ]),
       );

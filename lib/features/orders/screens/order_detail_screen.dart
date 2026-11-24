@@ -558,12 +558,18 @@ class _Timeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A step is done when it, or any later step, was reached (a skipped step
+    // never shows as a gap in the middle).
+    var furthest = -1;
+    for (int i = 0; i < _flow.length; i++) {
+      if (reached.contains(_flow[i].$1)) furthest = i;
+    }
     return Column(
       children: [
         for (int i = 0; i < _flow.length; i++)
           _step(
             label: _flow[i].$2,
-            done: reached.contains(_flow[i].$1),
+            done: i <= furthest,
             isLast: i == _flow.length - 1,
           ),
       ],

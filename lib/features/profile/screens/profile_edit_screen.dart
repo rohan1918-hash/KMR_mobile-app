@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/brand.dart';
 import '../providers/profile_provider.dart';
 import '../../../core/widgets/async_view.dart';
 import '../../../core/widgets/brand_widgets.dart';
@@ -77,7 +78,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                 Center(
                   child: CircleAvatar(
                     radius: 40,
-                    backgroundColor: AppColors.dark,
+                    backgroundColor: Brand.lavenderTile,
                     child: Text(
                       p.name.isNotEmpty ? p.name[0].toUpperCase() : '?',
                       style: const TextStyle(

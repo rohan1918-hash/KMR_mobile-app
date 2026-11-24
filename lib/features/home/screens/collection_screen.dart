@@ -157,7 +157,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
       'LIST' => (1, 128.0),
       'SHOWCASE' => (1, 220.0),
       'COMPACT' => (3, 196.0),
-      _ => (2, 262.0),
+      _ => (2, kProductCardHeight),
     };
     return SliverGrid(
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

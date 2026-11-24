@@ -60,7 +60,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     final isLast = _page == _slides.length - 1;
     return Scaffold(
-      backgroundColor: AppColors.dark,
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
           children: [
@@ -68,7 +68,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: _finish,
-                child: const Text('Skip', style: TextStyle(color: Colors.white70)),
+                child: const Text('Skip', style: TextStyle(color: AppColors.textGrey, fontWeight: FontWeight.w600)),
               ),
             ),
             Expanded(
@@ -87,7 +87,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           width: 132,
                           height: 132,
                           decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.15),
+                            color: AppColors.fill,
                             shape: BoxShape.circle,
                           ),
                           child: Icon(s.icon, size: 64, color: AppColors.primary),
@@ -96,14 +96,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         Text(s.title,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                                color: Colors.white,
+                                color: AppColors.textDark,
                                 fontSize: 24,
                                 fontWeight: FontWeight.w800)),
                         const SizedBox(height: 14),
                         Text(s.body,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                                color: Colors.white70, fontSize: 15, height: 1.5)),
+                                color: AppColors.textGrey, fontSize: 15, height: 1.5)),
                       ],
                     ),
                   );
@@ -115,7 +115,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               count: _slides.length,
               effect: const ExpandingDotsEffect(
                 activeDotColor: AppColors.primary,
-                dotColor: Colors.white24,
+                dotColor: AppColors.border,
                 dotHeight: 8,
                 dotWidth: 8,
               ),

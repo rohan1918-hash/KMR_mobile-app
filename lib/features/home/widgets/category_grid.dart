@@ -37,18 +37,21 @@ class CategoryChipRow extends StatelessWidget {
   Widget build(BuildContext context) {
     if (categories.isEmpty) return const SizedBox.shrink();
     return SizedBox(
-      height: 96,
+      height: 112,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         itemCount: categories.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 6),
+        separatorBuilder: (_, _) => const SizedBox(width: 4),
         itemBuilder: (_, i) {
           final cat = categories[i];
+          final tint = hexColor(cat.colorHex);
           return IconTile(
             label: cat.name,
+            labelLines: 2,
+            tint: tint,
             onTap: () => onTap?.call(cat),
-            child: CategoryGlyph(category: cat, size: 26),
+            child: CategoryGlyph(category: cat, size: 26, color: tint),
           );
         },
       ),
@@ -60,7 +63,8 @@ class CategoryChipRow extends StatelessWidget {
 class CategoryGlyph extends StatelessWidget {
   final CategoryModel category;
   final double size;
-  const CategoryGlyph({super.key, required this.category, this.size = 26});
+  final Color? color;
+  const CategoryGlyph({super.key, required this.category, this.size = 26, this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -74,11 +78,11 @@ class CategoryGlyph extends StatelessWidget {
           width: size * 1.5,
           height: size * 1.5,
           fit: BoxFit.cover,
-          errorWidget: (_, _, _) => Icon(categoryIcon(category.name), color: Brand.violet, size: size),
+          errorWidget: (_, _, _) => Icon(categoryIcon(category.name), color: color ?? Brand.violet, size: size),
         ),
       );
     }
-    return Icon(categoryIcon(category.name), color: Brand.violet, size: size);
+    return Icon(categoryIcon(category.name), color: color ?? Brand.violet, size: size);
   }
 }
 

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/brand.dart';
 import '../../auth/providers/home_provider.dart';
 import '../../shop/providers/shop_provider.dart';
 import '../../shop/screens/shop_screen.dart';
@@ -66,25 +67,31 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       backgroundColor: AppColors.surface,
       appBar: AppBar(
         elevation: 0,
-        title: GestureDetector(
-          onTap: () => context.push('/search'),
-          child: Container(
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppColors.textDark,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: const Row(
-              children: [
-                SizedBox(width: 10),
-                Icon(Icons.search, color: AppColors.textGrey, size: 18),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text('Search in categories',
-                      style: TextStyle(
-                          color: AppColors.textGrey, fontSize: 13)),
-                ),
-              ],
+        toolbarHeight: 64,
+        title: Material(
+          color: Brand.page,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: Brand.line),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => context.push('/search'),
+            child: const SizedBox(
+              height: 46,
+              child: Row(
+                children: [
+                  SizedBox(width: 14),
+                  Icon(Icons.search_rounded, color: Brand.muted, size: 22),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text('Search products, brands and more',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: Brand.faint, fontSize: 14)),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -107,7 +114,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                 child: ListView(
                   children: [
                     _SidebarTile(
-                      emoji: '🏬',
+                      icon: Icons.storefront_rounded,
                       label: 'Shops',
                       isSelected: _shopsSelected,
                       onTap: _selectShops,
@@ -212,7 +219,7 @@ class _CategoryProductGrid extends ConsumerWidget {
         crossAxisCount: 2,
         mainAxisSpacing: 8,
         crossAxisSpacing: 8,
-        mainAxisExtent: 260,
+        mainAxisExtent: kProductCardHeight,
       ),
       itemCount: state.products.length + (state.hasMore ? 1 : 0),
       itemBuilder: (_, i) {
@@ -276,7 +283,7 @@ class _CategoriesSkeleton extends StatelessWidget {
                 crossAxisCount: 2,
                 mainAxisSpacing: 8,
                 crossAxisSpacing: 8,
-                mainAxisExtent: 260,
+                mainAxisExtent: kProductCardHeight,
               ),
               itemCount: 6,
               itemBuilder: (_, _) => Container(
@@ -305,7 +312,7 @@ class _ProductGridSkeleton extends StatelessWidget {
             crossAxisCount: 2,
             mainAxisSpacing: 8,
             crossAxisSpacing: 8,
-            mainAxisExtent: 260,
+            mainAxisExtent: kProductCardHeight,
           ),
           itemCount: 6,
           itemBuilder: (_, _) => Container(
@@ -320,13 +327,13 @@ class _ProductGridSkeleton extends StatelessWidget {
 // ── Generic left-sidebar tile (used for the "Shops" entry) ────────────────────
 
 class _SidebarTile extends StatelessWidget {
-  final String emoji;
+  final IconData icon;
   final String label;
   final bool isSelected;
   final VoidCallback onTap;
 
   const _SidebarTile({
-    required this.emoji,
+    required this.icon,
     required this.label,
     required this.isSelected,
     required this.onTap,
@@ -334,35 +341,39 @@ class _SidebarTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.white : AppColors.surface,
-          border: Border(
-            left: BorderSide(
-              color: isSelected ? AppColors.primary : Colors.transparent,
-              width: 3,
+          color: isSelected ? Colors.white : Colors.transparent,
+          border: Border(left: BorderSide(color: isSelected ? Brand.violet : Colors.transparent, width: 3)),
+        ),
+        child: Column(children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: isSelected ? Brand.lavenderTile : Colors.white,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: isSelected ? Brand.lavenderLine : Brand.line),
+            ),
+            alignment: Alignment.center,
+            child: Icon(icon, size: 22, color: Brand.violet),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 10.5,
+              height: 1.2,
+              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+              color: isSelected ? Brand.violetDeep : Brand.muted,
             ),
           ),
-        ),
-        child: Column(
-          children: [
-            Text(emoji, style: const TextStyle(fontSize: 22)),
-            const SizedBox(height: 5),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.normal,
-                color: isSelected ? AppColors.textDark : AppColors.textGrey,
-              ),
-            ),
-          ],
-        ),
+        ]),
       ),
     );
   }
@@ -474,7 +485,7 @@ class _ShopListPane extends ConsumerWidget {
   }
 
   Widget _fallback(String name) => Container(
-        width: 46, height: 46, color: AppColors.dark,
+        width: 46, height: 46, color: AppColors.fill,
         alignment: Alignment.center,
         child: Text(name.isNotEmpty ? name[0].toUpperCase() : '?',
             style: const TextStyle(
