@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/brand.dart';
 import '../../../core/widgets/brand_widgets.dart';
+import '../../address/area_gate.dart';
 import '../../address/screens/address_list_screen.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../legal/screens/help_contact_screen.dart';
@@ -88,7 +89,7 @@ class ProfileScreen extends ConsumerWidget {
             // Shortcuts
             Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
               IconTile(icon: Icons.receipt_long_rounded, label: 'Orders', onTap: () => _go(context, const OrdersScreen())),
-              IconTile(icon: Icons.favorite_border_rounded, label: 'Wishlist', onTap: () => _go(context, const WishlistScreen())),
+              IconTile(icon: Icons.favorite_border_rounded, label: 'Wishlist', onTap: () => _go(context, const AreaGate(page: true, child: WishlistScreen()))),
               IconTile(icon: Icons.location_on_outlined, label: 'Addresses', onTap: () => _go(context, const AddressListScreen())),
               IconTile(icon: Icons.notifications_none_rounded, label: 'Alerts', badge: unread,
                   onTap: () => _go(context, const NotificationsScreen())),

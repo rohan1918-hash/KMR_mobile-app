@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,6 +11,86 @@ import '../theme/brand.dart';
 import '../widgets/brand_widgets.dart';
 
 const kAppKey = 'customer';
+
+/// Where Valley Rush delivers (admin → Settings → Delivery area): a circle around
+/// a centre, optionally limited to some PIN codes. The server enforces it; the app
+/// checks pins early so nobody is led on about a place we don't deliver to.
+class ServiceArea {
+  final bool enabled;
+  final String name;        // "Bandipora"
+  final String centerLabel; // "Bandipora Main Market"
+  final double centerLat;
+  final double centerLng;
+  final double radiusKm;
+  final String pincode;     // the centre's PIN, "193502"
+  final List<String> pincodes; // when set, addresses must also have one of these
+  final String description; // "within 28 km of Bandipora Main Market (PIN 193502)"
+
+  const ServiceArea({
+    required this.enabled,
+    required this.name,
+    required this.centerLabel,
+    required this.centerLat,
+    required this.centerLng,
+    required this.radiusKm,
+    required this.pincode,
+    required this.pincodes,
+    required this.description,
+  });
+
+  /// The latest area from the server; null until the app config has loaded.
+  static ServiceArea? current;
+
+  static ServiceArea? fromJson(Map<String, dynamic>? j) {
+    if (j == null || j['centerLat'] == null) return null;
+    return ServiceArea(
+      enabled: j['enabled'] != false,
+      name: (j['name'] ?? '').toString(),
+      centerLabel: (j['centerLabel'] ?? '').toString(),
+      centerLat: (j['centerLat'] as num).toDouble(),
+      centerLng: (j['centerLng'] as num).toDouble(),
+      radiusKm: (j['radiusKm'] as num?)?.toDouble() ?? 0,
+      pincode: (j['pincode'] ?? '').toString(),
+      pincodes: (j['pincodes'] as List? ?? []).map((e) => e.toString()).toList(),
+      description: (j['description'] ?? '').toString(),
+    );
+  }
+
+  String get radiusText => _num(radiusKm);
+
+  /// "We deliver within 28 km of Bandipora Main Market (PIN 193502)".
+  String get promise => 'We deliver $description';
+
+  /// Straight-line km from the centre (same formula as the server).
+  double distanceKm(double lat, double lng) {
+    const r = 6371.0;
+    double rad(double d) => d * math.pi / 180;
+    final dLat = rad(lat - centerLat), dLng = rad(lng - centerLng);
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(rad(centerLat)) * math.cos(rad(lat)) * math.sin(dLng / 2) * math.sin(dLng / 2);
+    return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+  }
+
+  /// Null when we deliver to this pin (and PIN code); otherwise why not.
+  /// [pincode] is only checked when an allowed-PIN list is set and the PIN is known.
+  String? problem(double lat, double lng, {String? pincode}) {
+    if (!enabled) return null;
+    final km = distanceKm(lat, lng);
+    if (km > radiusKm) {
+      return "Sorry, we don't deliver here yet. Valley Rush currently delivers within $radiusText km of "
+          '$centerLabel, and this location is ${_num((km * 10).round() / 10)} km away.';
+    }
+    final pin = pincode?.trim() ?? '';
+    if (pincodes.isNotEmpty && pin.isNotEmpty && !pincodes.contains(pin)) {
+      return "Sorry, we don't deliver to PIN $pin yet. Valley Rush currently delivers to PIN ${pincodes.join(', ')}.";
+    }
+    return null;
+  }
+
+  static String formatKm(double v) => _num(v);
+
+  static String _num(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
+}
 
 /// Release gates and commerce switches from /api/public/app-config.
 class AppConfig {
@@ -64,6 +145,7 @@ final appConfigProvider = FutureProvider<AppConfig?>((ref) async {
     final res = await ApiClient.dio.get('/api/public/app-config', queryParameters: {'app': kAppKey});
     final j = res.data as Map<String, dynamic>;
     final c = (j['commerce'] as Map?)?.cast<String, dynamic>() ?? {};
+    ServiceArea.current = ServiceArea.fromJson((j['serviceArea'] as Map?)?.cast<String, dynamic>());
     return AppConfig(
       minVersion: (j['minVersion'] ?? '0.0.0').toString(),
       latestVersion: (j['latestVersion'] ?? '0.0.0').toString(),

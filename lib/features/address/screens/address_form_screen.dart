@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/app_config/app_config.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/network/api_error.dart';
 import '../models/address_model.dart';
 import '../providers/address_provider.dart';
 import 'map_picker_screen.dart';
@@ -105,6 +107,12 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
       await _openMapPicker();
       if (_latitude == null || _longitude == null) return;
     }
+    // Only addresses we deliver to can be saved (the server checks this too).
+    final outside = ServiceArea.current?.problem(_latitude!, _longitude!, pincode: _pincode.text);
+    if (outside != null) {
+      await _notDeliverable(outside);
+      return;
+    }
     setState(() => _saving = true);
     final body = {
       'name': _name.text.trim(),
@@ -127,15 +135,34 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
         await notifier.create(body);
       }
       if (mounted) Navigator.pop(context, true);
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() => _saving = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not save address. Try again.')),
+          SnackBar(content: Text(apiMessage(e, 'Could not save address. Try again.'))),
         );
       }
     }
   }
+
+  Future<void> _notDeliverable(String message) => showDialog<void>(
+        context: context,
+        builder: (d) => AlertDialog(
+          icon: const Icon(Icons.location_off_outlined, color: Color(0xFFDC2626), size: 32),
+          title: const Text("We don't deliver here yet"),
+          content: Text(message),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d), child: const Text('OK')),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(d);
+                _openMapPicker();
+              },
+              child: const Text('Change pin'),
+            ),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {

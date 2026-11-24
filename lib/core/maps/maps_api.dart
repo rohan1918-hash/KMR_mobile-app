@@ -59,7 +59,7 @@ class PlaceResult {
         pincode: j['pincode'] as String?,
       );
 
-  /// Short second line for search suggestions: "Srinagar, Jammu and Kashmir".
+  /// Short second line for search suggestions: "Bandipora, Jammu and Kashmir".
   String get subtitle => [line2, city, state]
       .whereType<String>()
       .where((s) => s.isNotEmpty && s != name)
@@ -105,8 +105,8 @@ class MapsApi {
       final cfg = MapsConfig(
         accessToken: j['accessToken'] as String? ?? '',
         styleUrl: j['styleUrl'] as String? ?? MapboxStyles.MAPBOX_STREETS,
-        defaultLat: (j['defaultLat'] as num?)?.toDouble() ?? 34.0837,
-        defaultLng: (j['defaultLng'] as num?)?.toDouble() ?? 74.7973,
+        defaultLat: (j['defaultLat'] as num?)?.toDouble() ?? 34.42008,
+        defaultLng: (j['defaultLng'] as num?)?.toDouble() ?? 74.638792,
       );
       if (cfg.hasToken) MapboxOptions.setAccessToken(cfg.accessToken);
       _config = cfg;

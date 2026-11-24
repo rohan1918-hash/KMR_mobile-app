@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart' as geo;
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 
+import '../../../core/app_config/app_config.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/maps/map_markers.dart';
 import '../../../core/maps/maps_api.dart';
@@ -96,6 +98,39 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
     map.scaleBar.updateSettings(ScaleBarSettings(enabled: false));
     map.compass.updateSettings(CompassSettings(enabled: false));
     _enableLocationPuck();
+    _drawServiceArea(map);
+  }
+
+  /// Outline of the delivery area, so customers can see where we deliver.
+  Future<void> _drawServiceArea(MapboxMap map) async {
+    final area = ServiceArea.current;
+    if (area == null || !area.enabled) return;
+    try {
+      final lines = await map.annotations.createPolylineAnnotationManager();
+      const steps = 96;
+      final dLat = area.radiusKm / 111.195; // km per degree of latitude (R = 6371 km)
+      final dLng = dLat / math.cos(area.centerLat * math.pi / 180);
+      final ring = [
+        for (var i = 0; i <= steps; i++)
+          Position(area.centerLng + dLng * math.cos(2 * math.pi * i / steps),
+              area.centerLat + dLat * math.sin(2 * math.pi * i / steps)),
+      ];
+      await lines.create(PolylineAnnotationOptions(
+        geometry: LineString(coordinates: ring),
+        lineColor: AppColors.primary.toARGB32(),
+        lineWidth: 2.5,
+        lineOpacity: 0.8,
+      ));
+    } catch (_) {
+      // The outline is a hint only; the check below still applies.
+    }
+  }
+
+  /// Why this pin can't be used (outside the delivery area), or null.
+  String? get _areaProblem {
+    final area = ServiceArea.current;
+    if (area == null || _lat == null || _lng == null) return null;
+    return area.problem(_lat!, _lng!, pincode: _place?.pincode);
   }
 
   Future<void> _enableLocationPuck() async {
@@ -424,7 +459,8 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
     // The pin is what matters: it can be confirmed as soon as the map stops,
     // even while (or if) the street address is still being looked up.
     final busy = _moving || _resolving;
-    final canConfirm = !_moving && _lat != null && _lng != null;
+    final outside = _moving ? null : _areaProblem;
+    final canConfirm = !_moving && _lat != null && _lng != null && outside == null;
     final title = p?.line1 ?? p?.name ?? p?.line2 ?? (busy ? 'Finding address…' : 'Pinned location');
     final detail = p?.fullAddress ??
         (busy ? 'Hold on while we look up this spot' : 'No street address found here — add details on the next screen');
@@ -474,14 +510,36 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
                     width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
               ),
           ]),
+          if (outside != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                  color: const Color(0xFFFDECEC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFECACA))),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.location_off_outlined, color: Color(0xFFDC2626), size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(outside,
+                      style: const TextStyle(fontSize: 13, color: Color(0xFF7F1D1D), height: 1.4)),
+                ),
+              ]),
+            ),
+          ] else if (ServiceArea.current?.enabled == true) ...[
+            const SizedBox(height: 10),
+            Text(ServiceArea.current!.promise,
+                style: const TextStyle(fontSize: 12, color: AppColors.textGrey)),
+          ],
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
             height: 50,
             child: ElevatedButton(
               onPressed: canConfirm ? _confirm : null,
-              child: const Text('Confirm location',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              child: Text(outside != null ? 'Outside our delivery area' : 'Confirm location',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
             ),
           ),
         ],

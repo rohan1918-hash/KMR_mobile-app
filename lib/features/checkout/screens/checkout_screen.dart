@@ -259,12 +259,27 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     // Cash on delivery only, and this order is over its limit (or COD is paused): can't place it.
     final blocked = !onlineAllowed && !codAllowed;
     final closed = cart?.closedShops ?? const [];
+    // Outside the delivery area: known at once from the pin, confirmed by the server's quote.
+    final a = _address;
+    final areaProblem = (a == null || a.latitude == null || a.longitude == null)
+        ? null
+        : ServiceArea.current?.problem(a.latitude!, a.longitude!, pincode: a.pincode);
+    final notDeliverable = areaProblem ?? (quote != null && !quote.deliverable ? quote.deliveryNotice : null);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Checkout')),
       body: empty
           ? const EmptyState(icon: Icons.shopping_cart_outlined, title: 'Your cart is empty')
           : ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
+              if (notDeliverable != null) ...[
+                NoticeBox(
+                  icon: Icons.location_off_outlined,
+                  fg: Brand.danger,
+                  bg: Brand.dangerBg,
+                  text: '$notDeliverable Choose or add an address inside our delivery area to place this order.',
+                ),
+                const SizedBox(height: 12),
+              ],
               if (closed.isNotEmpty) ...[
                 NoticeBox(
                   icon: Icons.storefront_outlined,
@@ -394,7 +409,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       label: _method == 'COD' ? 'Place order' : 'Pay ${rupees(payable)}',
                       trailingIcon: Icons.arrow_forward_rounded,
                       loading: _placing,
-                      onPressed: (_placing || closed.isNotEmpty || _address == null || blocked) ? null : _placeOrder,
+                      onPressed: (_placing || closed.isNotEmpty || _address == null || blocked || notDeliverable != null)
+                          ? null
+                          : _placeOrder,
                     ),
                   ),
                 ]),

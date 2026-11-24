@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import '../features/address/area_gate.dart';
 import '../features/auth/screens/splash_screen.dart';
 import '../features/onboarding/screens/onboarding_screen.dart';
 import '../features/auth/screens/login_screen.dart';
@@ -55,21 +56,24 @@ final appRouter = GoRouter(
       path: '/product/:id',
       builder: (context, state) {
         final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
-        return ProductDetailScreen(productId: id);
+        return AreaGate(page: true, child: ProductDetailScreen(productId: id));
       },
     ),
     GoRoute(
       path: '/cart',
-      builder: (context, state) => const CartScreen(),
+      builder: (context, state) => const AreaGate(page: true, child: CartScreen()),
     ),
     GoRoute(
       path: '/search',
       builder: (context, state) {
         // extra: a ProductQuery (category/department scope) or null (open search).
         final q = state.extra as ProductQuery?;
-        return SearchResultsScreen(
-          initial: q ?? const ProductQuery(),
-          autofocus: q == null,
+        return AreaGate(
+          page: true,
+          child: SearchResultsScreen(
+            initial: q ?? const ProductQuery(),
+            autofocus: q == null,
+          ),
         );
       },
     ),

@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 
+import '../../../core/app_config/app_config.dart';
 import '../../../core/theme/brand.dart';
 import '../../../core/widgets/brand_widgets.dart';
+import '../../address/area_gate.dart';
 import '../../address/providers/address_provider.dart';
 import '../../address/screens/address_list_screen.dart';
 import '../../auth/models/home_model.dart';
@@ -40,7 +42,13 @@ void goShopping(BuildContext context, WidgetRef ref) {
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
-  static const _tabs = [_HomeTab(), CategoriesScreen(), CartScreen(), ProfileScreen()];
+  // Shopping tabs are only open inside the delivery area; Profile always is.
+  static const _tabs = [
+    AreaGate(child: _HomeTab()),
+    AreaGate(child: CategoriesScreen()),
+    AreaGate(child: CartScreen()),
+    ProfileScreen(),
+  ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -123,6 +131,7 @@ class _HomeTab extends ConsumerWidget {
               SliverToBoxAdapter(child: _TopBar(signedIn: signedIn)),
               SliverPersistentHeader(pinned: true, delegate: _SearchHeader()),
               if (signedIn) const SliverToBoxAdapter(child: _DeliverTo()),
+              SliverToBoxAdapter(child: _AreaNotice(signedIn: signedIn)),
 
               // The home screen as the admin arranged it (order, layouts, sizes).
               if (home.sections.isNotEmpty) ...[
@@ -339,6 +348,68 @@ class _DeliverTo extends ConsumerWidget {
                 style: const TextStyle(fontSize: 12.5, color: Brand.ink, fontWeight: FontWeight.w600)),
           ),
           const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Brand.ink),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Where we deliver, and a clear warning when the customer's address is outside it,
+/// before they spend time choosing products.
+class _AreaNotice extends ConsumerWidget {
+  final bool signedIn;
+  const _AreaNotice({required this.signedIn});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(appConfigProvider); // rebuild once the area has loaded
+    final area = ServiceArea.current;
+    if (area == null || !area.enabled) return const SizedBox.shrink();
+    final addresses = signedIn ? (ref.watch(addressProvider).valueOrNull ?? const []) : const [];
+    final def = addresses.isEmpty ? null : addresses.firstWhere((a) => a.isDefault, orElse: () => addresses.first);
+    final problem = def?.latitude == null || def?.longitude == null
+        ? null
+        : area.problem(def!.latitude!, def.longitude!, pincode: def.pincode);
+
+    if (problem == null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Row(children: [
+          const Icon(Icons.verified_outlined, size: 15, color: Brand.muted),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(area.promise,
+                maxLines: 2, style: const TextStyle(fontSize: 11.5, color: Brand.muted, height: 1.3)),
+          ),
+        ]),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+            color: const Color(0xFFFDECEC),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFFECACA))),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.location_off_outlined, color: Color(0xFFDC2626), size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text("We don't deliver to your address yet",
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: Color(0xFF7F1D1D))),
+              const SizedBox(height: 3),
+              Text('Valley Rush currently delivers ${area.description}. You can browse, but orders to this address can\'t be placed.',
+                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF7F1D1D), height: 1.35)),
+              const SizedBox(height: 6),
+              GestureDetector(
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddressListScreen())),
+                child: const Text('Choose another address',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFFDC2626))),
+              ),
+            ]),
+          ),
         ]),
       ),
     );
