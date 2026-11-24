@@ -128,6 +128,11 @@ class ProductDetailModel {
 
   final List<ProductModel> related;
 
+  /// The signed-in customer received this product, so they may review it.
+  final bool canReview;
+  /// Their own review, if they wrote one.
+  final ReviewModel? myReview;
+
   const ProductDetailModel({
     required this.id,
     required this.name,
@@ -158,6 +163,8 @@ class ProductDetailModel {
     required this.ratingBreakdown,
     required this.reviews,
     required this.related,
+    this.canReview = false,
+    this.myReview,
   });
 
   factory ProductDetailModel.fromJson(Map<String, dynamic> j) {
@@ -217,6 +224,10 @@ class ProductDetailModel {
                            .map((e) => ProductModel.fromJson(
                                e as Map<String, dynamic>))
                            .toList(),
+      canReview:        j['canReview'] == true,
+      myReview:         j['myReview'] is Map
+                            ? ReviewModel.fromJson((j['myReview'] as Map).cast<String, dynamic>())
+                            : null,
     );
   }
 }

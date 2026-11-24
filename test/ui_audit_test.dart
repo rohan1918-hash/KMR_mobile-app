@@ -45,6 +45,7 @@ void main() {
     'checkout': () => const CheckoutScreen(),
     'orders': () => const OrdersScreen(),
     'order_detail': () => const OrderDetailScreen(orderId: 501),
+    'order_delivered': () => const OrderDetailScreen(orderId: 502),
     'profile': () => const ProfileScreen(),
     'wishlist': () => const WishlistScreen(),
     'notifications': () => const NotificationsScreen(),
@@ -66,6 +67,19 @@ void main() {
       await t.pumpWidget(app(e.value()));
       await settle(t);
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('ui_audit/${e.key}.png'));
+    }, skip: !audit);
+  }
+  for (final (name, tap) in [('sheet_review', 'Rate this item'), ('sheet_delivery', 'Rate')]) {
+    testWidgets(name, (t) async {
+      await setUpApp(t);
+      await t.pumpWidget(app(const OrderDetailScreen(orderId: 502)));
+      await settle(t);
+      await t.ensureVisible(find.text(tap));
+      await t.tap(find.text(tap));
+      await settle(t, rounds: 12);
+      await t.tap(find.bySemanticsLabel('4 stars'));
+      await settle(t, rounds: 4);
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('ui_audit/$name.png'));
     }, skip: !audit);
   }
   for (final sheet in ['Filters', 'Relevance']) {

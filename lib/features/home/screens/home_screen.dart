@@ -17,6 +17,8 @@ import '../../auth/providers/home_provider.dart';
 import '../../cart/providers/cart_provider.dart';
 import '../../cart/screens/cart_screen.dart';
 import '../../notifications/screens/notifications_screen.dart';
+import '../../orders/screens/order_detail_screen.dart';
+import '../../notifications/services/notification_service.dart';
 import '../../profile/screens/profile_screen.dart';
 import '../../search/models/product_query.dart';
 import '../../wishlist/screens/wishlist_screen.dart';
@@ -57,7 +59,7 @@ class HomeScreen extends ConsumerWidget {
         if (!didPop) ref.read(homeTabProvider.notifier).state = 0;
       },
       child: Scaffold(
-        body: IndexedStack(index: tab, children: _tabs),
+        body: _OpenTappedOrder(child: IndexedStack(index: tab, children: _tabs)),
         bottomNavigationBar: Container(
           decoration: const BoxDecoration(border: Border(top: BorderSide(color: Brand.line))),
           child: NavigationBar(
@@ -475,4 +477,38 @@ class _HomeSkeleton extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// Opens the order whose push alert was tapped in the phone's notification bar.
+class _OpenTappedOrder extends ConsumerStatefulWidget {
+  final Widget child;
+  const _OpenTappedOrder({required this.child});
+  @override
+  ConsumerState<_OpenTappedOrder> createState() => _OpenTappedOrderState();
+}
+
+class _OpenTappedOrderState extends ConsumerState<_OpenTappedOrder> {
+  @override
+  void initState() {
+    super.initState();
+    NotificationService.pendingOrder.addListener(_open);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _open());
+  }
+
+  @override
+  void dispose() {
+    NotificationService.pendingOrder.removeListener(_open);
+    super.dispose();
+  }
+
+  void _open() {
+    final id = NotificationService.pendingOrder.value;
+    if (id == null || !mounted || ref.read(authProvider).valueOrNull == null) return;
+    NotificationService.pendingOrder.value = null;
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: id)));
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

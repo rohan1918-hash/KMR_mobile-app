@@ -60,6 +60,19 @@ final _orderDetail = {
   'canCancel': false, 'deliveryOtp': '4821', 'codMode': 'CASH',
 };
 
+/// A delivered order: one item rated 4★, one not yet; the delivery not rated yet.
+final _deliveredOrder = {
+  ..._orderDetail,
+  'id': 502, 'orderNumber': 'VR2611250502', 'status': 'DELIVERED', 'paymentStatus': 'PAID',
+  'deliveryState': 'DELIVERED', 'statusTimeline': ['PLACED', 'CONFIRMED', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'],
+  'items': [
+    {'productId': 71, 'name': 'Dettol Original Handwash 200ml', 'imageUrl': null, 'shopId': 5, 'shopName': 'Valley Rush Store', 'quantity': 2, 'price': 62, 'lineTotal': 124, 'status': 'DELIVERED', 'myRating': null},
+    {'productId': 72, 'name': 'boAt Rockerz 450 Bluetooth On-Ear Headphones', 'imageUrl': null, 'shopId': 5, 'shopName': 'Valley Rush Store', 'quantity': 1, 'price': 1499, 'lineTotal': 1499, 'status': 'DELIVERED', 'myRating': 4},
+  ],
+  'deliveryOtp': null, 'codMode': 'UPI',
+  'deliveryPartnerName': 'Arjun Kumar', 'deliveryRating': null, 'canRateDelivery': true,
+};
+
 Map<String, dynamic> _orderSummary(int id, String status, double total, int items) => {
       'id': id, 'orderNumber': 'VR26112505$id', 'status': status, 'paymentMethod': 'COD',
       'paymentStatus': status == 'DELIVERED' ? 'PAID' : 'PENDING', 'totalAmount': total, 'itemCount': items,
@@ -70,6 +83,8 @@ Map<String, dynamic> _orderSummary(int id, String status, double total, int item
 class FakeServer implements HttpClientAdapter {
   final Map<String, Object?> overrides;
   final log = <String>[];
+  /// Request bodies by "METHOD path", for checking what the app sent.
+  final sent = <String, Object?>{};
   FakeServer([this.overrides = const {}]);
 
   Object? answer(String method, String p) {
@@ -98,7 +113,12 @@ class FakeServer implements HttpClientAdapter {
         _orderSummary(503, 'CANCELLED', 2199, 2),
       ];
     }
+    if (p == '/api/orders/502') return _deliveredOrder;
     if (RegExp(r'^/api/orders/\d+$').hasMatch(p)) return _orderDetail;
+    if (p.endsWith('/buy-again')) return {'added': 2, 'skipped': [], 'cart': _cart};
+    if (p.endsWith('/reviews') && method == 'POST') {
+      return {'id': 1, 'userName': 'Aamir Lone', 'rating': 4, 'verifiedPurchase': true, 'helpfulCount': 0, 'mine': true};
+    }
     if (p.endsWith('/tracking')) {
       return {'status': 'OUT_FOR_DELIVERY', 'agentName': 'Arjun', 'agentPhone': '9906111111', 'lat': 34.43, 'lng': 74.64,
               'dropLat': 34.425, 'dropLng': 74.631, 'etaMinutes': 6, 'pickedUp': true};
@@ -136,6 +156,7 @@ class FakeServer implements HttpClientAdapter {
   @override
   Future<ResponseBody> fetch(RequestOptions o, Stream<Uint8List>? body, Future<void>? cancel) async {
     log.add('${o.method} ${o.path}');
+    sent['${o.method} ${o.path}'] = o.data;
     final data = answer(o.method, o.path);
     if (data == null) return ResponseBody.fromString('{"message":"Not found"}', 404, headers: _json);
     return ResponseBody.fromString(jsonEncode(data), 200, headers: _json);

@@ -26,6 +26,8 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
     }
     // Renew the session in the background: active users stay signed in.
     Future.microtask(refreshSession);
+    // Make sure this phone is registered for order alerts (tokens can change).
+    Future.microtask(NotificationService.syncToken);
     return AuthUser(
       name:  user['name']  ?? '',
       email: user['email'] ?? '',

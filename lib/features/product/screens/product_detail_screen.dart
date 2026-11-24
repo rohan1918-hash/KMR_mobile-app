@@ -8,6 +8,7 @@ import 'package:shimmer/shimmer.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/theme/brand.dart';
+import '../../reviews/rating_sheets.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../auth/models/home_model.dart';
@@ -36,6 +37,21 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   int _sellerIndex   = 0;
   bool _addingToCart = false;
   late final PageController _pageController = PageController();
+  final _reviewsKey = GlobalKey();
+
+  /// Tapping the stars under the name brings the reviews into view.
+  void _scrollToReviews() {
+    final ctx = _reviewsKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+    }
+  }
+
+  Future<void> _writeReview(ProductDetailModel detail) async {
+    final saved = await showReviewSheet(context,
+        productId: detail.id, productName: detail.name, imageUrl: detail.imageUrl, existing: detail.myReview);
+    if (saved) ref.invalidate(productDetailProvider(widget.productId));
+  }
 
   @override
   void initState() {
@@ -106,7 +122,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
 
                 // ── Product name + badges ───────────────────────
                 SliverToBoxAdapter(
-                    child: _NameSection(detail: detail)),
+                    child: _NameSection(detail: detail, onRatingTap: _scrollToReviews)),
 
                 // ── Price section ───────────────────────────────
                 SliverToBoxAdapter(
@@ -138,7 +154,8 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
 
                 // ── Ratings & Reviews ───────────────────────────
                 SliverToBoxAdapter(
-                    child: _ReviewsSection(detail: detail)),
+                    child: _ReviewsSection(
+                        key: _reviewsKey, detail: detail, onWrite: () => _writeReview(detail))),
 
                 // ── Related products ────────────────────────────
                 if (detail.related.isNotEmpty)
@@ -647,7 +664,8 @@ class _FullscreenGalleryState extends State<_FullscreenGallery> {
 
 class _NameSection extends StatelessWidget {
   final ProductDetailModel detail;
-  const _NameSection({required this.detail});
+  final VoidCallback onRatingTap;
+  const _NameSection({required this.detail, required this.onRatingTap});
 
   @override
   Widget build(BuildContext context) {
@@ -682,7 +700,7 @@ class _NameSection extends StatelessWidget {
           // Rating row
           if (detail.reviewCount > 0)
             GestureDetector(
-              onTap: () {}, // scroll to reviews
+              onTap: onRatingTap,
               child: Row(
                 children: [
                   _StarBar(rating: detail.ratingAvg, size: 14),
@@ -1529,7 +1547,8 @@ class _SpecificationsTable extends StatelessWidget {
 
 class _ReviewsSection extends StatelessWidget {
   final ProductDetailModel detail;
-  const _ReviewsSection({required this.detail});
+  final VoidCallback onWrite;
+  const _ReviewsSection({super.key, required this.detail, required this.onWrite});
 
   @override
   Widget build(BuildContext context) {
@@ -1546,6 +1565,12 @@ class _ReviewsSection extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   color: AppColors.textDark)),
           const SizedBox(height: 12),
+
+          // Customers who received this product can review it (or edit theirs).
+          if (detail.canReview || detail.myReview != null) ...[
+            _WriteReviewPrompt(mine: detail.myReview, onTap: onWrite),
+            const SizedBox(height: 14),
+          ],
 
           if (detail.reviewCount > 0) ...[
             // Overall rating + breakdown
@@ -1637,8 +1662,12 @@ class _ReviewsSection extends StatelessWidget {
                     Icon(Icons.rate_review_outlined,
                         size: 48, color: AppColors.textGrey),
                     SizedBox(height: 8),
-                    Text('No reviews yet. Be the first!',
+                    Text('No reviews yet',
                         style: TextStyle(color: AppColors.textGrey)),
+                    SizedBox(height: 2),
+                    Text('Customers who buy this can rate it after delivery.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.textGrey, fontSize: 12)),
                   ],
                 ),
               ),
@@ -1648,6 +1677,46 @@ class _ReviewsSection extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Rate this product" for a customer who received it, or their own stars with Edit.
+class _WriteReviewPrompt extends StatelessWidget {
+  final ReviewModel? mine;
+  final VoidCallback onTap;
+  const _WriteReviewPrompt({required this.mine, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Brand.lavender,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14), side: const BorderSide(color: Brand.lavenderLine)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(mine == null ? 'You bought this. How was it?' : 'Your review',
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Brand.ink)),
+                  const SizedBox(height: 4),
+                  mine == null
+                      ? const Text('Rate it to help other customers',
+                          style: TextStyle(fontSize: 12.5, color: Brand.muted))
+                      : StarRow(value: mine!.rating, size: 17),
+                ]),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(color: Brand.violet, borderRadius: BorderRadius.circular(20)),
+                child: Text(mine == null ? 'Write a review' : 'Edit',
+                    style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              ),
+            ]),
+          ),
+        ),
+      );
 }
 
 class _ReviewCard extends ConsumerWidget {
