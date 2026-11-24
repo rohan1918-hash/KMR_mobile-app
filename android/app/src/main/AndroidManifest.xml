@@ -3,6 +3,10 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
 
+    <!-- The Cashfree payment screens are locked to portrait, which would make Play
+         treat a portrait screen as required and hide the app from some devices. -->
+    <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
+
     <application
         android:label="Valley Rush"
         android:name="${applicationName}"
