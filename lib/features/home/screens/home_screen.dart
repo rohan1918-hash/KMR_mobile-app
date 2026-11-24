@@ -8,6 +8,7 @@ import '../../../core/app_config/app_config.dart';
 import '../../../core/theme/brand.dart';
 import '../../../core/widgets/brand_widgets.dart';
 import '../../address/area_gate.dart';
+import '../../address/models/address_model.dart';
 import '../../address/providers/address_provider.dart';
 import '../../address/screens/address_list_screen.dart';
 import '../../auth/models/home_model.dart';
@@ -287,7 +288,9 @@ class _SearchHeader extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    // Exactly the header's extent: a shorter child breaks the sliver layout.
     return Container(
+      height: maxExtent,
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
       child: Material(
@@ -360,7 +363,10 @@ class _AreaNotice extends ConsumerWidget {
     ref.watch(appConfigProvider); // rebuild once the area has loaded
     final area = ServiceArea.current;
     if (area == null || !area.enabled) return const SizedBox.shrink();
-    final addresses = signedIn ? (ref.watch(addressProvider).valueOrNull ?? const []) : const [];
+    // Typed list: an untyped `const []` here made firstWhere throw for every signed-in
+    // customer with an address, which blanked the whole home screen.
+    final List<AddressModel> addresses =
+        signedIn ? (ref.watch(addressProvider).valueOrNull ?? const <AddressModel>[]) : const <AddressModel>[];
     final def = addresses.isEmpty ? null : addresses.firstWhere((a) => a.isDefault, orElse: () => addresses.first);
     final problem = def?.latitude == null || def?.longitude == null
         ? null
