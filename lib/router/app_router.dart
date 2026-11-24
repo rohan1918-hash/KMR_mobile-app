@@ -56,12 +56,12 @@ final appRouter = GoRouter(
       path: '/product/:id',
       builder: (context, state) {
         final id = int.tryParse(state.pathParameters['id'] ?? '') ?? 0;
-        return AreaGate(page: true, child: ProductDetailScreen(productId: id));
+        return AreaGate(child: ProductDetailScreen(productId: id));
       },
     ),
     GoRoute(
       path: '/cart',
-      builder: (context, state) => const AreaGate(page: true, child: CartScreen()),
+      builder: (context, state) => const AreaGate(child: CartScreen()),
     ),
     GoRoute(
       path: '/search',
@@ -69,7 +69,6 @@ final appRouter = GoRouter(
         // extra: a ProductQuery (category/department scope) or null (open search).
         final q = state.extra as ProductQuery?;
         return AreaGate(
-          page: true,
           child: SearchResultsScreen(
             initial: q ?? const ProductQuery(),
             autofocus: q == null,

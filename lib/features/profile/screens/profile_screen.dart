@@ -89,7 +89,7 @@ class ProfileScreen extends ConsumerWidget {
             // Shortcuts
             Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
               IconTile(icon: Icons.receipt_long_rounded, label: 'Orders', onTap: () => _go(context, const OrdersScreen())),
-              IconTile(icon: Icons.favorite_border_rounded, label: 'Wishlist', onTap: () => _go(context, const AreaGate(page: true, child: WishlistScreen()))),
+              IconTile(icon: Icons.favorite_border_rounded, label: 'Wishlist', onTap: () => _go(context, const AreaGate(child: WishlistScreen()))),
               IconTile(icon: Icons.location_on_outlined, label: 'Addresses', onTap: () => _go(context, const AddressListScreen())),
               IconTile(icon: Icons.notifications_none_rounded, label: 'Alerts', badge: unread,
                   onTap: () => _go(context, const NotificationsScreen())),

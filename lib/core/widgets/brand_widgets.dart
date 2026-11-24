@@ -109,7 +109,13 @@ class GradientButton extends StatelessWidget {
                   if (loading)
                     const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
                   else ...[
-                    Text(label, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+                    // Long labels shrink to one line on small phones instead of overflowing.
+                    Flexible(
+                      child: Text(label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+                    ),
                     if (trailingIcon != null) ...[
                       const SizedBox(width: 10),
                       Icon(trailingIcon, color: Colors.white, size: 20),

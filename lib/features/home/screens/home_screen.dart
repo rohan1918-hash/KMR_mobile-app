@@ -42,19 +42,14 @@ void goShopping(BuildContext context, WidgetRef ref) {
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
-  // Shopping tabs are only open inside the delivery area; Profile always is.
-  static const _tabs = [
-    AreaGate(child: _HomeTab()),
-    AreaGate(child: CategoriesScreen()),
-    AreaGate(child: CartScreen()),
-    ProfileScreen(),
-  ];
+  static const _tabs = [_HomeTab(), CategoriesScreen(), CartScreen(), ProfileScreen()];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tab = ref.watch(homeTabProvider);
     final cartCount = ref.watch(cartCountProvider);
-    return PopScope(
+    // Outside the delivery area the whole app is one "not here yet" screen.
+    return AreaGate(child: PopScope(
       // Back on another tab returns Home instead of leaving the app.
       canPop: tab == 0,
       onPopInvokedWithResult: (didPop, _) {
@@ -91,7 +86,7 @@ class HomeScreen extends ConsumerWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
