@@ -2,15 +2,18 @@ import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 
 /// SMS codes for sign-up and password reset, sent and checked by Firebase Phone
 /// Auth. The result is a Firebase ID token that our server reads the verified
 /// phone number from — the app never signs in to Firebase for anything else.
 ///
 /// Flow: [send] → user types the 6-digit code → [confirm] → ID token.
-/// On Android the code can be read automatically: then [send] (or
-/// [onAutoVerified], if it happens after the code screen opened) delivers the
-/// token without the user typing anything.
+/// On Android the code can be read automatically (a second or two after the SMS
+/// arrives). Firebase then uses the code up itself, so typing it afterwards would
+/// fail with "expired": we keep that result ([autoToken]) and [confirm] returns it
+/// instead of asking Firebase again. A screen that is open gets it at once
+/// through [listen].
 class PhoneOtp {
   PhoneOtp._();
 
@@ -18,8 +21,23 @@ class PhoneOtp {
   static int? _resendToken;
   static String? _phone;
 
-  /// Called when Android reads the SMS by itself after [send] returned.
-  static void Function(String idToken)? onAutoVerified;
+  /// The ID token from Android's automatic check of the latest code, if any.
+  static String? get autoToken => _autoToken;
+  static String? _autoToken;
+  /// The automatic check while it is still talking to Firebase.
+  static Future<String?>? _autoPending;
+
+  static void Function(String idToken)? _listener;
+
+  /// [onVerified] runs when Android verifies the number by itself. One screen
+  /// listens at a time; the newest one wins.
+  static void listen(void Function(String idToken) onVerified) => _listener = onVerified;
+
+  /// Stops [onVerified] only — never a listener a newer screen has set (a screen
+  /// that is replaced closes after its successor has opened).
+  static void unlisten(void Function(String idToken) onVerified) {
+    if (identical(_listener, onVerified)) _listener = null;
+  }
 
   /// Sends the SMS to a 10-digit Indian number. Returns an ID token if the number
   /// was verified instantly (no code needed), otherwise null once the SMS is sent.
@@ -28,6 +46,8 @@ class PhoneOtp {
     await _ready();
     final sameNumber = _phone == phone;
     _phone = phone;
+    _autoToken = null;
+    _autoPending = null;
     final done = Completer<String?>();
     try {
       await FirebaseAuth.instance.verifyPhoneNumber(
@@ -35,14 +55,11 @@ class PhoneOtp {
         forceResendingToken: sameNumber ? _resendToken : null,
         timeout: const Duration(seconds: 60),
         verificationCompleted: (credential) async {
-          try {
-            final token = await _exchange(credential);
-            if (!done.isCompleted) {
-              done.complete(token);
-            } else {
-              onAutoVerified?.call(token);
-            }
-          } catch (_) {/* the user can still type the code */}
+          final pending = _exchange(credential).then<String?>((t) => t, onError: (_) => null);
+          _autoPending = pending;
+          final token = await pending;
+          if (token == null || !identical(_autoPending, pending)) return; // failed, or a newer code was sent
+          _autoVerified(token, done);
         },
         verificationFailed: (e) {
           if (!done.isCompleted) done.completeError(message(e));
@@ -60,8 +77,33 @@ class PhoneOtp {
     return done.future;
   }
 
+  static void _autoVerified(String token, Completer<String?>? done) {
+    _autoToken = token;
+    if (done != null && !done.isCompleted) {
+      done.complete(token);
+    } else {
+      _listener?.call(token);
+    }
+  }
+
+  /// Tests: Android read the SMS and Firebase verified the number by itself.
+  @visibleForTesting
+  static void debugAutoVerified(String token) => _autoVerified(token, null);
+
+  /// Tests: forget any code sent before.
+  @visibleForTesting
+  static void debugReset() {
+    _autoToken = null;
+    _autoPending = null;
+    _verificationId = null;
+    _listener = null;
+  }
+
   /// Checks the code the user typed; returns the ID token for our server.
   static Future<String> confirm(String code) async {
+    // Android may already have checked this code by itself (which uses it up).
+    final auto = _autoToken ?? await _autoPending;
+    if (auto != null) return auto;
     final id = _verificationId;
     if (id == null) throw 'Request a new code and try again.';
     try {

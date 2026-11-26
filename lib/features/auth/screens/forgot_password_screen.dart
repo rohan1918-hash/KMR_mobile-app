@@ -36,14 +36,16 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   void initState() {
     super.initState();
-    PhoneOtp.onAutoVerified = (token) {
-      if (mounted) setState(() => _phoneToken = token);
-    };
+    PhoneOtp.listen(_onAutoVerified);
+  }
+
+  void _onAutoVerified(String token) {
+    if (mounted) setState(() => _phoneToken = token);
   }
 
   @override
   void dispose() {
-    PhoneOtp.onAutoVerified = null;
+    PhoneOtp.unlisten(_onAutoVerified);
     _idCtrl.dispose();
     _codeCtrl.dispose();
     _passCtrl.dispose();

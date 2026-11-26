@@ -1,7 +1,7 @@
 name: kmr_marketplace
 description: Valley Rush — Multi-Vendor Marketplace App
 publish_to: 'none'
-version: 1.0.4+7
+version: 1.0.5+8
 
 environment:
   sdk: ^3.12.2

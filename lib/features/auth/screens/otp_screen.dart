@@ -9,7 +9,8 @@ import '../../../core/auth/phone_otp.dart';
 import '../../../core/constants/app_colors.dart';
 
 class OtpScreen extends ConsumerStatefulWidget {
-  /// Registration data passed from RegisterScreen
+  /// Registration data passed from RegisterScreen. The SMS code was already sent;
+  /// the account is created once the mobile number is verified.
   final Map<String, String> regData;
 
   const OtpScreen({super.key, required this.regData});
@@ -31,23 +32,31 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   bool _resending = false;
 
   String get _phone => widget.regData['phone'] ?? '';
-  String get _email => widget.regData['email'] ?? '';
-  bool get _isEmail => (widget.regData['channel'] ?? 'phone') == 'email';
 
   @override
   void initState() {
     super.initState();
     _startTimer();
-    // Android may read the SMS by itself: finish without the user typing.
-    if (!_isEmail) PhoneOtp.onAutoVerified = (token) => _verify(phoneToken: token);
-    // Auto-focus first box
-    WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _focusNodes[0].requestFocus());
+    // Android may read the SMS by itself: finish without the user typing — also
+    // when that happened before this screen opened.
+    PhoneOtp.listen(_onAutoVerified);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ready = PhoneOtp.autoToken;
+      if (ready != null) {
+        _verify(phoneToken: ready);
+      } else {
+        _focusNodes[0].requestFocus();
+      }
+    });
+  }
+
+  void _onAutoVerified(String token) {
+    if (mounted) _verify(phoneToken: token);
   }
 
   @override
   void dispose() {
-    PhoneOtp.onAutoVerified = null;
+    PhoneOtp.unlisten(_onAutoVerified);
     _timer?.cancel();
     for (final c in _controllers) {
       c.dispose();
@@ -96,22 +105,13 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
     try {
       final notifier = ref.read(authProvider.notifier);
-      if (_isEmail) {
-        // Step 1 of 2: email confirmed — now the SMS code for the mobile number.
-        await notifier.verifyEmailOtp(_email, _enteredOtp);
-        final instant = await notifier.sendOtp(_phone);
-        if (instant == null) {
-          if (mounted) context.pushReplacement('/otp', extra: {...widget.regData, 'channel': 'phone'});
-          return;
-        }
-        await notifier.verifyPhoneToken(instant); // Android verified the number by itself
-      } else if (phoneToken != null) {
+      if (phoneToken != null) {
         await notifier.verifyPhoneToken(phoneToken);
       } else {
         await notifier.verifyOtp(_phone, _enteredOtp);
       }
 
-      // Both confirmed: create the account.
+      // Mobile number confirmed: create the account.
       await notifier.register(
             widget.regData['name']     ?? '',
             widget.regData['email']    ?? '',
@@ -142,15 +142,11 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     if (_secondsLeft > 0 || _resending) return;
     setState(() => _resending = true);
     try {
-      if (_isEmail) {
-        await ref.read(authProvider.notifier).sendEmailOtp(_email);
-      } else {
-        final instant = await ref.read(authProvider.notifier).sendOtp(_phone);
-        if (instant != null) {
-          setState(() => _resending = false);
-          await _verify(phoneToken: instant);
-          return;
-        }
+      final instant = await ref.read(authProvider.notifier).sendOtp(_phone);
+      if (instant != null) {
+        setState(() => _resending = false);
+        await _verify(phoneToken: instant);
+        return;
       }
       for (final c in _controllers) {
         c.clear();
@@ -177,9 +173,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final maskedTarget = _isEmail
-        ? _email
-        : '+91 XXXXXX${_phone.length >= 4 ? _phone.substring(_phone.length - 4) : _phone}';
+    final maskedTarget =
+        '+91 XXXXXX${_phone.length >= 4 ? _phone.substring(_phone.length - 4) : _phone}';
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -192,8 +187,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
           children: [
             const Icon(Icons.shopping_bag, color: AppColors.primary, size: 22),
             const SizedBox(width: 8),
-            Text(_isEmail ? 'Step 1 of 2 · Email' : 'Step 2 of 2 · Mobile',
-                style: const TextStyle(
+            const Text('Verify your mobile',
+                style: TextStyle(
                     color: AppColors.textDark,
                     fontSize: 16,
                     fontWeight: FontWeight.w600)),
@@ -209,8 +204,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
             children: [
               const SizedBox(height: 32),
               // ── Header ──────────────────────────────────
-              Icon(_isEmail ? Icons.mark_email_read_outlined : Icons.phone_android,
-                  size: 52, color: AppColors.dark),
+              const Icon(Icons.phone_android, size: 52, color: AppColors.dark),
               const SizedBox(height: 16),
               const Text(
                 'Enter OTP',
@@ -267,7 +261,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                         child: CircularProgressIndicator(
                             strokeWidth: 2, color: AppColors.textDark),
                       )
-                    : Text(_isEmail ? 'Verify email' : 'Verify & create account',
+                    : const Text('Verify & create account',
                         style: TextStyle(
                             fontSize: 15, fontWeight: FontWeight.w600)),
               ),

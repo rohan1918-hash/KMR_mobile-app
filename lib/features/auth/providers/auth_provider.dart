@@ -88,27 +88,6 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
     }
   }
 
-  // ── Email verification ───────────────────────────────────────
-
-  Future<void> sendEmailOtp(String email) async {
-    try {
-      await ApiClient.dio.post(ApiConstants.sendEmailOtp, data: {'email': email});
-    } on DioException catch (e) {
-      throw _parseError(e);
-    }
-  }
-
-  Future<void> verifyEmailOtp(String email, String otp) async {
-    try {
-      await ApiClient.dio.post(ApiConstants.verifyEmailOtp, data: {
-        'email': email,
-        'otp': otp,
-      });
-    } on DioException catch (e) {
-      throw _parseError(e);
-    }
-  }
-
   // ── Forgot / reset password ──────────────────────────────────
 
   Future<String> forgotPassword(String identifier) async {
