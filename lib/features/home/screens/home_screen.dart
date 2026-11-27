@@ -20,6 +20,11 @@ import '../../notifications/screens/notifications_screen.dart';
 import '../../orders/screens/order_detail_screen.dart';
 import '../../notifications/services/notification_service.dart';
 import '../../profile/screens/profile_screen.dart';
+import '../../food/providers/food_providers.dart';
+import '../../food/screens/food_home_screen.dart';
+import '../../food/screens/food_search_screen.dart';
+import '../../food/widgets/food_widgets.dart';
+import '../../food/widgets/mode_switch.dart';
 import '../../search/models/product_query.dart';
 import '../../wishlist/screens/wishlist_screen.dart';
 import '../widgets/banner_slider.dart';
@@ -40,17 +45,22 @@ void goShopping(BuildContext context, WidgetRef ref) {
   context.go('/home');
 }
 
-// ── Root shell: Home · Categories · Cart · Profile ───────────────────────────
+// ── Root shell ───────────────────────────────────────────────────────────────
+// Grocery: Home · Categories · Cart · Profile.   Food: Food · Search · Cart · Profile.
+// The Grocery | Food switch sits at the top of each side's home.
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
-  static const _tabs = [_HomeTab(), CategoriesScreen(), CartScreen(), ProfileScreen()];
+  static const _groceryTabs = [_HomeTab(), CategoriesScreen(), CartScreen(), ProfileScreen()];
+  static const _foodTabs = [FoodHomeScreen(), FoodSearchScreen(), CartScreen(), ProfileScreen()];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tab = ref.watch(homeTabProvider);
     final cartCount = ref.watch(cartCountProvider);
+    final food = ref.watch(appModeProvider) == AppMode.food;
+    final accent = food ? Food.flame : Brand.violet;
     // Outside the delivery area the whole app is one "not here yet" screen.
     return AreaGate(child: PopScope(
       // Back on another tab returns Home instead of leaving the app.
@@ -59,26 +69,40 @@ class HomeScreen extends ConsumerWidget {
         if (!didPop) ref.read(homeTabProvider.notifier).state = 0;
       },
       child: Scaffold(
-        body: _OpenTappedOrder(child: IndexedStack(index: tab, children: _tabs)),
+        body: _OpenTappedOrder(
+          child: IndexedStack(
+            key: ValueKey(food),
+            index: tab,
+            children: food ? _foodTabs : _groceryTabs,
+          ),
+        ),
         bottomNavigationBar: Container(
           decoration: const BoxDecoration(border: Border(top: BorderSide(color: Brand.line))),
           child: NavigationBar(
             selectedIndex: tab,
+            indicatorColor: food ? Food.peach : null,
             onDestinationSelected: (i) => ref.read(homeTabProvider.notifier).state = i,
             destinations: [
-              const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
-              const NavigationDestination(
-                  icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded), label: 'Categories'),
+              if (food) ...const [
+                NavigationDestination(
+                    icon: Icon(Icons.restaurant_outlined), selectedIcon: Icon(Icons.restaurant_rounded, color: Food.ember), label: 'Food'),
+                NavigationDestination(
+                    icon: Icon(Icons.search_rounded), selectedIcon: Icon(Icons.manage_search_rounded, color: Food.ember), label: 'Search'),
+              ] else ...const [
+                NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
+                NavigationDestination(
+                    icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded), label: 'Categories'),
+              ],
               NavigationDestination(
                 icon: Badge(
                   isLabelVisible: cartCount > 0,
-                  backgroundColor: Brand.violet,
+                  backgroundColor: accent,
                   label: Text(cartCount > 9 ? '9+' : '$cartCount'),
                   child: const Icon(Icons.shopping_cart_outlined),
                 ),
                 selectedIcon: Badge(
                   isLabelVisible: cartCount > 0,
-                  backgroundColor: Brand.violet,
+                  backgroundColor: accent,
                   label: Text(cartCount > 9 ? '9+' : '$cartCount'),
                   child: const Icon(Icons.shopping_cart_rounded),
                 ),
@@ -114,19 +138,26 @@ class _HomeTab extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: homeAsync.view(
-          loading: () => const _HomeSkeleton(),
-          error: (e, _) => EmptyState(
-            icon: isOffline(e) ? Icons.wifi_off_rounded : Icons.storefront_outlined,
-            title: "Couldn't load the store",
-            message: apiMessage(e),
-            actionLabel: 'Retry',
-            onAction: () => ref.invalidate(homeProvider),
-          ),
+          loading: () => Column(children: [_TopBar(signedIn: signedIn), const _SwitchRow(), const Expanded(child: _HomeSkeleton())]),
+          error: (e, _) => Column(children: [
+            _TopBar(signedIn: signedIn),
+            const _SwitchRow(),
+            Expanded(
+              child: EmptyState(
+                icon: isOffline(e) ? Icons.wifi_off_rounded : Icons.storefront_outlined,
+                title: "Couldn't load the store",
+                message: apiMessage(e),
+                actionLabel: 'Retry',
+                onAction: () => ref.invalidate(homeProvider),
+              ),
+            ),
+          ]),
           data: (home) => RefreshIndicator(
             color: Brand.violet,
             onRefresh: () => ref.read(homeProvider.notifier).refresh(),
             child: CustomScrollView(slivers: [
               SliverToBoxAdapter(child: _TopBar(signedIn: signedIn)),
+              const SliverToBoxAdapter(child: _SwitchRow()),
               SliverPersistentHeader(pinned: true, delegate: _SearchHeader()),
               if (signedIn) const SliverToBoxAdapter(child: _DeliverTo()),
               SliverToBoxAdapter(child: _AreaNotice(signedIn: signedIn)),
@@ -280,6 +311,14 @@ class _TopBar extends ConsumerWidget {
       ]),
     );
   }
+}
+
+/// The Grocery | Food switch on the grocery home.
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow();
+  @override
+  Widget build(BuildContext context) =>
+      const Padding(padding: EdgeInsets.fromLTRB(16, 2, 16, 8), child: ModeSwitch());
 }
 
 class _SearchHeader extends SliverPersistentHeaderDelegate {

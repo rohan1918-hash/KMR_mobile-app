@@ -23,6 +23,11 @@ class ApiConstants {
   static const String productFacets  = '/api/products/facets';
   static const String shops          = '/api/shops';
 
+  // ── Food side (public): restaurants and dishes ────────────────
+  static const String foodHome        = '/api/food/home';
+  static const String foodRestaurants = '/api/food/restaurants';   // + /{id} for a menu
+  static const String foodSearch      = '/api/food/search';
+
   // ── Product detail (public) ───────────────────────────────────
   // Full detail: GET /api/products/{id}
   // Add review:  POST /api/products/{id}/reviews

@@ -80,11 +80,80 @@ Map<String, dynamic> _orderSummary(int id, String status, double total, int item
     };
 
 /// Answers every request from fixtures; [overrides] replace a path's answer.
+
+// ── Food side ────────────────────────────────────────────────────────────────
+
+Map<String, dynamic> _dish(int id, String name, int cat, String catName, String type, num mrp, num price,
+        {int restaurant = 1, String rName = 'Ahdoos Kitchen', bool available = true, bool open = true, String? desc}) =>
+    {
+      'listingId': 900 + id, 'productId': 500 + id, 'name': name, 'description': desc, 'imageUrl': null,
+      'foodType': type, 'categoryId': cat, 'categoryName': catName, 'mrp': mrp, 'price': price,
+      'discountPercent': mrp > price ? ((mrp - price) * 100 / mrp).floor() : 0, 'available': available,
+      'restaurantId': restaurant, 'restaurantName': rName, 'restaurantOpen': open,
+    };
+
+final _rista = _dish(1, 'Rista (2 pcs)', 101, 'Wazwan', 'NON_VEG', 400, 280, desc: 'Velvety mutton meatballs in a fiery red gravy');
+final _biryani = _dish(2, 'Chicken Dum Biryani', 102, 'Biryani & Rice', 'NON_VEG', 320, 256, desc: 'Slow-cooked with saffron, served with raita');
+final _paneer = _dish(3, 'Paneer Tikka', 103, 'Kebabs & Grills', 'VEG', 260, 260);
+final _gushtaba = _dish(4, 'Gushtaba', 101, 'Wazwan', 'NON_VEG', 450, 450, available: false);
+final _phirni = _dish(5, 'Kesar Phirni', 104, 'Desserts', 'VEG', 120, 99, restaurant: 2, rName: 'Mughal Darbar');
+
+Map<String, dynamic> _restaurant(int id, String name, String cuisines,
+        {double rating = 4.4, bool open = true, int best = 0, int offers = 0, int dishes = 12, bool veg = false}) =>
+    {
+      'id': id, 'name': name, 'logoUrl': null, 'coverUrl': null, 'cuisines': cuisines, 'tagline': null,
+      'description': null, 'address': 'Main Market, Bandipora', 'rating': rating, 'etaMin': 30, 'etaMax': 40,
+      'open': open, 'bestDiscount': best, 'offerCount': offers, 'dishCount': dishes, 'pureVeg': veg,
+      'categoryIds': [101, 102, 103],
+    };
+
+final foodRestaurants = [
+  _restaurant(1, 'Ahdoos Kitchen', 'Wazwan · Biryani · Kebabs', best: 30, offers: 2),
+  _restaurant(2, 'Mughal Darbar', 'North Indian · Desserts', rating: 4.2, best: 17, offers: 1),
+  _restaurant(3, 'Green Leaf Café', 'Breakfast · Bakery', rating: 4.6, veg: true, dishes: 8),
+  _restaurant(4, 'Night Grill', 'Kebabs & Grills', rating: 4.0, open: false, dishes: 6),
+];
+
+final foodHome = {
+  'categories': [
+    {'id': 101, 'name': 'Wazwan', 'emoji': '🍖', 'imageUrl': null, 'dishCount': 6},
+    {'id': 102, 'name': 'Biryani & Rice', 'emoji': '🍛', 'imageUrl': null, 'dishCount': 4},
+    {'id': 103, 'name': 'Kebabs & Grills', 'emoji': '🍢', 'imageUrl': null, 'dishCount': 5},
+    {'id': 104, 'name': 'Desserts', 'emoji': '🍨', 'imageUrl': null, 'dishCount': 3},
+    {'id': 105, 'name': 'Pizza & Burgers', 'emoji': '🍕', 'imageUrl': null, 'dishCount': 0},
+  ],
+  'offers': [_rista, _biryani, _phirni],
+  'restaurants': foodRestaurants,
+};
+
+final foodMenu = {
+  'restaurant': foodRestaurants.first,
+  'sections': [
+    {'title': 'On offer', 'emoji': '🔥', 'offers': true, 'dishes': [_rista, _biryani]},
+    {'title': 'Wazwan', 'emoji': '🍖', 'offers': false, 'dishes': [_rista, _gushtaba]},
+    {'title': 'Biryani & Rice', 'emoji': '🍛', 'offers': false, 'dishes': [_biryani]},
+    {'title': 'Kebabs & Grills', 'emoji': '🍢', 'offers': false, 'dishes': [_paneer]},
+  ],
+  'dishCount': 4,
+};
+
+Object? _food(String p, Map<String, dynamic> q) {
+  if (p == '/api/food/home') return foodHome;
+  if (p == '/api/food/restaurants') {
+    return foodRestaurants.where((r) => q['veg'] != true || r['pureVeg'] == true).toList();
+  }
+  if (RegExp(r'^/api/food/restaurants/\d+$').hasMatch(p)) return foodMenu;
+  if (p == '/api/food/search') return {'dishes': [_biryani], 'restaurants': [foodRestaurants.first]};
+  return null;
+}
+
 class FakeServer implements HttpClientAdapter {
   final Map<String, Object?> overrides;
   final log = <String>[];
   /// Request bodies by "METHOD path", for checking what the app sent.
   final sent = <String, Object?>{};
+  /// Query parameters by "METHOD path".
+  final queries = <String, Map<String, dynamic>>{};
   FakeServer([this.overrides = const {}]);
 
   Object? answer(String method, String p) {
@@ -157,7 +226,8 @@ class FakeServer implements HttpClientAdapter {
   Future<ResponseBody> fetch(RequestOptions o, Stream<Uint8List>? body, Future<void>? cancel) async {
     log.add('${o.method} ${o.path}');
     sent['${o.method} ${o.path}'] = o.data;
-    final data = answer(o.method, o.path);
+    queries['${o.method} ${o.path}'] = o.queryParameters;
+    final data = overrides.containsKey(o.path) ? overrides[o.path] : (_food(o.path, o.queryParameters) ?? answer(o.method, o.path));
     if (data == null) return ResponseBody.fromString('{"message":"Not found"}', 404, headers: _json);
     return ResponseBody.fromString(jsonEncode(data), 200, headers: _json);
   }
@@ -179,7 +249,7 @@ Future<void> _font(String family, List<String> files) async {
 bool _fontsLoaded = false;
 
 /// Signed in as a customer with a Bandipora address, on a 1080 x 2340 phone.
-Future<FakeServer> setUpApp(WidgetTester t, {bool signedIn = true, Map<String, Object?> overrides = const {}}) async {
+Future<FakeServer> setUpApp(WidgetTester t, {bool signedIn = true, bool food = false, Map<String, Object?> overrides = const {}}) async {
   if (!_fontsLoaded) {
     await t.runAsync(() async {
       await _font('Poppins', [
@@ -193,6 +263,7 @@ Future<FakeServer> setUpApp(WidgetTester t, {bool signedIn = true, Map<String, O
   }
   SharedPreferences.setMockInitialValues({
     'app_installed_v1': true, 'onboarding_done': true,
+    if (food) 'app_mode': 'food',
     if (signedIn) ...{
       'user_name': 'Aamir Lone', 'user_email': 'aamir@example.com', 'user_role': 'CUSTOMER',
       'auth_refreshed_at': DateTime.now().toUtc().toIso8601String(),

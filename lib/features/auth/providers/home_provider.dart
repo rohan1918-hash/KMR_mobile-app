@@ -66,8 +66,10 @@ class CategoryProductsState {
 class CategoryProductsNotifier
     extends StateNotifier<CategoryProductsState> {
   final int? categoryId; // null = all products
+  /// A whole group (its sub-categories and itself), e.g. "Grocery & Kitchen".
+  final int? departmentId;
 
-  CategoryProductsNotifier(this.categoryId)
+  CategoryProductsNotifier(this.categoryId, {this.departmentId})
       : super(const CategoryProductsState()) {
     loadMore();
   }
@@ -78,6 +80,7 @@ class CategoryProductsNotifier
     try {
       final params = <String, dynamic>{'page': state.page, 'size': 20};
       if (categoryId != null) params['categoryId'] = categoryId;
+      if (departmentId != null) params['departmentId'] = departmentId;
 
       final res  = await ApiClient.dio.get(ApiConstants.products,
           queryParameters: params);
@@ -108,6 +111,31 @@ final categoryProductsProvider = StateNotifierProvider.family<
     CategoryProductsNotifier, CategoryProductsState, int?>(
   (ref, categoryId) => CategoryProductsNotifier(categoryId),
 );
+
+/// Everything in one group (department), for its "All" tab.
+final departmentProductsProvider = StateNotifierProvider.family<
+    CategoryProductsNotifier, CategoryProductsState, int>(
+  (ref, departmentId) => CategoryProductsNotifier(null, departmentId: departmentId),
+);
+
+/// A group ("Grocery & Kitchen") and its sub-categories ("Dairy, Bread & Eggs"…).
+class CategoryGroup {
+  final CategoryModel group;
+  final List<CategoryModel> children;
+  const CategoryGroup(this.group, this.children);
+}
+
+/// The grocery side's category groups, in the admin's order.
+final categoryTreeProvider = FutureProvider<List<CategoryGroup>>((ref) async {
+  final res = await ApiClient.dio.get(ApiConstants.categoriesTree);
+  return [
+    for (final g in (res.data as List))
+      CategoryGroup(
+        CategoryModel.fromJson((g as Map).cast<String, dynamic>()),
+        [for (final c in (g['children'] as List? ?? const [])) CategoryModel.fromJson((c as Map).cast<String, dynamic>())],
+      ),
+  ];
+});
 
 // ── Analytics provider ────────────────────────────────────────────────────────
 

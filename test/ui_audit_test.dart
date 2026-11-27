@@ -19,6 +19,9 @@ import 'package:kmr_marketplace/features/auth/screens/login_screen.dart';
 import 'package:kmr_marketplace/features/auth/screens/register_screen.dart';
 import 'package:kmr_marketplace/features/cart/screens/cart_screen.dart';
 import 'package:kmr_marketplace/features/checkout/screens/checkout_screen.dart';
+import 'package:kmr_marketplace/features/food/screens/food_home_screen.dart';
+import 'package:kmr_marketplace/features/food/screens/food_search_screen.dart';
+import 'package:kmr_marketplace/features/food/screens/restaurant_screen.dart';
 import 'package:kmr_marketplace/features/home/screens/categories_screen.dart';
 import 'package:kmr_marketplace/features/home/screens/home_screen.dart';
 import 'package:kmr_marketplace/features/notifications/screens/notifications_screen.dart';
@@ -82,6 +85,36 @@ void main() {
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('ui_audit/$name.png'));
     }, skip: !audit);
   }
+  // ── Food side ──
+  for (final e in {
+    'food_home': () => const HomeScreen(),
+    'food_restaurant': () => const RestaurantScreen(restaurantId: 1),
+    'food_search': () => const FoodSearchScreen(),
+    'food_home_body': () => const FoodHomeScreen(),
+  }.entries) {
+    testWidgets(e.key, (t) async {
+      await setUpApp(t, food: true);
+      await t.pumpWidget(app(e.value()));
+      await settle(t);
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('ui_audit/${e.key}.png'));
+    }, skip: !audit);
+  }
+  testWidgets('food_restaurant_menu', (t) async {
+    await setUpApp(t, food: true);
+    await t.pumpWidget(app(const RestaurantScreen(restaurantId: 1)));
+    await settle(t);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -700));
+    await settle(t, rounds: 6);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('ui_audit/food_restaurant_menu.png'));
+  }, skip: !audit);
+  testWidgets('food_home_scrolled', (t) async {
+    await setUpApp(t, food: true);
+    await t.pumpWidget(app(const FoodHomeScreen()));
+    await settle(t);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -900));
+    await settle(t, rounds: 6);
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile('ui_audit/food_home_scrolled.png'));
+  }, skip: !audit);
   for (final sheet in ['Filters', 'Relevance']) {
     testWidgets('sheet_$sheet', (t) async {
       await setUpApp(t);
