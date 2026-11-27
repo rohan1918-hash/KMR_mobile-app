@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/api_constants.dart';
+import '../../../core/catalog_refresh.dart';
 import '../../../core/network/api_client.dart';
 import '../models/food_models.dart';
 
@@ -34,6 +35,7 @@ class AppModeNotifier extends StateNotifier<AppMode> {
 final appModeProvider = StateNotifierProvider<AppModeNotifier, AppMode>((ref) => AppModeNotifier());
 
 final foodHomeProvider = FutureProvider.autoDispose<FoodHome>((ref) async {
+  ref.watch(catalogEpochProvider);
   final r = await ApiClient.dio.get(ApiConstants.foodHome);
   return FoodHome.fromJson((r.data as Map).cast<String, dynamic>());
 });
@@ -60,6 +62,7 @@ final foodFilterProvider = StateProvider<FoodFilter>((ref) => const FoodFilter()
 
 /// Restaurants matching the filter (the unfiltered list comes with the food home).
 final filteredRestaurantsProvider = FutureProvider.autoDispose.family<List<Restaurant>, FoodFilter>((ref, f) async {
+  ref.watch(catalogEpochProvider);
   final r = await ApiClient.dio.get(ApiConstants.foodRestaurants, queryParameters: {
     if (f.categoryId != null) 'categoryId': f.categoryId,
     if (f.veg) 'veg': true,
@@ -69,6 +72,7 @@ final filteredRestaurantsProvider = FutureProvider.autoDispose.family<List<Resta
 });
 
 final restaurantMenuProvider = FutureProvider.autoDispose.family<RestaurantMenu, int>((ref, id) async {
+  ref.watch(catalogEpochProvider);
   final r = await ApiClient.dio.get('${ApiConstants.foodRestaurants}/$id');
   return RestaurantMenu.fromJson((r.data as Map).cast<String, dynamic>());
 });

@@ -5,6 +5,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/constants/api_constants.dart';
 import '../models/cart_model.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../../core/catalog_refresh.dart';
 
 final cartProvider =
     AsyncNotifierProvider<CartNotifier, CartData>(CartNotifier.new);
@@ -12,6 +13,7 @@ final cartProvider =
 class CartNotifier extends AsyncNotifier<CartData> {
   @override
   Future<CartData> build() async {
+    ref.watch(catalogEpochProvider);   // prices changed: reload quietly
     // Waits for the sign-in state and reloads whenever the user signs in or out.
     final user = await ref.watch(authProvider.future);
     if (user == null) return const CartData.empty();

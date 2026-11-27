@@ -34,6 +34,7 @@ import '../widgets/home_sections.dart';
 import 'collection_screen.dart';
 import 'categories_screen.dart';
 import '../../../core/widgets/async_view.dart';
+import '../../../core/catalog_refresh.dart';
 
 /// Which bottom tab is showing (other screens can switch it, e.g. "See All").
 final homeTabProvider = StateProvider<int>((ref) => 0);
@@ -81,7 +82,10 @@ class HomeScreen extends ConsumerWidget {
           child: NavigationBar(
             selectedIndex: tab,
             indicatorColor: food ? Food.peach : null,
-            onDestinationSelected: (i) => ref.read(homeTabProvider.notifier).state = i,
+            onDestinationSelected: (i) {
+              ref.read(homeTabProvider.notifier).state = i;
+              refreshCatalog(ref);   // the tabs stay alive: bring their prices up to date
+            },
             destinations: [
               if (food) ...const [
                 NavigationDestination(
