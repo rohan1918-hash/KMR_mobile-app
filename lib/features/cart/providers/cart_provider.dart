@@ -64,14 +64,18 @@ class CartNotifier extends AsyncNotifier<CartData> {
 
   /// Sets how many of a listing (e.g. a dish) are in the cart: 0 removes it.
   /// Returns a message for the customer if it failed; the cart stays as it was.
-  Future<String?> setListingQuantity(int shopProductId, int quantity) async {
+  /// Sets how many of a listing (in one size, for dishes with sizes) are in the cart.
+  Future<String?> setListingQuantity(int shopProductId, int quantity, {int? variantId}) async {
     final current = state.valueOrNull;
-    final item = current?.items.where((i) => i.shopProductId == shopProductId).firstOrNull;
+    final item = current?.items
+        .where((i) => i.shopProductId == shopProductId && (variantId == null || i.variantId == variantId))
+        .firstOrNull;
     try {
       final Response res;
       if (item == null) {
         if (quantity <= 0) return null;
-        res = await ApiClient.dio.post('${ApiConstants.cart}/$shopProductId', queryParameters: {'quantity': quantity});
+        res = await ApiClient.dio.post('${ApiConstants.cart}/$shopProductId',
+            queryParameters: {'quantity': quantity, 'variantId': ?variantId});
       } else if (quantity <= 0) {
         res = await ApiClient.dio.delete('${ApiConstants.cart}/${item.cartItemId}');
       } else {

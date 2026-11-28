@@ -128,4 +128,62 @@ void main() {
     await settle(t);
     expect(find.text('Valley Rush Store'), findsNothing);
   });
+
+  testWidgets('a dish with sizes asks which size, and that size goes in the cart', (t) async {
+    final curry = {
+      'listingId': 931, 'productId': 531, 'name': 'Masala Chicken', 'description': null, 'imageUrl': null,
+      'foodType': 'NON_VEG', 'categoryId': 101, 'categoryName': 'Wazwan', 'mrp': 420, 'price': 420,
+      'discountPercent': 7, 'available': true, 'restaurantId': 1, 'restaurantName': 'Ahdoos Kitchen', 'restaurantOpen': true,
+      'sectionId': 5, 'highlight': false,
+      'sizes': [
+        {'id': 71, 'name': 'Half', 'mrp': 420, 'price': 420, 'discountPercent': 0, 'available': true},
+        {'id': 72, 'name': 'Full', 'mrp': 700, 'price': 650, 'discountPercent': 7, 'available': true},
+        {'id': 73, 'name': 'Family', 'mrp': 1200, 'price': 1200, 'discountPercent': 0, 'available': false},
+      ],
+    };
+    final server = await setUpApp(t, food: true, overrides: {
+      '/api/food/restaurants/1': {
+        'restaurant': foodRestaurants.first,
+        'sections': [
+          {'title': 'Indian Main Course', 'emoji': null, 'offers': false, 'dishes': [curry]},
+        ],
+        'dishCount': 1,
+      },
+    });
+    await t.pumpWidget(app(const RestaurantScreen(restaurantId: 1)));
+    await settle(t);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -400));
+    await settle(t, rounds: 4);
+    expect(find.textContaining('Half ₹420'), findsOneWidget);
+    expect(find.text('UP TO 7% OFF'), findsOneWidget);
+    await t.tap(find.text('ADD').first);
+    await settle(t, rounds: 4);
+    expect(find.text('Choose a size'), findsOneWidget);
+    expect(find.text('Sold out'), findsOneWidget, reason: 'Family can\'t be picked');
+    expect(server.log.where((l) => l.startsWith('POST /api/cart')), isEmpty, reason: 'nothing added before a size is picked');
+    await t.tap(find.text('Full'));
+    await settle(t, rounds: 8);
+    expect(server.log, contains('POST /api/cart/931'));
+    expect('${server.queries['POST /api/cart/931']?['variantId']}', '72');
+  });
+
+  testWidgets('a restaurant card shows its dishes, not one big photo', (t) async {
+    final withDishes = {
+      ...foodRestaurants.first,
+      'highlights': [
+        {'listingId': 931, 'name': 'Masala Chicken', 'imageUrl': null, 'price': 420, 'foodType': 'NON_VEG', 'hasSizes': true},
+        {'listingId': 932, 'name': 'Margherita Pizza', 'imageUrl': null, 'price': 250, 'foodType': 'VEG', 'hasSizes': false},
+      ],
+    };
+    await setUpApp(t, food: true, overrides: {
+      '/api/food/home': {...foodHome, 'restaurants': [withDishes, ...foodRestaurants.skip(1)]},
+      '/api/food/restaurants': [withDishes, ...foodRestaurants.skip(1)],
+    });
+    await t.pumpWidget(app(const FoodHomeScreen()));
+    await settle(t);
+    await t.scrollUntilVisible(find.text('Masala Chicken'), 300, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Masala Chicken'), findsOneWidget);
+    expect(find.text('from ₹420'), findsOneWidget);
+    expect(find.text('Margherita Pizza'), findsOneWidget);
+  });
 }

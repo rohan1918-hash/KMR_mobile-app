@@ -15,6 +15,9 @@ class CartItemModel {
   final int maxQuantity;
   final int deliveryDays;
   final double itemTotal;
+  /// The size picked for a dish with sizes (Half, Large…); productName already ends with it.
+  final int? variantId;
+  final String? variantName;
 
   const CartItemModel({
     required this.cartItemId,
@@ -33,6 +36,8 @@ class CartItemModel {
     required this.maxQuantity,
     required this.deliveryDays,
     required this.itemTotal,
+    this.variantId,
+    this.variantName,
   });
 
   factory CartItemModel.fromJson(Map<String, dynamic> j) => CartItemModel(
@@ -52,6 +57,8 @@ class CartItemModel {
         maxQuantity:     (j['maxQuantity']      as num).toInt(),
         deliveryDays:    (j['deliveryDays']     as num).toInt(),
         itemTotal:       (j['itemTotal']        as num).toDouble(),
+        variantId:       (j['variantId']        as num?)?.toInt(),
+        variantName:      j['variantName']      as String?,
       );
 
   CartItemModel copyWith({int? quantity, double? itemTotal}) => CartItemModel(
@@ -71,6 +78,8 @@ class CartItemModel {
         maxQuantity:     maxQuantity,
         deliveryDays:    deliveryDays,
         itemTotal:       itemTotal       ?? this.itemTotal,
+        variantId:       variantId,
+        variantName:     variantName,
       );
 }
 

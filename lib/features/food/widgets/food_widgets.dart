@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/brand.dart';
 import '../../../core/widgets/brand_widgets.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../cart/models/cart_model.dart';
 import '../../cart/providers/cart_provider.dart';
 import '../models/food_models.dart';
 
@@ -160,7 +161,9 @@ class RestaurantCover extends StatelessWidget {
   }
 }
 
-/// A restaurant on the food home: big cover photo, offer, name, rating, time, cuisines.
+/// A restaurant on the food home: a small photo beside its name, rating, time and
+/// offer, then a slider of its dishes (the ones it picked, else its best) so the
+/// card shows food rather than one big photo.
 class RestaurantCard extends StatelessWidget {
   final Restaurant restaurant;
   final VoidCallback onTap;
@@ -176,95 +179,62 @@ class RestaurantCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          AspectRatio(
-            aspectRatio: 16 / 8.2,
-            child: Stack(fit: StackFit.expand, children: [
-              RestaurantCover(r),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    // Photos need a dark fade for the white offer text; the gradient tile doesn't.
-                    colors: [Colors.transparent, RestaurantCover(r).hasPhoto ? const Color(0xC0140A14) : const Color(0x33140A14)],
-                    stops: const [.45, 1],
-                  ),
-                ),
-              ),
-              if (r.bestDiscount > 0)
-                Positioned(
-                  left: 14,
-                  bottom: 12,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('UP TO', style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1)),
-                    Text('${r.bestDiscount}% OFF',
-                        style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, height: 1.05, letterSpacing: -.5)),
-                  ]),
-                ),
-              if (r.pureVeg)
-                Positioned(
-                  top: 12,
-                  left: 12,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                      VegMark(FoodType.veg, size: 12),
-                      SizedBox(width: 5),
-                      Text('Pure veg', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF15803D))),
-                    ]),
-                  ),
-                ),
-              Positioned(
-                right: 12,
-                bottom: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.schedule_rounded, size: 13, color: Brand.ink),
-                    const SizedBox(width: 4),
-                    Text(r.eta, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Brand.ink)),
-                  ]),
-                ),
-              ),
-            ]),
-          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(
-                  child: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Brand.ink, letterSpacing: -.2)),
-                ),
-                const SizedBox(width: 8),
-                RatingPill(r.rating),
-              ]),
-              const SizedBox(height: 4),
-              Text(
-                [if (r.cuisines != null) r.cuisines!, if (r.dishCount > 0) '${r.dishCount} dishes'].join('  ·  '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12.5, color: Brand.muted),
+            padding: const EdgeInsets.fromLTRB(12, 12, 14, 10),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: SizedBox(width: 76, height: 76, child: RestaurantCover(r)),
               ),
-              if (r.offerCount > 0) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                  decoration: BoxDecoration(color: Food.cream, borderRadius: BorderRadius.circular(10)),
-                  child: Row(children: [
-                    const Text('🔥', style: TextStyle(fontSize: 13)),
-                    const SizedBox(width: 6),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
                     Expanded(
-                      child: Text('${r.offerCount} ${r.offerCount == 1 ? 'dish' : 'dishes'} on offer',
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Food.ember)),
+                      child: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Brand.ink, letterSpacing: -.2)),
                     ),
+                    const SizedBox(width: 8),
+                    RatingPill(r.rating),
                   ]),
-                ),
-              ],
+                  const SizedBox(height: 3),
+                  Text(
+                    [if (r.cuisines != null) r.cuisines!, r.eta].join('  ·  '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, color: Brand.muted),
+                  ),
+                  const SizedBox(height: 7),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    if (r.bestDiscount > 0) OfferTag('UP TO ${r.bestDiscount}% OFF', fontSize: 10.5),
+                    if (r.pureVeg)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        decoration: BoxDecoration(color: const Color(0xFFEFFAF2), borderRadius: BorderRadius.circular(8)),
+                        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                          VegMark(FoodType.veg, size: 11),
+                          SizedBox(width: 4),
+                          Text('Pure veg', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF15803D))),
+                        ]),
+                      ),
+                    if (r.dishCount > 0 && r.highlights.isEmpty)
+                      Text('${r.dishCount} dishes', style: const TextStyle(fontSize: 12, color: Brand.muted)),
+                  ]),
+                ]),
+              ),
             ]),
           ),
+          if (r.highlights.isNotEmpty)
+            SizedBox(
+              height: 150,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+                itemCount: r.highlights.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (_, i) => _HighlightTile(r.highlights[i], onTap: onTap),
+              ),
+            ),
         ]),
       ),
     );
@@ -298,6 +268,41 @@ class RestaurantCard extends StatelessWidget {
   }
 }
 
+/// One dish on a restaurant's card: photo, veg mark, name and price.
+class _HighlightTile extends StatelessWidget {
+  final DishHighlight h;
+  final VoidCallback onTap;
+  const _HighlightTile(this.h, {required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        child: SizedBox(
+          width: 112,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: SizedBox(width: 112, height: 80, child: FoodImage(h.imageUrl, iconSize: 24)),
+            ),
+            const SizedBox(height: 6),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (h.foodType != null) ...[
+                Padding(padding: const EdgeInsets.only(top: 2), child: VegMark(h.foodType!, size: 10)),
+                const SizedBox(width: 4),
+              ],
+              Expanded(
+                child: Text(h.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Brand.ink, height: 1.25)),
+              ),
+            ]),
+            const Spacer(),
+            Text(h.hasSizes ? 'from ${_price(h.price)}' : _price(h.price),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Brand.ink)),
+          ]),
+        ),
+      );
+}
+
 /// ADD → − 1 + for a dish, kept in step with the cart.
 class DishAddButton extends ConsumerStatefulWidget {
   final Dish dish;
@@ -310,13 +315,13 @@ class DishAddButton extends ConsumerStatefulWidget {
 class _DishAddButtonState extends ConsumerState<DishAddButton> {
   bool _busy = false;
 
-  Future<void> _set(int qty) async {
+  Future<void> _set(int qty, {int? variantId}) async {
     if (ref.read(authProvider).valueOrNull == null) {
       context.push('/login');
       return;
     }
     setState(() => _busy = true);
-    final error = await ref.read(cartProvider.notifier).setListingQuantity(widget.dish.listingId, qty);
+    final error = await ref.read(cartProvider.notifier).setListingQuantity(widget.dish.listingId, qty, variantId: variantId);
     if (!mounted) return;
     setState(() => _busy = false);
     if (error != null) {
@@ -326,11 +331,38 @@ class _DishAddButtonState extends ConsumerState<DishAddButton> {
     }
   }
 
+  /// Dishes with sizes: pick one, then one more of it goes in the cart.
+  Future<void> _addSize() async {
+    final d = widget.dish;
+    final size = await showModalBottomSheet<DishSize>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (_) => SizePicker(dish: d),
+    );
+    if (size == null || !mounted) return;
+    final inCart = ref.read(cartProvider).valueOrNull?.items
+            .where((i) => i.shopProductId == d.listingId && i.variantId == size.id).firstOrNull?.quantity ?? 0;
+    await _set(inCart + 1, variantId: size.id);
+  }
+
+  /// One less of a dish with sizes: fine when one size is in the cart; with more, the cart says which.
+  Future<void> _lessSized(List<CartItemModel> lines) async {
+    if (lines.length == 1) return _set(lines.first.quantity - 1, variantId: lines.first.variantId);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('${widget.dish.name} is in your cart in ${lines.length} sizes. Change them in the cart.'),
+        action: SnackBarAction(label: 'Cart', onPressed: () => context.push('/cart')),
+      ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = widget.dish;
-    final qty = ref.watch(cartProvider.select((c) =>
-        c.valueOrNull?.items.where((i) => i.shopProductId == d.listingId).firstOrNull?.quantity ?? 0));
+    final lines = ref.watch(cartProvider.select((c) =>
+        c.valueOrNull?.items.where((i) => i.shopProductId == d.listingId).toList() ?? const <CartItemModel>[]));
+    final qty = lines.fold<int>(0, (a, i) => a + i.quantity);
     final w = widget.compact ? 84.0 : 96.0, h = widget.compact ? 34.0 : 38.0;
     final shadow = [BoxShadow(color: Food.flame.withValues(alpha: .18), blurRadius: 10, offset: const Offset(0, 3))];
 
@@ -350,7 +382,7 @@ class _DishAddButtonState extends ConsumerState<DishAddButton> {
         label: 'Add ${d.name}',
         excludeSemantics: true,
         child: GestureDetector(
-          onTap: _busy ? null : () => _set(1),
+          onTap: _busy ? null : () => d.hasSizes ? _addSize() : _set(1),
           child: Container(
             width: w,
             height: h,
@@ -375,7 +407,7 @@ class _DishAddButtonState extends ConsumerState<DishAddButton> {
       child: Row(children: [
         Expanded(
           child: InkResponse(
-            onTap: _busy ? null : () => _set(qty - 1),
+            onTap: _busy ? null : () => d.hasSizes ? _lessSized(lines) : _set(qty - 1),
             child: Semantics(label: 'One less', child: const Icon(Icons.remove_rounded, color: Colors.white, size: 18)),
           ),
         ),
@@ -384,7 +416,7 @@ class _DishAddButtonState extends ConsumerState<DishAddButton> {
             : Text('$qty', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
         Expanded(
           child: InkResponse(
-            onTap: _busy ? null : () => _set(qty + 1),
+            onTap: _busy ? null : () => d.hasSizes ? _addSize() : _set(qty + 1),
             child: Semantics(label: 'One more', child: const Icon(Icons.add_rounded, color: Colors.white, size: 18)),
           ),
         ),
@@ -394,6 +426,67 @@ class _DishAddButtonState extends ConsumerState<DishAddButton> {
 }
 
 String _price(double v) => rupees(v);
+
+/// "Choose a size": each size with its price; sold-out sizes can't be picked.
+class SizePicker extends StatelessWidget {
+  final Dish dish;
+  const SizePicker({super.key, required this.dish});
+
+  @override
+  Widget build(BuildContext context) {
+    final d = dish;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            if (d.foodType != null) ...[VegMark(d.foodType!, size: 14), const SizedBox(width: 8)],
+            Expanded(
+              child: Text(d.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Brand.ink)),
+            ),
+          ]),
+          const SizedBox(height: 4),
+          const Text('Choose a size', style: TextStyle(fontSize: 13, color: Brand.muted)),
+          const SizedBox(height: 12),
+          for (final z in d.sizes)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                color: z.available ? Colors.white : Brand.page,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: Brand.line)),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: z.available ? () => Navigator.pop(context, z) : null,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                    child: Row(children: [
+                      Expanded(
+                        child: Text(z.name,
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: z.available ? Brand.ink : Brand.faint)),
+                      ),
+                      if (!z.available)
+                        const Text('Sold out', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Brand.faint))
+                      else ...[
+                        if (z.mrp > z.price) ...[
+                          Text(_price(z.mrp),
+                              style: const TextStyle(fontSize: 12.5, color: Brand.faint, decoration: TextDecoration.lineThrough)),
+                          const SizedBox(width: 6),
+                        ],
+                        Text(_price(z.price), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Brand.ink)),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.add_circle_rounded, color: Food.flame, size: 22),
+                      ],
+                    ]),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
 
 /// A dish in a menu: name, marks, price and offer on the left; photo with ADD on the right.
 class DishRow extends StatelessWidget {
@@ -418,7 +511,7 @@ class DishRow extends StatelessWidget {
                   VegMark(d.foodType),
                   if (d.onOffer) ...[
                     const SizedBox(width: 8),
-                    OfferTag('${d.discountPercent}% OFF', fontSize: 10),
+                    OfferTag('${d.hasSizes ? 'UP TO ' : ''}${d.discountPercent}% OFF', fontSize: 10),
                   ],
                 ]),
                 const SizedBox(height: 7),
@@ -434,6 +527,11 @@ class DishRow extends StatelessWidget {
                         style: const TextStyle(fontSize: 12, color: Food.ember, fontWeight: FontWeight.w600)),
                   ),
                 const SizedBox(height: 6),
+                // Sizes: every size with its price, e.g. "Half ₹420 · Full ₹700".
+                if (d.hasSizes)
+                  Text(d.sizes.map((z) => '${z.name} ${_price(z.price)}${z.available ? '' : ' (sold out)'}').join('  ·  '),
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Brand.ink, height: 1.35))
+                else
                 Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Text(_price(d.price), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Brand.ink)),
                   if (d.onOffer) ...[
@@ -496,7 +594,7 @@ class OfferDishCard extends StatelessWidget {
               width: width,
               child: Stack(fit: StackFit.expand, children: [
                 FoodImage(d.imageUrl),
-                Positioned(top: 10, left: 10, child: OfferTag('${d.discountPercent}% OFF', fontSize: 11.5)),
+                Positioned(top: 10, left: 10, child: OfferTag('${d.hasSizes ? 'UP TO ' : ''}${d.discountPercent}% OFF', fontSize: 11.5)),
                 Positioned(
                   top: 10,
                   right: 10,
@@ -524,9 +622,11 @@ class OfferDishCard extends StatelessWidget {
               child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(_price(d.mrp),
-                        style: const TextStyle(fontSize: 11.5, color: Brand.faint, decoration: TextDecoration.lineThrough)),
-                    Text(_price(d.price), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Brand.ink)),
+                    // With sizes the offer may be on another size: no struck-out "from" price.
+                    if (!d.hasSizes)
+                      Text(_price(d.mrp),
+                          style: const TextStyle(fontSize: 11.5, color: Brand.faint, decoration: TextDecoration.lineThrough)),
+                    Text(d.hasSizes ? 'from ${_price(d.price)}' : _price(d.price), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Brand.ink)),
                   ]),
                 ),
                 DishAddButton(dish: d, compact: true),
