@@ -578,6 +578,10 @@ class _PriceBreakdown extends StatelessWidget {
               value: '− ₹${_rupee.format(cart.totalSavings.round())}',
               valueColor: AppColors.success,
             ),
+          if (cart.foodGst > 0)
+            _PriceRow(label: 'GST', value: '₹${_rupee.format(cart.foodGst.round())}'),
+          if (cart.packingCharges > 0)
+            _PriceRow(label: 'Packaging charges', value: '₹${_rupee.format(cart.packingCharges.round())}'),
           _PriceRow(
             label: 'Delivery fee',
             value: cart.deliveryCharge == 0
@@ -585,10 +589,6 @@ class _PriceBreakdown extends StatelessWidget {
                 : '₹${_rupee.format(cart.deliveryCharge.round())}',
             valueColor: cart.deliveryCharge == 0 ? AppColors.success : null,
           ),
-          if (cart.packingCharges > 0)
-            _PriceRow(label: 'Packing charges', value: '₹${_rupee.format(cart.packingCharges.round())}'),
-          if (cart.foodGst > 0)
-            _PriceRow(label: 'GST on food', value: '₹${_rupee.format(cart.foodGst.round())}'),
           const Divider(height: 14),
           _PriceRow(
             label: 'Total Amount',

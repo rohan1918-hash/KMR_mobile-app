@@ -364,14 +364,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 child: Column(children: [
                   _row('Price (${cart.totalItems} ${cart.totalItems == 1 ? 'item' : 'items'})', cart.subtotal + cart.totalSavings),
                   if (cart.totalSavings > 0) _row('Discount', -cart.totalSavings, color: Brand.success),
+                  if (cart.foodGst > 0) _row('GST', cart.foodGst),
+                  if (cart.packingCharges > 0) _row('Packaging charges', cart.packingCharges),
                   if (cart.deliveries.length > 1)
                     for (final d in cart.deliveries)
                       _row('Delivery · ${d.shopName}${d.distanceKm != null ? ' (${d.distanceKm!.toStringAsFixed(1)} km)' : ''}',
                           d.deliveryCharge)
                   else
                     _row('Delivery fee', delivery, valueLabel: delivery == 0 ? 'FREE' : null, color: delivery == 0 ? Brand.success : null),
-                  if (cart.packingCharges > 0) _row('Packing charges', cart.packingCharges),
-                  if (cart.foodGst > 0) _row('GST on food', cart.foodGst),
                   if (_discount > 0) _row('Promo code ${_appliedCoupon!.code}', -_discount, color: Brand.success),
                   const Divider(height: 22),
                   _row('To pay', payable, bold: true),

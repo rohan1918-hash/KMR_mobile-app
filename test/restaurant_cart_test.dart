@@ -47,15 +47,17 @@ void main() {
     expect(find.text('Rista (2 pcs)'), findsNothing, reason: 'another restaurant is another order');
     expect(find.text('Note: less spicy'), findsNothing);
     expect(find.text('less spicy'), findsOneWidget);
-    expect(find.text('Packing charges'), findsOneWidget);
-    expect(find.text('GST on food'), findsOneWidget);
+    expect(find.text('Packaging charges'), findsOneWidget);
+    expect(find.text('GST'), findsOneWidget);
+    expect(t.getTopLeft(find.text('GST')).dy, lessThan(t.getTopLeft(find.text('Packaging charges')).dy), reason: 'GST, then packaging');
+    expect(t.getTopLeft(find.text('Packaging charges')).dy, lessThan(t.getTopLeft(find.text('Delivery fee')).dy), reason: 'then delivery');
     expect(find.textContaining('Order from Zeromiles · ₹587'), findsOneWidget, reason: '500 + 30 delivery + 30 packing + 26.5 GST');
 
     await t.tap(find.textContaining('Ahdoos Kitchen ·'));
     await settle(t);
     expect(find.text('Rista (2 pcs)'), findsOneWidget);
     expect(find.text('Masala Chicken (Half)'), findsNothing);
-    expect(find.text('Packing charges'), findsNothing);
+    expect(find.text('Packaging charges'), findsNothing);
     expect(find.textContaining('Order from Ahdoos Kitchen · ₹305'), findsOneWidget);
 
     await t.ensureVisible(find.textContaining('Valley Rush Store ·'));

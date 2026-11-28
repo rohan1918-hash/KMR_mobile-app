@@ -251,12 +251,13 @@ class OrderDetailScreen extends ConsumerWidget {
 
   Widget _priceBlock(OrderDetail o) => Column(
         children: [
-          _row('Product fee', '₹${_rupee.format(o.subtotal.round())}'),
+          // Items, then the restaurant's GST and packaging, then delivery.
+          _row('Items total', '₹${_rupee.format(o.subtotal.round())}'),
+          if (o.foodGst > 0) _row('GST', '₹${_rupee.format(o.foodGst.round())}'),
+          if (o.packingCharge > 0) _row('Packaging charges', '₹${_rupee.format(o.packingCharge.round())}'),
           _row('Delivery fee',
               o.deliveryCharge == 0 ? 'FREE' : '₹${_rupee.format(o.deliveryCharge.round())}',
               valueColor: o.deliveryCharge == 0 ? AppColors.success : null),
-          if (o.packingCharge > 0) _row('Packing charges', '₹${_rupee.format(o.packingCharge.round())}'),
-          if (o.foodGst > 0) _row('GST on food', '₹${_rupee.format(o.foodGst.round())}'),
           if (o.discountAmount > 0)
             _row(o.couponCode != null ? 'Promo code ${o.couponCode}' : 'Discount', '- ₹${_rupee.format(o.discountAmount.round())}',
                 valueColor: AppColors.success),
