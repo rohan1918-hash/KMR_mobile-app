@@ -6,17 +6,17 @@ import 'package:kmr_marketplace/features/cart/screens/cart_screen.dart';
 
 import 'support/fake_app.dart';
 
-Map<String, dynamic> _item(int id, String name, int shopId, String shop, num price, int qty, {String? note, num packing = 0}) => {
+Map<String, dynamic> _item(int id, String name, int shopId, String shop, num price, int qty, {String? note}) => {
       'cartItemId': id, 'shopProductId': 900 + id, 'productId': 500 + id, 'productName': name, 'productImageUrl': null,
       'brandName': null, 'shopId': shopId, 'shopName': shop, 'shopOpen': true, 'mrp': price, 'sellingPrice': price,
       'discountPercent': 0, 'quantity': qty, 'maxQuantity': 10, 'deliveryDays': 0, 'itemTotal': price * qty,
-      'note': note, 'packingCharge': packing,
+      'note': note,
     };
 
 final _cart = {
   'items': [
-    _item(1, 'Masala Chicken (Half)', 36, 'Zeromiles', 420, 1, note: 'less spicy', packing: 20),
-    _item(2, 'Butter Naan', 36, 'Zeromiles', 40, 2, packing: 5),
+    _item(1, 'Masala Chicken (Half)', 36, 'Zeromiles', 420, 1, note: 'less spicy'),
+    _item(2, 'Butter Naan', 36, 'Zeromiles', 40, 2),
     _item(3, 'Rista (2 pcs)', 7, 'Ahdoos Kitchen', 280, 1),
     _item(4, 'Dettol Handwash 200ml', 5, 'Valley Rush Store', 62, 1),
   ],

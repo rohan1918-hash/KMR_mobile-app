@@ -20,8 +20,6 @@ class CartItemModel {
   final String? variantName;
   /// The customer's note for the restaurant ("less spicy").
   final String? note;
-  /// Restaurants: packing charge per unit.
-  final double packingCharge;
 
   const CartItemModel({
     required this.cartItemId,
@@ -43,7 +41,6 @@ class CartItemModel {
     this.variantId,
     this.variantName,
     this.note,
-    this.packingCharge = 0,
   });
 
   factory CartItemModel.fromJson(Map<String, dynamic> j) => CartItemModel(
@@ -66,7 +63,6 @@ class CartItemModel {
         variantId:       (j['variantId']        as num?)?.toInt(),
         variantName:      j['variantName']      as String?,
         note:             j['note']             as String?,
-        packingCharge:   (j['packingCharge']    as num?)?.toDouble() ?? 0,
       );
 
   CartItemModel copyWith({int? quantity, double? itemTotal}) => CartItemModel(
@@ -89,7 +85,6 @@ class CartItemModel {
         variantId:       variantId,
         variantName:     variantName,
         note:            note,
-        packingCharge:   packingCharge,
       );
 }
 
