@@ -116,7 +116,9 @@ class CategorySidebarItem extends StatelessWidget {
   final CategoryModel category;
   final bool isSelected;
   final VoidCallback onTap;
-  const CategorySidebarItem({super.key, required this.category, required this.isSelected, required this.onTap});
+  /// Shown in place of the category's picture (e.g. the Shops entry).
+  final IconData? icon;
+  const CategorySidebarItem({super.key, required this.category, required this.isSelected, required this.onTap, this.icon});
 
   @override
   Widget build(BuildContext context) {
@@ -139,7 +141,9 @@ class CategorySidebarItem extends StatelessWidget {
               border: Border.all(color: isSelected ? Brand.lavenderLine : Brand.line),
             ),
             alignment: Alignment.center,
-            child: CategoryGlyph(category: category, size: 22),
+            child: icon != null
+                ? Icon(icon, size: 22, color: isSelected ? Brand.violetDeep : Brand.muted)
+                : CategoryGlyph(category: category, size: 22),
           ),
           const SizedBox(height: 5),
           Text(

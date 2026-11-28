@@ -7,6 +7,7 @@ import 'package:kmr_marketplace/features/food/screens/food_home_screen.dart';
 import 'package:kmr_marketplace/features/food/screens/food_search_screen.dart';
 import 'package:kmr_marketplace/features/food/screens/restaurant_screen.dart';
 import 'package:kmr_marketplace/features/home/screens/categories_screen.dart';
+import 'package:kmr_marketplace/features/home/widgets/category_grid.dart';
 import 'package:kmr_marketplace/features/home/screens/home_screen.dart';
 
 import 'support/fake_app.dart';
@@ -106,5 +107,25 @@ void main() {
     await t.tap(find.text('Biscuits & Cookies'));
     await settle(t);
     expect(server.queries['GET /api/products']?['categoryId'], 21);
+  });
+
+  testWidgets('Categories: Shops is first on the left, before "All"; it is also the last pill on top', (t) async {
+    final server = await setUpApp(t);
+    await t.pumpWidget(app(const CategoriesScreen()));
+    await settle(t);
+    final shops = find.descendant(of: find.byType(CategorySidebarItem), matching: find.text('Shops'));
+    expect(shops, findsOneWidget);
+    expect(t.getTopLeft(shops).dy, lessThan(t.getTopLeft(find.text('All')).dy), reason: 'Shops above All');
+    expect(t.getTopLeft(find.text('All')).dy, lessThan(t.getTopLeft(find.text('Fruits & Vegetables')).dy));
+
+    await t.tap(shops);
+    await settle(t);
+    expect(server.log, contains('GET /api/shops'));
+    expect(find.text('Valley Rush Store'), findsOneWidget);
+    expect(find.text('Fruits & Vegetables'), findsOneWidget, reason: 'the left bar stays');
+
+    await t.tap(find.text('Fruits & Vegetables'));
+    await settle(t);
+    expect(find.text('Valley Rush Store'), findsNothing);
   });
 }

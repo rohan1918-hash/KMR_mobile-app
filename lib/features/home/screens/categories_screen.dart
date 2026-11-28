@@ -63,9 +63,14 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
     if (_productScroll.hasClients) _productScroll.jumpTo(0);
   }
 
+  void _selectShops() => setState(() => _shopsSelected = true);
+
   void _selectCategory(int? id) {
-    if (_categoryId == id) return;
-    setState(() => _categoryId = id);
+    if (!_shopsSelected && _categoryId == id) return;
+    setState(() {
+      _shopsSelected = false;
+      _categoryId = id;
+    });
     if (_productScroll.hasClients) _productScroll.jumpTo(0);
   }
 
@@ -133,28 +138,33 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                     label: 'Shops',
                     icon: Icons.storefront_rounded,
                     selected: _shopsSelected,
-                    onTap: () => setState(() => _shopsSelected = true),
+                    onTap: _selectShops,
                   ),
                 ],
               ),
             ),
             const Divider(height: 1, thickness: 1),
             Expanded(
-              child: _shopsSelected
-                  ? const _ShopListPane()
-                  : Row(children: [
-                      // ── Sub-categories of the group ──
+              child: Row(children: [
+                      // ── Left: Shops first, then the group's "All" and sub-categories ──
                       SizedBox(
                         width: 88,
                         child: ListView(children: [
-                          CategorySidebarItem(category: all, isSelected: _categoryId == null, onTap: () => _selectCategory(null)),
+                          CategorySidebarItem(
+                              category: const CategoryModel(id: 0, name: 'Shops'),
+                              icon: Icons.storefront_rounded,
+                              isSelected: _shopsSelected,
+                              onTap: _selectShops),
+                          CategorySidebarItem(category: all, isSelected: !_shopsSelected && _categoryId == null, onTap: () => _selectCategory(null)),
                           for (final c in g.children)
-                            CategorySidebarItem(category: c, isSelected: _categoryId == c.id, onTap: () => _selectCategory(c.id)),
+                            CategorySidebarItem(category: c, isSelected: !_shopsSelected && _categoryId == c.id, onTap: () => _selectCategory(c.id)),
                         ]),
                       ),
                       const VerticalDivider(width: 1, thickness: 1),
                       Expanded(
-                        child: _CategoryProductGrid(
+                        child: _shopsSelected
+                            ? const _ShopListPane()
+                            : _CategoryProductGrid(
                           key: ValueKey('${g.group.id}/$_categoryId'),
                           categoryId: _categoryId,
                           departmentId: _categoryId == null ? g.group.id : null,
