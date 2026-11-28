@@ -60,6 +60,8 @@ class OrderItem {
   final String status;
   /// The customer's star rating of this product, if they reviewed it.
   final int? myRating;
+  /// The customer's note for the restaurant ("less spicy").
+  final String? note;
 
   const OrderItem({
     required this.productId,
@@ -72,6 +74,7 @@ class OrderItem {
     required this.lineTotal,
     required this.status,
     this.myRating,
+    this.note,
   });
 
   factory OrderItem.fromJson(Map<String, dynamic> j) => OrderItem(
@@ -85,6 +88,7 @@ class OrderItem {
         lineTotal: (j['lineTotal'] as num).toDouble(),
         status: j['status'] as String? ?? 'PLACED',
         myRating: (j['myRating'] as num?)?.toInt(),
+        note: j['note'] as String?,
       );
 }
 
@@ -148,6 +152,9 @@ class OrderDetail {
   final int? deliveryRating;          // the customer's rating of the delivery partner
   final String? deliveryRatingComment;
   final bool canRateDelivery;         // delivered and not rated yet
+  /// Restaurants: packing charges and GST on the food bill (in totalAmount).
+  final double packingCharge;
+  final double foodGst;
 
   const OrderDetail({
     required this.id,
@@ -181,6 +188,8 @@ class OrderDetail {
     this.deliveryRating,
     this.deliveryRatingComment,
     this.canRateDelivery = false,
+    this.packingCharge = 0,
+    this.foodGst = 0,
     this.canCancel = false,
     this.canRetryPayment = false,
     this.deliveryOtp,
@@ -240,6 +249,8 @@ class OrderDetail {
         deliveryRating: (j['deliveryRating'] as num?)?.toInt(),
         deliveryRatingComment: j['deliveryRatingComment'] as String?,
         canRateDelivery: j['canRateDelivery'] == true,
+        packingCharge: (j['packingCharge'] as num?)?.toDouble() ?? 0,
+        foodGst: (j['foodGst'] as num?)?.toDouble() ?? 0,
       );
 }
 

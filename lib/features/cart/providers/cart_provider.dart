@@ -88,6 +88,17 @@ class CartNotifier extends AsyncNotifier<CartData> {
     }
   }
 
+  /// The customer's note on one item for the restaurant ("less spicy"); empty clears it.
+  Future<String?> setNote(int cartItemId, String note) async {
+    try {
+      final res = await ApiClient.dio.put('${ApiConstants.cart}/$cartItemId/note', data: {'note': note});
+      state = AsyncValue.data(CartData.fromJson(res.data as Map<String, dynamic>));
+      return null;
+    } catch (e) {
+      return apiMessage(e);
+    }
+  }
+
   Future<void> clearCart() async {
     try {
       await ApiClient.dio.delete(ApiConstants.cart);
@@ -108,12 +119,26 @@ final cartCountProvider = Provider<int>((ref) {
   return ref.watch(cartProvider).valueOrNull?.totalItems ?? 0;
 });
 
+/// Which part of the cart is being ordered (a group key: "R12" for a restaurant,
+/// "SHOPS" for the shops). Null = the first one.
+final cartGroupKeyProvider = StateProvider<String?>((ref) => null);
+
+/// The group being ordered, when the cart has more than one; null when it's all one order.
+CartGroup? selectedCartGroup(CartData cart, String? key) {
+  if (cart.groups.length < 2) return null;
+  return cart.groups.where((g) => g.key == key).firstOrNull ?? cart.groups.first;
+}
+
 /// Cart priced for a chosen delivery address: the delivery fee uses the road
 /// distance from the shop, so checkout shows exactly what the order will charge.
+/// [shopIds] limits it to the part being ordered ("" = everything).
 final cartQuoteProvider =
-    FutureProvider.autoDispose.family<CartData, int>((ref, addressId) async {
+    FutureProvider.autoDispose.family<CartData, (int, String)>((ref, args) async {
   ref.watch(cartProvider); // re-quote whenever the cart changes
-  final res = await ApiClient.dio
-      .get(ApiConstants.cart, queryParameters: {'addressId': addressId});
+  final (addressId, shopIds) = args;
+  final res = await ApiClient.dio.get(ApiConstants.cart, queryParameters: {
+    'addressId': addressId,
+    if (shopIds.isNotEmpty) 'shopIds': shopIds,
+  });
   return CartData.fromJson(res.data as Map<String, dynamic>);
 });

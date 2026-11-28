@@ -85,12 +85,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
     setState(() => _placing = true);
     try {
+      final all = ref.read(cartProvider).valueOrNull;
+      final group = all == null ? null : selectedCartGroup(all, ref.read(cartGroupKeyProvider));
       final result = await CheckoutService.placeOrder(
         addressId: _address!.id,
         paymentMethod: _method,
         couponCode: (_appliedCoupon != null && _appliedCoupon!.valid) ? _appliedCoupon!.code : null,
         note: _noteCtrl.text,
+        shopIds: group?.shopIds,
       );
+      // The rest of the cart (another restaurant, or the shops) is the next order.
+      ref.read(cartGroupKeyProvider.notifier).state = null;
       ref.invalidate(ordersProvider);
       if (!result.isOnline) {
         ref.invalidate(cartProvider);
@@ -243,8 +248,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final addressAsync = ref.watch(addressProvider);
     final addresses = addressAsync.valueOrNull;
     if (addresses != null) _ensureAddress(addresses);
-    final baseCart = ref.watch(cartProvider).valueOrNull;
-    final quote = _address == null ? null : ref.watch(cartQuoteProvider(_address!.id)).valueOrNull;
+    final allCart = ref.watch(cartProvider).valueOrNull;
+    // Ordering one part of the cart (a restaurant, or the shops) when it has more than one.
+    final group = allCart == null ? null : selectedCartGroup(allCart, ref.watch(cartGroupKeyProvider));
+    final shopIds = group?.shopIds.join(',') ?? '';
+    final baseCart = allCart?.only(group);
+    final quote = _address == null ? null : ref.watch(cartQuoteProvider((_address!.id, shopIds))).valueOrNull;
     final cart = quote ?? baseCart;
     final cfg = ref.watch(appConfigProvider).valueOrNull;
 
@@ -361,6 +370,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                           d.deliveryCharge)
                   else
                     _row('Delivery fee', delivery, valueLabel: delivery == 0 ? 'FREE' : null, color: delivery == 0 ? Brand.success : null),
+                  if (cart.packingCharges > 0) _row('Packing charges', cart.packingCharges),
+                  if (cart.foodGst > 0) _row('GST on food', cart.foodGst),
                   if (_discount > 0) _row('Promo code ${_appliedCoupon!.code}', -_discount, color: Brand.success),
                   const Divider(height: 22),
                   _row('To pay', payable, bold: true),

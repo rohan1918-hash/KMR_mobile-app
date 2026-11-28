@@ -48,8 +48,11 @@ class CartScreen extends ConsumerWidget {
         loading: () => const Center(
             child: CircularProgressIndicator(color: AppColors.primary)),
         error: (e, _) => ErrorView(error: e, title: "Couldn't load your cart", onRetry: () => ref.invalidate(cartProvider)),
-        data: (cart) {
-          if (cart.items.isEmpty) return const _EmptyCart();
+        data: (all) {
+          if (all.items.isEmpty) return const _EmptyCart();
+          // Each restaurant is ordered on its own (all shops together): show one at a time.
+          final orderGroup = selectedCartGroup(all, ref.watch(cartGroupKeyProvider));
+          final cart = all.only(orderGroup);
 
           return RefreshIndicator(
             color: AppColors.primary,
@@ -60,6 +63,7 @@ class CartScreen extends ConsumerWidget {
                   child: ListView(
                     padding: const EdgeInsets.only(top: 8, bottom: 8),
                     children: [
+                      if (orderGroup != null) _GroupChooser(groups: all.groups, selected: orderGroup),
                       if (cart.closedShops.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
@@ -77,6 +81,7 @@ class CartScreen extends ConsumerWidget {
                         for (final item in group.items)
                           _CartItemCard(
                             item: item,
+                            restaurant: group.delivery?.restaurant == true,
                             onUpdateQty: (qty) => ref.read(cartProvider.notifier).updateQuantity(item.cartItemId, qty),
                             onRemove: () => ref.read(cartProvider.notifier).removeItem(item.cartItemId),
                           ),
@@ -85,7 +90,7 @@ class CartScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
-                _PriceBreakdown(cart: cart),
+                _PriceBreakdown(cart: cart, orderingFrom: orderGroup?.name),
               ],
             ),
           );
@@ -169,19 +174,58 @@ class _ShopHeader extends StatelessWidget {
 
 // ── Cart item card ────────────────────────────────────────────────────────────
 
-class _CartItemCard extends StatelessWidget {
+/// "Order from": the restaurants (each its own order) and the shops in the cart.
+class _GroupChooser extends ConsumerWidget {
+  final List<CartGroup> groups;
+  final CartGroup selected;
+  const _GroupChooser({required this.groups, required this.selected});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('ORDER FROM',
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.textGrey, letterSpacing: .5)),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: groups.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (_, i) {
+                final g = groups[i];
+                return ChoiceChip(
+                  avatar: Icon(g.restaurant ? Icons.restaurant_rounded : Icons.storefront_rounded, size: 16),
+                  label: Text('${g.name} · ${g.itemCount}'),
+                  selected: g.key == selected.key,
+                  onSelected: (_) => ref.read(cartGroupKeyProvider.notifier).state = g.key,
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text('Each restaurant is a separate order. The rest stays in your cart for your next order.',
+              style: TextStyle(fontSize: 12, color: AppColors.textGrey, height: 1.35)),
+        ]),
+      );
+}
+
+class _CartItemCard extends ConsumerWidget {
   final CartItemModel item;
+  final bool restaurant;
   final ValueChanged<int> onUpdateQty;
   final VoidCallback onRemove;
 
   const _CartItemCard({
     required this.item,
+    this.restaurant = false,
     required this.onUpdateQty,
     required this.onRemove,
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -325,9 +369,48 @@ class _CartItemCard extends StatelessWidget {
               ],
             ),
           ),
+          // Restaurants: a note for the kitchen ("less spicy"); the seller and rider see it.
+          if (restaurant)
+            InkWell(
+              onTap: () => _editNote(context, ref),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.border))),
+                child: Row(children: [
+                  Icon(item.note == null ? Icons.edit_note_rounded : Icons.sticky_note_2_rounded,
+                      size: 18, color: AppColors.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      item.note ?? 'Add a note for the restaurant (e.g. less spicy)',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: item.note == null ? FontWeight.w500 : FontWeight.w700,
+                          color: item.note == null ? AppColors.primary : AppColors.textDark),
+                    ),
+                  ),
+                  if (item.note != null) const Text('Edit', style: TextStyle(fontSize: 12, color: AppColors.primary)),
+                ]),
+              ),
+            ),
         ],
       ),
     );
+  }
+
+  Future<void> _editNote(BuildContext context, WidgetRef ref) async {
+    final note = await showDialog<String>(
+      context: context,
+      builder: (_) => _NoteDialog(title: 'Note for ${item.productName}', initial: item.note),
+    );
+    if (note == null) return;
+    final error = await ref.read(cartProvider.notifier).setNote(item.cartItemId, note);
+    if (error != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+    }
   }
 }
 
@@ -411,9 +494,48 @@ class _QtyBtn extends StatelessWidget {
 
 // ── Price breakdown ───────────────────────────────────────────────────────────
 
+/// Owns its text field, so it lives until the dialog has fully closed.
+class _NoteDialog extends StatefulWidget {
+  final String title;
+  final String? initial;
+  const _NoteDialog({required this.title, this.initial});
+  @override
+  State<_NoteDialog> createState() => _NoteDialogState();
+}
+
+class _NoteDialogState extends State<_NoteDialog> {
+  late final _ctrl = TextEditingController(text: widget.initial ?? '');
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(widget.title),
+        content: TextField(
+          controller: _ctrl,
+          autofocus: true,
+          maxLength: 200,
+          maxLines: 3,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(hintText: 'e.g. less spicy, no onion'),
+        ),
+        actions: [
+          if (widget.initial != null) TextButton(onPressed: () => Navigator.pop(context, ''), child: const Text('Remove note')),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, _ctrl.text.trim()), child: const Text('Save')),
+        ],
+      );
+}
+
 class _PriceBreakdown extends StatelessWidget {
   final CartData cart;
-  const _PriceBreakdown({required this.cart});
+  /// When the cart has more than one order in it: the one being checked out.
+  final String? orderingFrom;
+  const _PriceBreakdown({required this.cart, this.orderingFrom});
 
   @override
   Widget build(BuildContext context) {
@@ -463,6 +585,10 @@ class _PriceBreakdown extends StatelessWidget {
                 : '₹${_rupee.format(cart.deliveryCharge.round())}',
             valueColor: cart.deliveryCharge == 0 ? AppColors.success : null,
           ),
+          if (cart.packingCharges > 0)
+            _PriceRow(label: 'Packing charges', value: '₹${_rupee.format(cart.packingCharges.round())}'),
+          if (cart.foodGst > 0)
+            _PriceRow(label: 'GST on food', value: '₹${_rupee.format(cart.foodGst.round())}'),
           const Divider(height: 14),
           _PriceRow(
             label: 'Total Amount',
@@ -492,9 +618,11 @@ class _PriceBreakdown extends StatelessWidget {
           ],
           const SizedBox(height: 14),
           GradientButton(
-            label: cart.closedShops.isEmpty
-                ? 'Proceed to checkout · ₹${_rupee.format(cart.totalAmount.round())}'
-                : 'Remove items from closed shops',
+            label: cart.closedShops.isNotEmpty
+                ? 'Remove items from closed shops'
+                : orderingFrom != null
+                    ? 'Order from $orderingFrom · ₹${_rupee.format(cart.totalAmount.round())}'
+                    : 'Proceed to checkout · ₹${_rupee.format(cart.totalAmount.round())}',
             onPressed: cart.closedShops.isEmpty
                 ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CheckoutScreen()))
                 : null,

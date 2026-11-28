@@ -190,6 +190,11 @@ class OrderDetailScreen extends ConsumerWidget {
                             const SizedBox(height: 2),
                             Text('Qty ${it.quantity}  ·  ₹${_rupee.format(it.price.round())}',
                                 style: const TextStyle(fontSize: 12)),
+                            if (it.note != null) ...[
+                              const SizedBox(height: 4),
+                              Text('Note: ${it.note}',
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textDark)),
+                            ],
                             // After delivery: rate each item, or see and edit the rating.
                             if (o.status == 'DELIVERED') ...[
                               const SizedBox(height: 6),
@@ -250,6 +255,8 @@ class OrderDetailScreen extends ConsumerWidget {
           _row('Delivery fee',
               o.deliveryCharge == 0 ? 'FREE' : '₹${_rupee.format(o.deliveryCharge.round())}',
               valueColor: o.deliveryCharge == 0 ? AppColors.success : null),
+          if (o.packingCharge > 0) _row('Packing charges', '₹${_rupee.format(o.packingCharge.round())}'),
+          if (o.foodGst > 0) _row('GST on food', '₹${_rupee.format(o.foodGst.round())}'),
           if (o.discountAmount > 0)
             _row(o.couponCode != null ? 'Promo code ${o.couponCode}' : 'Discount', '- ₹${_rupee.format(o.discountAmount.round())}',
                 valueColor: AppColors.success),

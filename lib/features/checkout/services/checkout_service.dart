@@ -33,8 +33,11 @@ class CheckoutService {
     required String paymentMethod, // COD | ONLINE
     String? couponCode,
     String? note,
+    /// Just this part of the cart (one restaurant, or the shops); null = all of it.
+    List<int>? shopIds,
   }) async {
     final res = await ApiClient.dio.post(ApiConstants.orders, data: {
+      'shopIds': ?shopIds,
       'addressId': addressId,
       'paymentMethod': paymentMethod,
       if (couponCode != null && couponCode.isNotEmpty) 'couponCode': couponCode,
