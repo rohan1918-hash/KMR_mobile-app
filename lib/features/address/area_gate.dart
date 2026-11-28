@@ -29,23 +29,29 @@ class AreaAccess {
   static const open = AreaAccess(AreaStatus.open);
 }
 
+/// Checked once, then again only when something that decides the answer
+/// changes: the delivery area, who is signed in, or the delivery address. The
+/// app reloads its settings and session every time it comes back to the front;
+/// that alone doesn't repeat the check (or the location lookup).
 final areaAccessProvider = FutureProvider<AreaAccess>((ref) async {
-  await ref.watch(appConfigProvider.future); // loads ServiceArea.current
+  // Loading the config sets ServiceArea.current.
+  await ref.watch(appConfigProvider.selectAsync((_) => _areaKey(ServiceArea.current)));
   final area = ServiceArea.current;
   if (area == null || !area.enabled) return AreaAccess.open;
 
-  final user = await ref.watch(authProvider.future);
-  if (user == null) return AreaAccess.open; // guests sign in before ordering
+  final signedInAs = await ref.watch(authProvider.selectAsync((u) => u?.email));
+  if (signedInAs == null) return AreaAccess.open; // guests sign in before ordering
 
   // A delivery address inside the area is enough, wherever the phone is.
-  final addresses = await ref.watch(addressProvider.future);
+  final def = await ref.watch(addressProvider.selectAsync((addresses) {
+    if (addresses.isEmpty) return null;
+    final d = addresses.firstWhere((a) => a.isDefault, orElse: () => addresses.first);
+    return (lat: d.latitude, lng: d.longitude, pincode: d.pincode, place: d.shortLine);
+  }));
   String? addressPlace;
-  if (addresses.isNotEmpty) {
-    final def = addresses.firstWhere((a) => a.isDefault, orElse: () => addresses.first);
-    if (def.latitude != null && def.longitude != null) {
-      if (area.problem(def.latitude!, def.longitude!, pincode: def.pincode) == null) return AreaAccess.open;
-      addressPlace = def.shortLine;
-    }
+  if (def != null && def.lat != null && def.lng != null) {
+    if (area.problem(def.lat!, def.lng!, pincode: def.pincode) == null) return AreaAccess.open;
+    addressPlace = def.place;
   }
 
   // Otherwise the live location decides.
@@ -61,6 +67,10 @@ final areaAccessProvider = FutureProvider<AreaAccess>((ref) async {
   return AreaAccess(AreaStatus.outside,
       distanceKm: (km * 10).round() / 10, place: (place == null || place.isEmpty) ? 'Your current location' : place);
 });
+
+/// What about the delivery area decides the check (not its wording).
+String? _areaKey(ServiceArea? a) =>
+    a == null ? null : '${a.enabled}|${a.centerLat}|${a.centerLng}|${a.radiusKm}|${a.pincodes.join(',')}';
 
 Future<Position?> _livePosition() async {
   try {
@@ -87,7 +97,10 @@ class AreaGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Only the very first check shows the "Checking…" screen; later re-checks
+    // keep the app on screen until the answer changes.
     return ref.watch(areaAccessProvider).when(
+          skipLoadingOnReload: true,
           data: (a) => a.isOpen ? child : NotServiceableScreen(access: a),
           loading: () => const _CheckingScreen(),
           // A failed check never locks anyone out: the server still refuses
