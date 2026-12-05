@@ -36,6 +36,8 @@ class _Tracking {
   final RouteResult? route;
   final int? etaMinutes;
 
+  bool get hasRoadRoute => (route?.path.length ?? 0) > 1;
+
   const _Tracking({
     this.deliveryState,
     this.live = false,
@@ -69,7 +71,7 @@ class _Tracking {
 }
 
 /// Live delivery map on the order screen: rider, shop and home pins, the road
-/// still to cover and an ETA, refreshed every 10 seconds.
+/// still to cover and an ETA, refreshed every minute.
 class LiveTrackingCard extends StatefulWidget {
   final int orderId;
 
@@ -83,12 +85,13 @@ class LiveTrackingCard extends StatefulWidget {
 }
 
 class _LiveTrackingCardState extends State<LiveTrackingCard> {
-  static const _refreshEvery = Duration(seconds: 10);
+  static const _refreshEvery = Duration(minutes: 1);
 
   MapsConfig? _config;
   _Tracking? _t;
   Timer? _timer;
   bool _loadFailed = false;
+  bool _refreshing = false;
 
   MapboxMap? _map;
   PointAnnotationManager? _pins;
@@ -100,6 +103,7 @@ class _LiveTrackingCardState extends State<LiveTrackingCard> {
   @override
   void initState() {
     super.initState();
+    _timer = Timer.periodic(_refreshEvery, (_) => _refresh());
     _start();
   }
 
@@ -110,11 +114,12 @@ class _LiveTrackingCardState extends State<LiveTrackingCard> {
     } catch (_) {
       // Map can't be drawn; the status text below still works.
     }
-    await _refresh();
-    _timer = Timer.periodic(_refreshEvery, (_) => _refresh());
+    if (mounted) await _refresh();
   }
 
   Future<void> _refresh() async {
+    if (_refreshing || !mounted) return;
+    _refreshing = true;
     try {
       final res = await ApiClient.dio.get('/api/orders/${widget.orderId}/tracking');
       final t = _Tracking.fromJson(res.data as Map<String, dynamic>);
@@ -128,20 +133,32 @@ class _LiveTrackingCardState extends State<LiveTrackingCard> {
         widget.onDelivered();
         return;
       }
-      _draw();
+      await _draw();
     } catch (_) {
       if (mounted && _t == null) setState(() => _loadFailed = true);
+    } finally {
+      _refreshing = false;
     }
   }
 
-  Future<void> _onMapCreated(MapboxMap map) async {
+  void _onMapCreated(MapboxMap map) {
     _map = map;
     map.scaleBar.updateSettings(ScaleBarSettings(enabled: false));
     map.compass.updateSettings(CompassSettings(enabled: false));
     map.gestures.updateSettings(GesturesSettings(rotateEnabled: false, pitchEnabled: false));
-    _lines = await map.annotations.createPolylineAnnotationManager();
-    _pins = await map.annotations.createPointAnnotationManager();
-    _draw();
+  }
+
+  Future<void> _onStyleLoaded() async {
+    final map = _map;
+    if (map == null || !mounted) return;
+    final lines = await map.annotations.createPolylineAnnotationManager();
+    final pins = await map.annotations.createPointAnnotationManager();
+    if (!mounted) return;
+    _lines = lines;
+    _pins = pins;
+    _riderPin = null;
+    _staticPinsDrawn = false;
+    await _draw();
   }
 
   Future<void> _draw() async {
@@ -180,13 +197,20 @@ class _LiveTrackingCardState extends State<LiveTrackingCard> {
         _riderPin!.geometry = t.rider!.point;
         await pins.update(_riderPin!);
       }
+    } else if (_riderPin case final pin?) {
+      _riderPin = null;
+      await pins.delete(pin);
     }
 
     await lines.deleteAll();
-    if (t.route != null && t.route!.path.length > 1) {
+    if (t.live && t.rider != null && t.drop != null) {
       await lines.create(PolylineAnnotationOptions(
-        geometry: LineString(coordinates: t.route!.path),
-        lineColor: const Color(0xFF1D4ED8).toARGB32(),
+        geometry: LineString(coordinates: [
+          t.rider!.point.coordinates,
+          if (t.hasRoadRoute) ...t.route!.path,
+          t.drop!.point.coordinates,
+        ]),
+        lineColor: (t.hasRoadRoute ? const Color(0xFF1D4ED8) : const Color(0xFF64748B)).toARGB32(),
         lineWidth: 5,
         lineOpacity: 0.85,
       ));
@@ -283,6 +307,7 @@ class _LiveTrackingCardState extends State<LiveTrackingCard> {
                   zoom: 14,
                 ),
                 onMapCreated: _onMapCreated,
+                onStyleLoadedListener: (_) => _onStyleLoaded(),
               ),
               Positioned(
                 right: 8,
@@ -300,6 +325,11 @@ class _LiveTrackingCardState extends State<LiveTrackingCard> {
               ),
             ]),
           ),
+        ),
+      if (showMap && t.live && t.rider != null && t.drop != null && !t.hasRoadRoute)
+        const Padding(
+          padding: EdgeInsets.only(top: 6),
+          child: Text('Direct line to your address', style: TextStyle(fontSize: 12, color: AppColors.textGrey)),
         ),
       if (t?.riderName != null) ...[
         const SizedBox(height: 12),

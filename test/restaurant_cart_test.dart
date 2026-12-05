@@ -1,8 +1,11 @@
 // The cart with two restaurants and a shop: each restaurant is its own order,
 // packing and GST show in the bill, and items can carry a note for the kitchen.
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kmr_marketplace/features/cart/screens/cart_screen.dart';
+import 'package:kmr_marketplace/features/food/screens/restaurant_screen.dart';
 
 import 'support/fake_app.dart';
 
@@ -38,6 +41,36 @@ final _cart = {
 };
 
 void main() {
+  testWidgets('View cart opens above a restaurant pushed from home', (t) async {
+    await setUpApp(t, food: true, overrides: {'/api/cart': _cart});
+    final router = GoRouter(initialLocation: '/home', routes: [
+      GoRoute(path: '/home', builder: (context, state) => Scaffold(
+        body: TextButton(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const RestaurantScreen(restaurantId: 36),
+          )),
+          child: const Text('Open restaurant'),
+        ),
+      )),
+      GoRoute(path: '/cart', builder: (_, _) => const CartScreen()),
+    ]);
+    addTearDown(router.dispose);
+    await t.pumpWidget(ProviderScope(child: MaterialApp.router(routerConfig: router)));
+    await t.tap(find.text('Open restaurant'));
+    await settle(t);
+    expect(find.text('View cart'), findsOneWidget);
+
+    await t.tap(find.text('View cart'));
+    await settle(t);
+    expect(find.byType(CartScreen), findsOneWidget);
+    expect(find.byType(RestaurantScreen), findsNothing);
+    expect(find.text('Masala Chicken (Half)'), findsOneWidget);
+
+    await t.pageBack();
+    await settle(t);
+    expect(find.byType(RestaurantScreen), findsOneWidget);
+  });
+
   testWidgets('one restaurant at a time, with its packing, GST and the notes', (t) async {
     await setUpApp(t, overrides: {'/api/cart': _cart});
     await t.pumpWidget(app(const CartScreen()));

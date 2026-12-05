@@ -6,7 +6,6 @@ import '../../../core/network/api_error.dart';
 import '../../../core/theme/brand.dart';
 import '../../../core/widgets/brand_widgets.dart';
 import '../../cart/providers/cart_provider.dart';
-import '../../home/screens/home_screen.dart' show homeTabProvider;
 import '../models/food_models.dart';
 import '../providers/food_providers.dart';
 import '../widgets/food_widgets.dart';
@@ -340,10 +339,7 @@ class _CartBar extends ConsumerWidget {
           child: Ink(
             decoration: const BoxDecoration(gradient: Food.sunset),
             child: InkWell(
-              onTap: () {
-                ref.read(homeTabProvider.notifier).state = 2;   // the Cart tab
-                context.go('/home');
-              },
+              onTap: () => context.push('/cart'),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                 child: Row(children: [
