@@ -11,9 +11,8 @@ Future<SortOption?> showSortSheet(BuildContext context, SortOption current) {
   return showModalBottomSheet<SortOption>(
     context: context,
     backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
+    // Our own subtle handle is drawn below; the theme's would make two.
+    showDragHandle: false,
     builder: (ctx) => SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -31,13 +30,14 @@ Future<SortOption?> showSortSheet(BuildContext context, SortOption current) {
             final selected = o == current;
             return ListTile(
               dense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 20),
               title: Text(o.label,
                   style: TextStyle(
                       fontSize: 14,
-                      color: selected ? AppColors.dark : AppColors.textDark,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.normal)),
+                      color: selected ? AppColors.primary : AppColors.textDark,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.normal)),
               trailing: selected
-                  ? const Icon(Icons.check, color: AppColors.primary, size: 20)
+                  ? const Icon(Icons.check_circle_rounded, color: AppColors.primary, size: 22)
                   : null,
               onTap: () => Navigator.pop(ctx, o),
             );
@@ -56,9 +56,8 @@ Future<ProductQuery?> showFilterSheet(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
+    // Our own subtle handle is drawn below; the theme's would make two.
+    showDragHandle: false,
     builder: (ctx) => _FilterSheet(query: query, facets: facets),
   );
 }
@@ -140,8 +139,8 @@ class _FilterSheetState extends State<_FilterSheet> {
                     values: _price,
                     min: _lo,
                     max: _hi,
-                    divisions: 20,
                     activeColor: AppColors.primary,
+                    inactiveColor: AppColors.border,
                     labels: RangeLabels(
                       '₹${_rupee.format(_price.start.round())}',
                       '₹${_rupee.format(_price.end.round())}',
@@ -152,9 +151,9 @@ class _FilterSheetState extends State<_FilterSheet> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text('₹${_rupee.format(_price.start.round())}',
-                          style: const TextStyle(fontSize: 12, color: AppColors.textGrey)),
+                          style: const TextStyle(fontSize: 13, color: AppColors.textDark, fontWeight: FontWeight.w600)),
                       Text('₹${_rupee.format(_price.end.round())}',
-                          style: const TextStyle(fontSize: 12, color: AppColors.textGrey)),
+                          style: const TextStyle(fontSize: 13, color: AppColors.textDark, fontWeight: FontWeight.w600)),
                     ],
                   ),
                   const SizedBox(height: 16),

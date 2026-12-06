@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/app_config/app_config.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_colors.dart';
@@ -26,7 +28,10 @@ class AddressListScreen extends ConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppColors.primary,
-        foregroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        elevation: 2,
+        highlightElevation: 4,
+        shape: const StadiumBorder(),
         icon: const Icon(Icons.add),
         label: const Text('Add address'),
         onPressed: () async {
@@ -88,6 +93,18 @@ class _AddressCard extends ConsumerWidget {
                   ],
                 ],
               ),
+              if (address.latitude != null && address.longitude != null &&
+                  ServiceArea.current?.problem(address.latitude!, address.longitude!, pincode: address.pincode) != null) ...[
+                const SizedBox(height: 6),
+                Row(children: [
+                  const Icon(Icons.location_off_outlined, size: 15, color: Color(0xFFDC2626)),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text('Outside our delivery area: orders to this address can\'t be placed',
+                        style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626), fontWeight: FontWeight.w600)),
+                  ),
+                ]),
+              ],
               const SizedBox(height: 6),
               Text(address.shortLine,
                   style: const TextStyle(color: AppColors.textGrey, fontSize: 13, height: 1.4)),

@@ -289,14 +289,8 @@ class _CartItemCard extends StatelessWidget {
                   ),
                 ),
 
-                // Remove button
-                IconButton(
-                  icon: const Icon(Icons.close,
-                      size: 18, color: AppColors.textGrey),
-                  onPressed: onRemove,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                ),
+                // Removing is done from the quantity stepper (bin at 1), so
+                // there is one clear way to remove an item.
               ],
             ),
           ),

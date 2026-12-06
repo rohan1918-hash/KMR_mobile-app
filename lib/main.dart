@@ -10,6 +10,7 @@ import 'core/theme/brand.dart';
 import 'features/auth/providers/auth_provider.dart';
 import 'features/notifications/services/notification_service.dart';
 import 'router/app_router.dart';
+import 'core/catalog_refresh.dart';
 
 /// App-wide snackbars (used for messages that outlive a screen, e.g. sign-out).
 final rootMessengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -52,6 +53,7 @@ class _ValleyRushAppState extends ConsumerState<ValleyRushApp> with WidgetsBindi
     if (state == AppLifecycleState.resumed) {
       ref.read(authProvider.notifier).refreshSession();
       ref.invalidate(appConfigProvider); // maintenance / forced update
+      refreshCatalog(ref);               // prices may have changed while away
     }
   }
 

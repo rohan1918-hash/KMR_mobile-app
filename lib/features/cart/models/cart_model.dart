@@ -106,6 +106,10 @@ class CartData {
   final double totalSavings;
   final double deliveryCharge;
   final double totalAmount;
+  /// False when the chosen address (or a shop) is outside the delivery area.
+  final bool deliverable;
+  /// Why not, worded for the customer (from the server).
+  final String? deliveryNotice;
 
   const CartData({
     required this.items,
@@ -117,6 +121,8 @@ class CartData {
     required this.totalSavings,
     required this.deliveryCharge,
     required this.totalAmount,
+    this.deliverable = true,
+    this.deliveryNotice,
   });
 
   const CartData.empty()
@@ -128,7 +134,9 @@ class CartData {
         gst            = 0,
         totalSavings   = 0,
         deliveryCharge = 0,
-        totalAmount    = 0;
+        totalAmount    = 0,
+        deliverable    = true,
+        deliveryNotice = null;
 
   factory CartData.fromJson(Map<String, dynamic> j) => CartData(
         items:         (j['items']   as List? ?? [])
@@ -145,6 +153,8 @@ class CartData {
         totalSavings:  (j['totalSavings']  as num).toDouble(),
         deliveryCharge:(j['deliveryCharge'] as num).toDouble(),
         totalAmount:   (j['totalAmount']   as num).toDouble(),
+        deliverable:   j['deliverable'] != false,
+        deliveryNotice: j['deliveryNotice'] as String?,
       );
 }
 

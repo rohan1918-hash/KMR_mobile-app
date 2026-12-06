@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/brand.dart';
+import '../../auth/models/home_model.dart';
 import '../../auth/providers/home_provider.dart';
 import '../../shop/providers/shop_provider.dart';
 import '../../shop/screens/shop_screen.dart';
@@ -20,8 +22,11 @@ class CategoriesScreen extends ConsumerStatefulWidget {
 }
 
 class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
-  int _selectedIndex = 0;
+  /// Which group is open; null = the Shops list.
+  int _group = 0;
   bool _shopsSelected = false;
+  /// Which sub-category in the group; null = "All" (the whole group).
+  int? _categoryId;
   final ScrollController _productScroll = ScrollController();
 
   @override
@@ -38,129 +43,211 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
 
   void _onScroll() {
     if (_shopsSelected) return;
-    if (_productScroll.position.pixels >=
-        _productScroll.position.maxScrollExtent - 200) {
-      final home = ref.read(homeProvider).valueOrNull;
-      if (home == null || home.categories.isEmpty) return;
-      final catId = home.categories[_selectedIndex].id;
-      ref.read(categoryProductsProvider(catId).notifier).loadMore();
+    if (_productScroll.position.pixels >= _productScroll.position.maxScrollExtent - 200) {
+      final groups = ref.read(categoryTreeProvider).valueOrNull;
+      if (groups == null || groups.isEmpty) return;
+      if (_categoryId != null) {
+        ref.read(categoryProductsProvider(_categoryId).notifier).loadMore();
+      } else {
+        ref.read(departmentProductsProvider(groups[_group].group.id).notifier).loadMore();
+      }
     }
   }
 
-  void _selectCategory(int index) {
-    if (!_shopsSelected && _selectedIndex == index) return;
+  void _selectGroup(int i) {
     setState(() {
       _shopsSelected = false;
-      _selectedIndex = index;
+      _group = i;
+      _categoryId = null;
     });
     if (_productScroll.hasClients) _productScroll.jumpTo(0);
   }
 
   void _selectShops() => setState(() => _shopsSelected = true);
 
+  void _selectCategory(int? id) {
+    if (!_shopsSelected && _categoryId == id) return;
+    setState(() {
+      _shopsSelected = false;
+      _categoryId = id;
+    });
+    if (_productScroll.hasClients) _productScroll.jumpTo(0);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final homeAsync = ref.watch(homeProvider);
+    final tree = ref.watch(categoryTreeProvider);
 
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
         elevation: 0,
-        title: GestureDetector(
-          onTap: () => context.push('/search'),
-          child: Container(
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppColors.textDark,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: const Row(
-              children: [
-                SizedBox(width: 10),
-                Icon(Icons.search, color: AppColors.textGrey, size: 18),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text('Search in categories',
-                      style: TextStyle(
-                          color: AppColors.textGrey, fontSize: 13)),
-                ),
-              ],
+        toolbarHeight: 64,
+        title: Material(
+          color: Brand.page,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: Brand.line),
+          ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => context.push('/search'),
+            child: const SizedBox(
+              height: 46,
+              child: Row(
+                children: [
+                  SizedBox(width: 14),
+                  Icon(Icons.search_rounded, color: Brand.muted, size: 22),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text('Search products, brands and more',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: Brand.faint, fontSize: 14)),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
-      body: homeAsync.view(
+      body: tree.view(
         loading: () => const _CategoriesSkeleton(),
-        error: (e, _) => ErrorView(error: e, title: "Couldn't load categories", onRetry: () => ref.invalidate(homeProvider)),
-        data: (home) {
-          if (home.categories.isEmpty) {
-            return const Center(child: Text('No categories available'));
-          }
+        error: (e, _) => ErrorView(error: e, title: "Couldn't load categories", onRetry: () => ref.invalidate(categoryTreeProvider)),
+        data: (groups) {
+          if (groups.isEmpty) return const Center(child: Text('No categories available'));
+          final g = groups[_group.clamp(0, groups.length - 1)];
+          final all = CategoryModel(id: -g.group.id, name: 'All');
 
-          final selectedCat = home.categories[_selectedIndex];
-
-          return Row(
-            children: [
-              // ── Left sidebar: Shops + categories ────────────────
-              SizedBox(
-                width: 88,
-                child: ListView(
-                  children: [
-                    _SidebarTile(
-                      emoji: '🏬',
-                      label: 'Shops',
-                      isSelected: _shopsSelected,
-                      onTap: _selectShops,
+          return Column(children: [
+            // ── Groups: Grocery & Kitchen · Snacks & Drinks · … · Shops ──
+            SizedBox(
+              height: 58,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                children: [
+                  for (var i = 0; i < groups.length; i++)
+                    _GroupPill(
+                      label: groups[i].group.name,
+                      icon: categoryIcon(groups[i].group.name),
+                      selected: !_shopsSelected && i == _group,
+                      onTap: () => _selectGroup(i),
                     ),
-                    for (int i = 0; i < home.categories.length; i++)
-                      CategorySidebarItem(
-                        category: home.categories[i],
-                        isSelected: !_shopsSelected && i == _selectedIndex,
-                        onTap: () => _selectCategory(i),
-                      ),
-                  ],
-                ),
+                  _GroupPill(
+                    label: 'Shops',
+                    icon: Icons.storefront_rounded,
+                    selected: _shopsSelected,
+                    onTap: _selectShops,
+                  ),
+                ],
               ),
-
-              // Divider
-              const VerticalDivider(width: 1, thickness: 1),
-
-              // ── Right: shop list OR category product grid ───────
-              Expanded(
-                child: _shopsSelected
-                    ? const _ShopListPane()
-                    : _CategoryProductGrid(
-                        key: ValueKey(selectedCat.id),
-                        categoryId: selectedCat.id,
-                        categoryName: selectedCat.name,
-                        scrollController: _productScroll,
+            ),
+            const Divider(height: 1, thickness: 1),
+            Expanded(
+              child: Row(children: [
+                      // ── Left: Shops first, then the group's "All" and sub-categories ──
+                      SizedBox(
+                        width: 88,
+                        child: ListView(children: [
+                          CategorySidebarItem(
+                              category: const CategoryModel(id: 0, name: 'Shops'),
+                              icon: Icons.storefront_rounded,
+                              isSelected: _shopsSelected,
+                              onTap: _selectShops),
+                          CategorySidebarItem(category: all, isSelected: !_shopsSelected && _categoryId == null, onTap: () => _selectCategory(null)),
+                          for (final c in g.children)
+                            CategorySidebarItem(category: c, isSelected: !_shopsSelected && _categoryId == c.id, onTap: () => _selectCategory(c.id)),
+                        ]),
                       ),
-              ),
-            ],
-          );
+                      const VerticalDivider(width: 1, thickness: 1),
+                      Expanded(
+                        child: _shopsSelected
+                            ? const _ShopListPane()
+                            : _CategoryProductGrid(
+                          key: ValueKey('${g.group.id}/$_categoryId'),
+                          categoryId: _categoryId,
+                          departmentId: _categoryId == null ? g.group.id : null,
+                          categoryName: _categoryId == null
+                              ? g.group.name
+                              : g.children.firstWhere((c) => c.id == _categoryId, orElse: () => all).name,
+                          scrollController: _productScroll,
+                        ),
+                      ),
+                    ]),
+            ),
+          ]);
         },
       ),
     );
   }
 }
 
-// ── Product grid for a single category ───────────────────────────────────────
+/// A group in the strip at the top of the Categories tab.
+class _GroupPill extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+  const _GroupPill({required this.label, required this.icon, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: Semantics(
+          button: true,
+          selected: selected,
+          child: GestureDetector(
+            onTap: onTap,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                gradient: selected ? Brand.button : null,
+                color: selected ? null : Colors.white,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: selected ? Colors.transparent : Brand.line),
+                boxShadow: selected
+                    ? [BoxShadow(color: Brand.violet.withValues(alpha: .25), blurRadius: 10, offset: const Offset(0, 4))]
+                    : null,
+              ),
+              alignment: Alignment.center,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: 17, color: selected ? Colors.white : Brand.violet),
+                const SizedBox(width: 6),
+                Text(label,
+                    style: TextStyle(
+                        fontSize: 13, fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                        color: selected ? Colors.white : Brand.inkSoft)),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
+// ── Product grid for a sub-category, or a whole group ────────────────────────
 
 class _CategoryProductGrid extends ConsumerWidget {
-  final int            categoryId;
+  final int?           categoryId;
+  final int?           departmentId;
   final String         categoryName;
   final ScrollController scrollController;
 
   const _CategoryProductGrid({
     super.key,
     required this.categoryId,
+    required this.departmentId,
     required this.categoryName,
     required this.scrollController,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(categoryProductsProvider(categoryId));
+    final provider = departmentId != null
+        ? departmentProductsProvider(departmentId!)
+        : categoryProductsProvider(categoryId);
+    final state = ref.watch(provider);
 
     if (state.products.isEmpty && state.loading) {
       return const _ProductGridSkeleton();
@@ -178,8 +265,7 @@ class _CategoryProductGrid extends ConsumerWidget {
                 style: const TextStyle(color: AppColors.textGrey)),
             const SizedBox(height: 8),
             TextButton(
-              onPressed: () =>
-                  ref.read(categoryProductsProvider(categoryId).notifier).refresh(),
+              onPressed: () => ref.read(provider.notifier).refresh(),
               child: const Text('Retry'),
             ),
           ],
@@ -189,18 +275,23 @@ class _CategoryProductGrid extends ConsumerWidget {
 
     if (state.products.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.inventory_2_outlined,
-                size: 56, color: Colors.grey.shade300),
-            const SizedBox(height: 8),
-            Text('No products in $categoryName',
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: AppColors.textGrey)),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.inventory_2_outlined, size: 56, color: Colors.grey.shade300),
+              const SizedBox(height: 8),
+              Text('Nothing in $categoryName yet',
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.textGrey, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              const Text('New products are added often. Check back soon.',
+                  textAlign: TextAlign.center, style: TextStyle(color: AppColors.textGrey, fontSize: 12)),
+            ],
+          ),
         ),
       );
     }
@@ -212,19 +303,15 @@ class _CategoryProductGrid extends ConsumerWidget {
         crossAxisCount: 2,
         mainAxisSpacing: 8,
         crossAxisSpacing: 8,
-        mainAxisExtent: 260,
+        mainAxisExtent: kProductCardHeight,
       ),
       itemCount: state.products.length + (state.hasMore ? 1 : 0),
       itemBuilder: (_, i) {
         if (i == state.products.length) {
-          // Loading indicator at the bottom
           return const Center(
             child: Padding(
               padding: EdgeInsets.all(16),
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppColors.primary,
-              ),
+              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
             ),
           );
         }
@@ -276,7 +363,7 @@ class _CategoriesSkeleton extends StatelessWidget {
                 crossAxisCount: 2,
                 mainAxisSpacing: 8,
                 crossAxisSpacing: 8,
-                mainAxisExtent: 260,
+                mainAxisExtent: kProductCardHeight,
               ),
               itemCount: 6,
               itemBuilder: (_, _) => Container(
@@ -305,7 +392,7 @@ class _ProductGridSkeleton extends StatelessWidget {
             crossAxisCount: 2,
             mainAxisSpacing: 8,
             crossAxisSpacing: 8,
-            mainAxisExtent: 260,
+            mainAxisExtent: kProductCardHeight,
           ),
           itemCount: 6,
           itemBuilder: (_, _) => Container(
@@ -318,55 +405,6 @@ class _ProductGridSkeleton extends StatelessWidget {
 }
 
 // ── Generic left-sidebar tile (used for the "Shops" entry) ────────────────────
-
-class _SidebarTile extends StatelessWidget {
-  final String emoji;
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _SidebarTile({
-    required this.emoji,
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
-        decoration: BoxDecoration(
-          color: isSelected ? Colors.white : AppColors.surface,
-          border: Border(
-            left: BorderSide(
-              color: isSelected ? AppColors.primary : Colors.transparent,
-              width: 3,
-            ),
-          ),
-        ),
-        child: Column(
-          children: [
-            Text(emoji, style: const TextStyle(fontSize: 22)),
-            const SizedBox(height: 5),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.normal,
-                color: isSelected ? AppColors.textDark : AppColors.textGrey,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 // ── Right pane: the list of shops ─────────────────────────────────────────────
 
@@ -474,7 +512,7 @@ class _ShopListPane extends ConsumerWidget {
   }
 
   Widget _fallback(String name) => Container(
-        width: 46, height: 46, color: AppColors.dark,
+        width: 46, height: 46, color: AppColors.fill,
         alignment: Alignment.center,
         child: Text(name.isNotEmpty ? name[0].toUpperCase() : '?',
             style: const TextStyle(

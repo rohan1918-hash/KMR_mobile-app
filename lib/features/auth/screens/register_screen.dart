@@ -54,16 +54,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       final notifier = ref.read(authProvider.notifier);
       // Taken email/phone? Say so before anyone waits for a code.
       await notifier.signupCheck(_emailCtrl.text.trim(), _phoneCtrl.text.trim());
-      // Step 1 of 2: the email code. (Step 2, the SMS code, follows on the OTP screen.)
-      await notifier.sendEmailOtp(_emailCtrl.text.trim());
+      // The SMS code for the mobile number (the email isn't confirmed by code).
+      // If Android verifies the number instantly, the OTP screen finishes by itself.
+      await notifier.sendOtp(_phoneCtrl.text.trim());
       if (mounted) {
-        // The OTP screens create the account once both codes are verified.
+        // The OTP screen creates the account once the number is verified.
         context.push('/otp', extra: {
           'name': _nameCtrl.text.trim(),
           'email': _emailCtrl.text.trim(),
           'phone': _phoneCtrl.text.trim(),
           'password': _passCtrl.text,
-          'channel': 'email',
           'acceptTerms': 'true',
         });
       }
@@ -106,7 +106,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     const SizedBox(height: 14),
                   ],
                   const NoticeBox(
-                    text: 'We\'ll confirm your email and your mobile number with a code each.',
+                    text: 'We\'ll confirm your mobile number with an SMS code.',
                     icon: Icons.verified_user_outlined,
                   ),
                   const SizedBox(height: 18),
@@ -134,8 +134,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     textInputAction: TextInputAction.next,
                     autofillHints: const [AutofillHints.telephoneNumberNational],
                     maxLength: 10,
-                    decoration: inputDecoration(hintText: '10-digit mobile number', icon: Icons.phone_outlined)
-                        .copyWith(counterText: '', prefixText: '+91  '),
+                    // "+91" always shown beside the icon (prefixText only appears once typing starts).
+                    decoration: inputDecoration(hintText: '10-digit mobile number', icon: Icons.phone_outlined).copyWith(
+                      counterText: '',
+                      prefixIcon: const Padding(
+                        padding: EdgeInsets.only(left: 14, right: 8),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.phone_outlined, size: 20, color: Brand.muted),
+                          SizedBox(width: 10),
+                          Text('+91', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Brand.ink)),
+                          SizedBox(width: 10),
+                          SizedBox(height: 22, child: VerticalDivider(width: 1, color: Brand.line)),
+                        ]),
+                      ),
+                    ),
                     validator: (v) {
                       final t = (v ?? '').trim();
                       if (t.isEmpty) return 'Enter your mobile number';
@@ -152,7 +164,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     textInputAction: TextInputAction.next,
                     autofillHints: const [AutofillHints.email],
                     autocorrect: false,
-                    decoration: inputDecoration(hintText: 'you@example.com', icon: Icons.mail_outline_rounded),
+                    decoration: inputDecoration(hintText: 'you@example.com', icon: Icons.mail_outline_rounded).copyWith(
+                      helperText: 'Your order receipts and updates are sent here. Please use an email you check.',
+                      helperMaxLines: 2,
+                      helperStyle: const TextStyle(color: Brand.muted, fontSize: 12),
+                    ),
                     validator: (v) {
                       final t = v?.trim() ?? '';
                       if (t.isEmpty) return 'Enter your email';

@@ -1,0 +1,247 @@
+[
+ {
+  "id": 15,
+  "name": "Grocery & Kitchen",
+  "emoji": "🛒",
+  "colorHex": null,
+  "imageUrl": null,
+  "children": [
+   {
+    "id": 16,
+    "name": "Fruits & Vegetables",
+    "emoji": "🥦",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 6,
+    "name": "Dairy, Bread & Eggs",
+    "emoji": "🥛",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 7,
+    "name": "Atta, Rice & Dals",
+    "emoji": "🌾",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 17,
+    "name": "Oils & Ghee",
+    "emoji": "🫒",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 18,
+    "name": "Masala & Dry Fruits",
+    "emoji": "🌰",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 19,
+    "name": "Packaged Food",
+    "emoji": "🥫",
+    "colorHex": null,
+    "imageUrl": null
+   }
+  ]
+ },
+ {
+  "id": 20,
+  "name": "Snacks & Drinks",
+  "emoji": "🍿",
+  "colorHex": null,
+  "imageUrl": null,
+  "children": [
+   {
+    "id": 9,
+    "name": "Snacks & Munchies",
+    "emoji": "🍿",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 21,
+    "name": "Biscuits & Cookies",
+    "emoji": "🍪",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 22,
+    "name": "Sweets & Chocolates",
+    "emoji": "🍫",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 8,
+    "name": "Tea, Coffee & Drinks",
+    "emoji": "🧃",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 23,
+    "name": "Ice Creams & Frozen",
+    "emoji": "🍦",
+    "colorHex": null,
+    "imageUrl": null
+   }
+  ]
+ },
+ {
+  "id": 24,
+  "name": "Beauty & Personal Care",
+  "emoji": "💄",
+  "colorHex": null,
+  "imageUrl": null,
+  "children": [
+   {
+    "id": 11,
+    "name": "Bath & Body",
+    "emoji": "🧼",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 25,
+    "name": "Hair Care",
+    "emoji": "💇",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 26,
+    "name": "Skin Care",
+    "emoji": "🧴",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 27,
+    "name": "Oral Care",
+    "emoji": "🪥",
+    "colorHex": null,
+    "imageUrl": null
+   }
+  ]
+ },
+ {
+  "id": 28,
+  "name": "Baby & Health",
+  "emoji": "🍼",
+  "colorHex": null,
+  "imageUrl": null,
+  "children": [
+   {
+    "id": 29,
+    "name": "Baby Care",
+    "emoji": "👶",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 30,
+    "name": "Pharmacy & Wellness",
+    "emoji": "💊",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 31,
+    "name": "First Aid",
+    "emoji": "🩹",
+    "colorHex": null,
+    "imageUrl": null
+   }
+  ]
+ },
+ {
+  "id": 13,
+  "name": "Household",
+  "emoji": "🧹",
+  "colorHex": null,
+  "imageUrl": null,
+  "children": [
+   {
+    "id": 10,
+    "name": "Cleaning Essentials",
+    "emoji": "🧽",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 32,
+    "name": "Kitchen & Dining",
+    "emoji": "🍳",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 33,
+    "name": "Pooja Needs",
+    "emoji": "🪔",
+    "colorHex": null,
+    "imageUrl": null
+   }
+  ]
+ },
+ {
+  "id": 12,
+  "name": "Electronics & Home",
+  "emoji": "🔌",
+  "colorHex": null,
+  "imageUrl": null,
+  "children": [
+   {
+    "id": 1,
+    "name": "Audio & Video",
+    "emoji": "🎧",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 2,
+    "name": "Mobiles",
+    "emoji": "📱",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 3,
+    "name": "Laptops",
+    "emoji": "💻",
+    "colorHex": null,
+    "imageUrl": null
+   },
+   {
+    "id": 4,
+    "name": "Appliances",
+    "emoji": "🏠",
+    "colorHex": null,
+    "imageUrl": null
+   }
+  ]
+ },
+ {
+  "id": 14,
+  "name": "Fashion",
+  "emoji": "👕",
+  "colorHex": null,
+  "imageUrl": null,
+  "children": [
+   {
+    "id": 5,
+    "name": "Clothing & Footwear",
+    "emoji": "👟",
+    "colorHex": null,
+    "imageUrl": null
+   }
+  ]
+ }
+]

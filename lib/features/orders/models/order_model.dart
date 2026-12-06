@@ -58,6 +58,8 @@ class OrderItem {
   final double price;
   final double lineTotal;
   final String status;
+  /// The customer's star rating of this product, if they reviewed it.
+  final int? myRating;
 
   const OrderItem({
     required this.productId,
@@ -69,6 +71,7 @@ class OrderItem {
     required this.price,
     required this.lineTotal,
     required this.status,
+    this.myRating,
   });
 
   factory OrderItem.fromJson(Map<String, dynamic> j) => OrderItem(
@@ -81,6 +84,7 @@ class OrderItem {
         price: (j['price'] as num).toDouble(),
         lineTotal: (j['lineTotal'] as num).toDouble(),
         status: j['status'] as String? ?? 'PLACED',
+        myRating: (j['myRating'] as num?)?.toInt(),
       );
 }
 
@@ -139,6 +143,11 @@ class OrderDetail {
   final String? deliveryOtp;
   /// Promo code used at checkout, if any.
   final String? couponCode;
+  final String? codMode; // CASH | UPI once a cash-on-delivery order is paid
+  final String? deliveryPartnerName;
+  final int? deliveryRating;          // the customer's rating of the delivery partner
+  final String? deliveryRatingComment;
+  final bool canRateDelivery;         // delivered and not rated yet
 
   const OrderDetail({
     required this.id,
@@ -168,10 +177,15 @@ class OrderDetail {
     this.cancelledBy,
     this.refundStatus,
     this.refundAmount,
+    this.deliveryPartnerName,
+    this.deliveryRating,
+    this.deliveryRatingComment,
+    this.canRateDelivery = false,
     this.canCancel = false,
     this.canRetryPayment = false,
     this.deliveryOtp,
     this.couponCode,
+    this.codMode,
   });
 
   /// A rider is assigned and the order hasn't reached the customer yet.
@@ -221,6 +235,11 @@ class OrderDetail {
         canRetryPayment: j['canRetryPayment'] == true,
         deliveryOtp: j['deliveryOtp'] as String?,
         couponCode: j['couponCode'] as String?,
+        codMode: j['codMode'] as String?,
+        deliveryPartnerName: j['deliveryPartnerName'] as String?,
+        deliveryRating: (j['deliveryRating'] as num?)?.toInt(),
+        deliveryRatingComment: j['deliveryRatingComment'] as String?,
+        canRateDelivery: j['canRateDelivery'] == true,
       );
 }
 

@@ -1,8 +1,11 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/network/api_error.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/constants/api_constants.dart';
 import '../models/cart_model.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../../core/catalog_refresh.dart';
 
 final cartProvider =
     AsyncNotifierProvider<CartNotifier, CartData>(CartNotifier.new);
@@ -10,6 +13,7 @@ final cartProvider =
 class CartNotifier extends AsyncNotifier<CartData> {
   @override
   Future<CartData> build() async {
+    ref.watch(catalogEpochProvider);   // prices changed: reload quietly
     // Waits for the sign-in state and reloads whenever the user signs in or out.
     final user = await ref.watch(authProvider.future);
     if (user == null) return const CartData.empty();
@@ -55,6 +59,28 @@ class CartNotifier extends AsyncNotifier<CartData> {
           CartData.fromJson(res.data as Map<String, dynamic>));
     } catch (e, st) {
       state = AsyncValue.error(e, st);
+    }
+  }
+
+  /// Sets how many of a listing (e.g. a dish) are in the cart: 0 removes it.
+  /// Returns a message for the customer if it failed; the cart stays as it was.
+  Future<String?> setListingQuantity(int shopProductId, int quantity) async {
+    final current = state.valueOrNull;
+    final item = current?.items.where((i) => i.shopProductId == shopProductId).firstOrNull;
+    try {
+      final Response res;
+      if (item == null) {
+        if (quantity <= 0) return null;
+        res = await ApiClient.dio.post('${ApiConstants.cart}/$shopProductId', queryParameters: {'quantity': quantity});
+      } else if (quantity <= 0) {
+        res = await ApiClient.dio.delete('${ApiConstants.cart}/${item.cartItemId}');
+      } else {
+        res = await ApiClient.dio.put('${ApiConstants.cart}/${item.cartItemId}', queryParameters: {'quantity': quantity});
+      }
+      state = AsyncValue.data(CartData.fromJson(res.data as Map<String, dynamic>));
+      return null;
+    } catch (e) {
+      return apiMessage(e);
     }
   }
 

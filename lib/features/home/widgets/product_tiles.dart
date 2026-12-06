@@ -61,10 +61,11 @@ class _OffBadge extends StatelessWidget {
   Widget build(BuildContext context) => !_hasDiscount(p)
       ? const SizedBox.shrink()
       : Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
-          child: Text('${p.discountPercent}% OFF',
-              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+          // One discount style across the app: a soft green "27% off".
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(color: Brand.successBg, borderRadius: BorderRadius.circular(8)),
+          child: Text('${p.discountPercent}% off',
+              style: const TextStyle(color: Brand.success, fontSize: 11, fontWeight: FontWeight.w700)),
         );
 }
 

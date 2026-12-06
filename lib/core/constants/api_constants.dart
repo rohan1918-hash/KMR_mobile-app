@@ -12,8 +12,6 @@ class ApiConstants {
   static const String me        = '/api/auth/me';
   static const String signupCheck    = '/api/auth/signup-check';
   static const String verifyPhone    = '/api/auth/verify-phone';
-  static const String sendEmailOtp   = '/api/auth/send-email-otp';
-  static const String verifyEmailOtp = '/api/auth/verify-email-otp';
   static const String forgotPassword = '/api/auth/forgot-password';
   static const String resetPassword  = '/api/auth/reset-password';
 
@@ -24,6 +22,11 @@ class ApiConstants {
   static const String products       = '/api/products';
   static const String productFacets  = '/api/products/facets';
   static const String shops          = '/api/shops';
+
+  // ── Food side (public): restaurants and dishes ────────────────
+  static const String foodHome        = '/api/food/home';
+  static const String foodRestaurants = '/api/food/restaurants';   // + /{id} for a menu
+  static const String foodSearch      = '/api/food/search';
 
   // ── Product detail (public) ───────────────────────────────────
   // Full detail: GET /api/products/{id}

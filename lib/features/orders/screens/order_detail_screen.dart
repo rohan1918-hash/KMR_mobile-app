@@ -22,6 +22,10 @@ import '../../../core/widgets/async_view.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_error.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:go_router/go_router.dart';
+import '../../cart/providers/cart_provider.dart';
+import '../../product/models/product_detail_model.dart';
+import '../../reviews/rating_sheets.dart';
 
 final _rupee = NumberFormat('#,##,##0', 'en_IN');
 
@@ -90,7 +94,11 @@ class OrderDetailScreen extends ConsumerWidget {
               _card('Status', _CancelledBanner(reason: o.cancelReason, by: o.cancelledBy,
                   refundPending: o.refundStatus == 'PENDING')),
             const SizedBox(height: 12),
-            _card('Items (${o.items.length})', _items(o)),
+            _card('Items (${o.items.length})', _items(context, ref, o)),
+            if (o.status == 'DELIVERED' && (o.canRateDelivery || o.deliveryRating != null)) ...[
+              const SizedBox(height: 12),
+              _DeliveryRatingCard(order: o, onRated: () => ref.invalidate(orderDetailProvider(orderId))),
+            ],
             const SizedBox(height: 12),
             if (o.shop != null) ...[
               _card('Sold by', _seller(o.shop!)),
@@ -155,7 +163,7 @@ class OrderDetailScreen extends ConsumerWidget {
     );
   }
 
-  Widget _items(OrderDetail o) => Column(
+  Widget _items(BuildContext context, WidgetRef ref, OrderDetail o) => Column(
         children: o.items
             .map((it) => Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
@@ -182,6 +190,14 @@ class OrderDetailScreen extends ConsumerWidget {
                             const SizedBox(height: 2),
                             Text('Qty ${it.quantity}  ·  ₹${_rupee.format(it.price.round())}',
                                 style: const TextStyle(fontSize: 12)),
+                            // After delivery: rate each item, or see and edit the rating.
+                            if (o.status == 'DELIVERED') ...[
+                              const SizedBox(height: 6),
+                              _RateItem(
+                                item: it,
+                                onSaved: () => ref.invalidate(orderDetailProvider(orderId)),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -247,6 +263,8 @@ class OrderDetailScreen extends ConsumerWidget {
     return Column(
       children: [
         _row('Method', o.paymentMethod == 'COD' ? 'Cash on Delivery' : 'Online (Cashfree)'),
+        if (o.paymentMethod == 'COD' && o.codMode != null)
+          _row('Paid by', o.codMode == 'UPI' ? 'UPI at delivery' : 'Cash at delivery', valueColor: AppColors.success),
         _row('Status', _paymentLabel(o.paymentStatus),
             valueColor: paid
                 ? AppColors.success
@@ -302,6 +320,10 @@ class OrderDetailScreen extends ConsumerWidget {
               onPressed: () => _openReturn(context, o),
             ),
           ),
+          const SizedBox(height: 10),
+        ],
+        if (o.status == 'DELIVERED' || o.status == 'CANCELLED') ...[
+          _BuyAgainButton(orderId: o.id),
           const SizedBox(height: 10),
         ],
         if (o.status == 'DELIVERED') ...[
@@ -556,12 +578,18 @@ class _Timeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A step is done when it, or any later step, was reached (a skipped step
+    // never shows as a gap in the middle).
+    var furthest = -1;
+    for (int i = 0; i < _flow.length; i++) {
+      if (reached.contains(_flow[i].$1)) furthest = i;
+    }
     return Column(
       children: [
         for (int i = 0; i < _flow.length; i++)
           _step(
             label: _flow[i].$2,
-            done: reached.contains(_flow[i].$1),
+            done: i <= furthest,
             isLast: i == _flow.length - 1,
           ),
       ],
@@ -734,4 +762,178 @@ class _ReturnSection extends ConsumerWidget {
       child: ReturnStatusCard(orderId: orderId, r: current),
     );
   }
+}
+
+
+/// "Rate" for an item not reviewed yet; the stars and "Edit" once it is.
+class _RateItem extends StatefulWidget {
+  final OrderItem item;
+  final VoidCallback onSaved;
+  const _RateItem({required this.item, required this.onSaved});
+  @override
+  State<_RateItem> createState() => _RateItemState();
+}
+
+class _RateItemState extends State<_RateItem> {
+  bool _opening = false;
+
+  Future<void> _open() async {
+    setState(() => _opening = true);
+    // Load their existing review (title and text) so editing starts from it.
+    ReviewModel? existing;
+    try {
+      final r = await ApiClient.dio.get('/api/products/${widget.item.productId}');
+      final mine = (r.data as Map)['myReview'];
+      if (mine is Map) existing = ReviewModel.fromJson(mine.cast<String, dynamic>());
+    } catch (_) {/* the sheet still works without it */}
+    if (!mounted) return;
+    setState(() => _opening = false);
+    final saved = await showReviewSheet(context,
+        productId: widget.item.productId,
+        productName: widget.item.name,
+        imageUrl: widget.item.imageUrl,
+        existing: existing);
+    if (saved) widget.onSaved();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rated = widget.item.myRating;
+    return InkWell(
+      onTap: _opening ? null : _open,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: rated == null ? Brand.lavender : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: rated == null ? Brand.lavenderLine : Brand.line),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (_opening)
+            const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Brand.violet))
+          else if (rated == null)
+            const Icon(Icons.star_outline_rounded, size: 16, color: Brand.violet)
+          else
+            StarRow(value: rated, size: 14),
+          const SizedBox(width: 6),
+          Text(rated == null ? 'Rate this item' : 'Edit',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Brand.violet)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// After delivery: rate the delivery partner, or see the rating given.
+class _DeliveryRatingCard extends StatelessWidget {
+  final OrderDetail order;
+  final VoidCallback onRated;
+  const _DeliveryRatingCard({required this.order, required this.onRated});
+
+  @override
+  Widget build(BuildContext context) {
+    final name = (order.deliveryPartnerName ?? '').trim();
+    final first = name.isEmpty ? 'your delivery partner' : name.split(' ').first;
+    final rated = order.deliveryRating;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+      child: Row(children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: const BoxDecoration(color: Brand.lavenderTile, shape: BoxShape.circle),
+          child: const Icon(Icons.delivery_dining_rounded, color: Brand.violet),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(rated == null ? 'How was your delivery?' : 'You rated $first',
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Brand.ink)),
+            const SizedBox(height: 3),
+            rated == null
+                ? Text(name.isEmpty ? 'Rate the delivery partner' : 'Delivered by $name',
+                    style: const TextStyle(fontSize: 12.5, color: Brand.muted))
+                : StarRow(value: rated, size: 16),
+          ]),
+        ),
+        if (rated == null)
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 38), padding: const EdgeInsets.symmetric(horizontal: 16)),
+            onPressed: () async {
+              final saved = await showDeliveryRatingSheet(context, orderId: order.id, partnerName: name);
+              if (saved) onRated();
+            },
+            child: const Text('Rate'),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Puts this order's items back in the cart, then opens the cart.
+class _BuyAgainButton extends ConsumerStatefulWidget {
+  final int orderId;
+  const _BuyAgainButton({required this.orderId});
+  @override
+  ConsumerState<_BuyAgainButton> createState() => _BuyAgainButtonState();
+}
+
+class _BuyAgainButtonState extends ConsumerState<_BuyAgainButton> {
+  bool _busy = false;
+
+  Future<void> _buyAgain() async {
+    setState(() => _busy = true);
+    try {
+      final r = await ApiClient.dio.post('/api/orders/${widget.orderId}/buy-again');
+      final data = (r.data as Map).cast<String, dynamic>();
+      final added = (data['added'] as num? ?? 0).toInt();
+      final skipped = (data['skipped'] as List? ?? const []).map((e) => e.toString()).toList();
+      ref.invalidate(cartProvider);
+      if (!mounted) return;
+      if (added == 0) {
+        await showDialog<void>(
+          context: context,
+          builder: (d) => AlertDialog(
+            title: const Text('Not available right now'),
+            content: Text(skipped.isEmpty
+                ? "These items can't be ordered at the moment."
+                : "These items can't be ordered at the moment:\n\n• ${skipped.join('\n• ')}"),
+            actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('OK'))],
+          ),
+        );
+        return;
+      }
+      if (skipped.isNotEmpty) {
+        await showDialog<void>(
+          context: context,
+          builder: (d) => AlertDialog(
+            title: Text('$added item${added == 1 ? '' : 's'} added to your cart'),
+            content: Text("Not available right now:\n\n• ${skipped.join('\n• ')}"),
+            actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('Go to cart'))],
+          ),
+        );
+      }
+      if (mounted) context.push('/cart');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiMessage(e, "Couldn't add the items. Please try again."))));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          icon: _busy
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : const Icon(Icons.replay_rounded, size: 19),
+          label: const Text('Buy again'),
+          onPressed: _busy ? null : _buyAgain,
+        ),
+      );
 }

@@ -26,6 +26,8 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
     }
     // Renew the session in the background: active users stay signed in.
     Future.microtask(refreshSession);
+    // Make sure this phone is registered for order alerts (tokens can change).
+    Future.microtask(NotificationService.syncToken);
     return AuthUser(
       name:  user['name']  ?? '',
       email: user['email'] ?? '',
@@ -81,27 +83,6 @@ class AuthNotifier extends AsyncNotifier<AuthUser?> {
   Future<void> verifyPhoneToken(String idToken) async {
     try {
       await ApiClient.dio.post(ApiConstants.verifyPhone, data: {'idToken': idToken});
-    } on DioException catch (e) {
-      throw _parseError(e);
-    }
-  }
-
-  // ── Email verification ───────────────────────────────────────
-
-  Future<void> sendEmailOtp(String email) async {
-    try {
-      await ApiClient.dio.post(ApiConstants.sendEmailOtp, data: {'email': email});
-    } on DioException catch (e) {
-      throw _parseError(e);
-    }
-  }
-
-  Future<void> verifyEmailOtp(String email, String otp) async {
-    try {
-      await ApiClient.dio.post(ApiConstants.verifyEmailOtp, data: {
-        'email': email,
-        'otp': otp,
-      });
     } on DioException catch (e) {
       throw _parseError(e);
     }

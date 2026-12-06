@@ -7,6 +7,8 @@ import 'package:intl/intl.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/brand.dart';
+import '../../reviews/rating_sheets.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/constants/api_constants.dart';
 import '../../auth/models/home_model.dart';
@@ -35,6 +37,21 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   int _sellerIndex   = 0;
   bool _addingToCart = false;
   late final PageController _pageController = PageController();
+  final _reviewsKey = GlobalKey();
+
+  /// Tapping the stars under the name brings the reviews into view.
+  void _scrollToReviews() {
+    final ctx = _reviewsKey.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+    }
+  }
+
+  Future<void> _writeReview(ProductDetailModel detail) async {
+    final saved = await showReviewSheet(context,
+        productId: detail.id, productName: detail.name, imageUrl: detail.imageUrl, existing: detail.myReview);
+    if (saved) ref.invalidate(productDetailProvider(widget.productId));
+  }
 
   @override
   void initState() {
@@ -105,7 +122,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
 
                 // ── Product name + badges ───────────────────────
                 SliverToBoxAdapter(
-                    child: _NameSection(detail: detail)),
+                    child: _NameSection(detail: detail, onRatingTap: _scrollToReviews)),
 
                 // ── Price section ───────────────────────────────
                 SliverToBoxAdapter(
@@ -137,7 +154,8 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
 
                 // ── Ratings & Reviews ───────────────────────────
                 SliverToBoxAdapter(
-                    child: _ReviewsSection(detail: detail)),
+                    child: _ReviewsSection(
+                        key: _reviewsKey, detail: detail, onWrite: () => _writeReview(detail))),
 
                 // ── Related products ────────────────────────────
                 if (detail.related.isNotEmpty)
@@ -262,47 +280,20 @@ class _ImageGalleryAppBar extends StatelessWidget {
       automaticallyImplyLeading: false,
       leading: Padding(
         padding: const EdgeInsets.all(8),
-        child: GestureDetector(
+        child: _RoundIconButton(
+          tooltip: 'Back',
+          icon: Icons.arrow_back_rounded,
           onTap: () => Navigator.pop(context),
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.35),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.arrow_back_ios_new,
-                size: 16, color: AppColors.textDark),
-          ),
         ),
       ),
       actions: [
         Padding(
-          padding: const EdgeInsets.only(top: 8, bottom: 8, right: 4),
-          child: GestureDetector(
+          padding: const EdgeInsets.fromLTRB(0, 8, 10, 8),
+          child: _RoundIconButton(
+            tooltip: isWishlisted ? 'Remove from wishlist' : 'Add to wishlist',
+            icon: isWishlisted ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+            color: isWishlisted ? Brand.deal : Brand.ink,
             onTap: onWishlistTap,
-            child: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.35),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                isWishlisted ? Icons.favorite : Icons.favorite_outline,
-                color: isWishlisted ? Colors.red.shade400 : Colors.white,
-                size: 18,
-              ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: 8, bottom: 8, right: 8),
-          child: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.35),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.share_outlined,
-                color: AppColors.textDark, size: 18),
           ),
         ),
       ],
@@ -408,18 +399,19 @@ class _GalleryView extends StatelessWidget {
             right: 10,
             bottom: hasThumbs ? 80 : 10,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(12),
+                color: Colors.white.withValues(alpha: 0.92),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Brand.line),
               ),
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.zoom_in_outlined, size: 14, color: Colors.white),
+                  Icon(Icons.zoom_in_rounded, size: 15, color: Brand.inkSoft),
                   SizedBox(width: 4),
-                  Text('Zoom',
-                      style: TextStyle(color: Colors.white, fontSize: 11)),
+                  Text('Tap to zoom',
+                      style: TextStyle(color: Brand.inkSoft, fontSize: 11, fontWeight: FontWeight.w500)),
                 ],
               ),
             ),
@@ -432,15 +424,16 @@ class _GalleryView extends StatelessWidget {
               right: 10,
               child: Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(12),
+                  color: Colors.white.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Brand.line),
                 ),
                 child: Text(
                   '${imageIndex + 1} / ${images.length}',
                   style: const TextStyle(
-                      color: Colors.white,
+                      color: Brand.inkSoft,
                       fontSize: 11,
                       fontWeight: FontWeight.w600),
                 ),
@@ -593,11 +586,6 @@ class _FullscreenGalleryState extends State<_FullscreenGallery> {
                             fontWeight: FontWeight.w600),
                       ),
                     ),
-                  IconButton(
-                    icon: const Icon(Icons.share_outlined,
-                        color: Colors.white),
-                    onPressed: () {},
-                  ),
                 ],
               ),
             ),
@@ -676,7 +664,8 @@ class _FullscreenGalleryState extends State<_FullscreenGallery> {
 
 class _NameSection extends StatelessWidget {
   final ProductDetailModel detail;
-  const _NameSection({required this.detail});
+  final VoidCallback onRatingTap;
+  const _NameSection({required this.detail, required this.onRatingTap});
 
   @override
   Widget build(BuildContext context) {
@@ -711,7 +700,7 @@ class _NameSection extends StatelessWidget {
           // Rating row
           if (detail.reviewCount > 0)
             GestureDetector(
-              onTap: () {}, // scroll to reviews
+              onTap: onRatingTap,
               child: Row(
                 children: [
                   _StarBar(rating: detail.ratingAvg, size: 14),
@@ -768,65 +757,50 @@ class _PriceSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Selling price (big)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+          // Price, MRP (struck) and the saving, on one line.
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: 10,
+            runSpacing: 2,
             children: [
               Text(
                 '₹${_rupee.format(price.round())}',
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textDark,
-                ),
+                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: Brand.ink, height: 1.1),
               ),
               if (discount > 0) ...[
-                const SizedBox(width: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.deal,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    '$discount% off',
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700),
-                  ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text.rich(TextSpan(children: [
+                    const TextSpan(text: 'MRP ', style: TextStyle(color: Brand.faint)),
+                    TextSpan(
+                      text: '₹${_rupee.format(mrp.round())}',
+                      style: const TextStyle(
+                          color: Brand.faint, decoration: TextDecoration.lineThrough, decorationColor: Brand.faint),
+                    ),
+                  ]), style: const TextStyle(fontSize: 14)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text('$discount% off',
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Brand.success)),
                 ),
               ],
             ],
           ),
+          const SizedBox(height: 6),
+          Row(children: [
+            if (discount > 0) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: Brand.successBg, borderRadius: BorderRadius.circular(6)),
+                child: Text('You save ₹${_rupee.format(savings.round())}',
+                    style: const TextStyle(fontSize: 12, color: Brand.success, fontWeight: FontWeight.w600)),
+              ),
+              const SizedBox(width: 8),
+            ],
+            const Text('Inclusive of all taxes', style: TextStyle(fontSize: 11.5, color: Brand.muted)),
+          ]),
           const SizedBox(height: 4),
-          // MRP
-          if (discount > 0) ...[
-            Text(
-              'M.R.P: ₹${_rupee.format(mrp.round())}',
-              style: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textGrey,
-                  decoration: TextDecoration.lineThrough,
-                  decorationColor: AppColors.textGrey),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'You save ₹${_rupee.format(savings.round())}',
-              style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.success,
-                  fontWeight: FontWeight.w500),
-            ),
-          ],
-          const SizedBox(height: 8),
-          // Inclusive of taxes note
-          const Text(
-            'Inclusive of all taxes',
-            style: TextStyle(
-                fontSize: 11, color: AppColors.textGrey),
-          ),
           const Divider(height: 16),
         ],
       ),
@@ -907,13 +881,14 @@ class _SellerCard extends StatelessWidget {
               padding:
                   const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: AppColors.dark,
-                borderRadius: BorderRadius.circular(6),
+                color: Brand.lavender,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Brand.lavenderLine),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: const [
-                  Icon(Icons.verified, size: 14, color: AppColors.primary),
+                  Icon(Icons.verified_rounded, size: 15, color: AppColors.primary),
                   SizedBox(width: 6),
                   Text('Valley Rush Official Store',
                       style: TextStyle(
@@ -1056,6 +1031,7 @@ class _SellerCard extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      showDragHandle: false, // the sheet draws its own
       builder: (_) => _SellerSheet(
         sellers: detail.allSellers,
         selectedIndex: selectedIndex,
@@ -1571,7 +1547,8 @@ class _SpecificationsTable extends StatelessWidget {
 
 class _ReviewsSection extends StatelessWidget {
   final ProductDetailModel detail;
-  const _ReviewsSection({required this.detail});
+  final VoidCallback onWrite;
+  const _ReviewsSection({super.key, required this.detail, required this.onWrite});
 
   @override
   Widget build(BuildContext context) {
@@ -1588,6 +1565,12 @@ class _ReviewsSection extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   color: AppColors.textDark)),
           const SizedBox(height: 12),
+
+          // Customers who received this product can review it (or edit theirs).
+          if (detail.canReview || detail.myReview != null) ...[
+            _WriteReviewPrompt(mine: detail.myReview, onTap: onWrite),
+            const SizedBox(height: 14),
+          ],
 
           if (detail.reviewCount > 0) ...[
             // Overall rating + breakdown
@@ -1679,8 +1662,12 @@ class _ReviewsSection extends StatelessWidget {
                     Icon(Icons.rate_review_outlined,
                         size: 48, color: AppColors.textGrey),
                     SizedBox(height: 8),
-                    Text('No reviews yet. Be the first!',
+                    Text('No reviews yet',
                         style: TextStyle(color: AppColors.textGrey)),
+                    SizedBox(height: 2),
+                    Text('Customers who buy this can rate it after delivery.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.textGrey, fontSize: 12)),
                   ],
                 ),
               ),
@@ -1690,6 +1677,46 @@ class _ReviewsSection extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Rate this product" for a customer who received it, or their own stars with Edit.
+class _WriteReviewPrompt extends StatelessWidget {
+  final ReviewModel? mine;
+  final VoidCallback onTap;
+  const _WriteReviewPrompt({required this.mine, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: Brand.lavender,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14), side: const BorderSide(color: Brand.lavenderLine)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(mine == null ? 'You bought this. How was it?' : 'Your review',
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Brand.ink)),
+                  const SizedBox(height: 4),
+                  mine == null
+                      ? const Text('Rate it to help other customers',
+                          style: TextStyle(fontSize: 12.5, color: Brand.muted))
+                      : StarRow(value: mine!.rating, size: 17),
+                ]),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(color: Brand.violet, borderRadius: BorderRadius.circular(20)),
+                child: Text(mine == null ? 'Write a review' : 'Edit',
+                    style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              ),
+            ]),
+          ),
+        ),
+      );
 }
 
 class _ReviewCard extends ConsumerWidget {
@@ -1753,7 +1780,7 @@ class _ReviewCard extends ConsumerWidget {
               // Avatar
               CircleAvatar(
                 radius: 16,
-                backgroundColor: AppColors.dark,
+                backgroundColor: Brand.lavenderTile,
                 child: Text(
                   review.userName.isNotEmpty
                       ? review.userName[0].toUpperCase()
@@ -1855,7 +1882,7 @@ class _RelatedProducts extends StatelessWidget {
                     color: AppColors.textDark)),
           ),
           SizedBox(
-            height: 268,
+            height: kProductCardHeight,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1902,13 +1929,8 @@ class _StickyCartBar extends StatelessWidget {
           16, 12, 16, MediaQuery.paddingOf(context).bottom + 12),
       decoration: BoxDecoration(
         color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 8,
-            offset: const Offset(0, -2),
-          ),
-        ],
+        border: const Border(top: BorderSide(color: Brand.line)),
+        boxShadow: const [BoxShadow(color: Color(0x0F1E1145), blurRadius: 16, offset: Offset(0, -4))],
       ),
       child: Row(
         children: [
@@ -1917,13 +1939,9 @@ class _StickyCartBar extends StatelessWidget {
             child: OutlinedButton(
               onPressed: outOfStock || adding ? null : onAddToCart,
               style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                side: BorderSide(
-                    color: outOfStock
-                        ? Colors.grey
-                        : AppColors.primary),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6)),
+                minimumSize: const Size(0, 50),
+                side: BorderSide(color: outOfStock ? Brand.line : Brand.violet, width: 1.4),
+                shape: const StadiumBorder(),
               ),
               child: adding
                   ? const SizedBox(
@@ -1935,10 +1953,9 @@ class _StickyCartBar extends StatelessWidget {
                   : Text(
                       outOfStock ? 'Out of Stock' : 'Add to Cart',
                       style: TextStyle(
+                          fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: outOfStock
-                              ? Colors.grey
-                              : AppColors.primary)),
+                          color: outOfStock ? Brand.faint : Brand.violet)),
             ),
           ),
           const SizedBox(width: 12),
@@ -1947,17 +1964,16 @@ class _StickyCartBar extends StatelessWidget {
             child: ElevatedButton(
               onPressed: outOfStock || adding ? null : onBuyNow,
               style: ElevatedButton.styleFrom(
-                backgroundColor: outOfStock
-                    ? Colors.grey
-                    : AppColors.primary,
-                foregroundColor: AppColors.dark,
-                padding: const EdgeInsets.symmetric(vertical: 14),
+                backgroundColor: Brand.violet,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: Brand.lavenderLine,
+                disabledForegroundColor: Brand.faint,
+                minimumSize: const Size(0, 50),
                 elevation: 0,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6)),
+                shape: const StadiumBorder(),
               ),
               child: const Text('Buy Now',
-                  style: TextStyle(fontWeight: FontWeight.w700)),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             ),
           ),
         ],
@@ -2057,6 +2073,40 @@ class _DetailError extends StatelessWidget {
                   label: const Text('Retry'),
                 ),
               ],
+            ),
+          ),
+        ),
+      );
+}
+
+/// White round button with a soft shadow, for use over product photos.
+class _RoundIconButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback? onTap;
+  final String tooltip;
+  final Color color;
+  const _RoundIconButton({required this.icon, required this.onTap, required this.tooltip, this.color = Brand.ink});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tooltip,
+        child: Material(
+          color: Colors.white,
+          shape: const CircleBorder(),
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          child: Ink(
+            width: 40,
+            height: 40,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [BoxShadow(color: Color(0x1F1E1145), blurRadius: 10, offset: Offset(0, 2))],
+              color: Colors.white,
+            ),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: Icon(icon, size: 21, color: color),
             ),
           ),
         ),

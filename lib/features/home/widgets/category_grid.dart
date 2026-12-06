@@ -8,6 +8,31 @@ import '../../auth/models/home_model.dart';
 /// Material icon for a category name, so tiles look right even without images.
 IconData categoryIcon(String name) {
   final n = name.toLowerCase();
+  if (n == 'all') return Icons.apps_rounded;
+  if (n.contains('grocery')) return Icons.shopping_basket_rounded;
+  if (n.contains('masala') || n.contains('dry fruit')) return Icons.grain_rounded;
+  if (n.contains('fruit') || n.contains('vegetable')) return Icons.eco_rounded;
+  if (n.contains('oil') || n.contains('ghee')) return Icons.water_drop_rounded;
+  if (n.contains('breakfast') || n.contains('sauce')) return Icons.breakfast_dining_rounded;
+  if (n.contains('packaged')) return Icons.lunch_dining_rounded;
+  if (n.contains('biscuit') || n.contains('cookie')) return Icons.cookie_rounded;
+  if (n.contains('sweet') || n.contains('chocolate')) return Icons.cake_rounded;
+  if (n.contains('ice cream') || n.contains('frozen')) return Icons.icecream_rounded;
+  if (n.contains('tea') || n.contains('coffee')) return Icons.emoji_food_beverage_rounded;
+  if (n.contains('hair')) return Icons.content_cut_rounded;
+  if (n.contains('skin') || n.contains('bath') || n.contains('body')) return Icons.soap_rounded;
+  if (n.contains('oral')) return Icons.clean_hands_rounded;
+  if (n.contains('groom')) return Icons.face_retouching_natural_rounded;
+  if (n.contains('feminine')) return Icons.favorite_rounded;
+  if (n.contains('baby')) return Icons.child_friendly_rounded;
+  if (n.contains('pharmacy') || n.contains('wellness')) return Icons.medication_rounded;
+  if (n.contains('first aid')) return Icons.medical_services_rounded;
+  if (n.contains('health')) return Icons.monitor_heart_rounded;
+  if (n.contains('pooja')) return Icons.local_florist_rounded;
+  if (n.contains('stationery')) return Icons.edit_rounded;
+  if (n.contains('pet')) return Icons.pets_rounded;
+  if (n.contains('household')) return Icons.cleaning_services_rounded;
+  if (n.contains('snacks & drinks')) return Icons.fastfood_rounded;
   if (n.contains('electronic') || n.contains('headphone') || n.contains('audio')) return Icons.headphones_rounded;
   if (n.contains('mobile') || n.contains('phone')) return Icons.smartphone_rounded;
   if (n.contains('laptop') || n.contains('computer')) return Icons.laptop_mac_rounded;
@@ -37,18 +62,21 @@ class CategoryChipRow extends StatelessWidget {
   Widget build(BuildContext context) {
     if (categories.isEmpty) return const SizedBox.shrink();
     return SizedBox(
-      height: 96,
+      height: 112,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         itemCount: categories.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 6),
+        separatorBuilder: (_, _) => const SizedBox(width: 4),
         itemBuilder: (_, i) {
           final cat = categories[i];
+          final tint = hexColor(cat.colorHex);
           return IconTile(
             label: cat.name,
+            labelLines: 2,
+            tint: tint,
             onTap: () => onTap?.call(cat),
-            child: CategoryGlyph(category: cat, size: 26),
+            child: CategoryGlyph(category: cat, size: 26, color: tint),
           );
         },
       ),
@@ -60,7 +88,8 @@ class CategoryChipRow extends StatelessWidget {
 class CategoryGlyph extends StatelessWidget {
   final CategoryModel category;
   final double size;
-  const CategoryGlyph({super.key, required this.category, this.size = 26});
+  final Color? color;
+  const CategoryGlyph({super.key, required this.category, this.size = 26, this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -74,11 +103,11 @@ class CategoryGlyph extends StatelessWidget {
           width: size * 1.5,
           height: size * 1.5,
           fit: BoxFit.cover,
-          errorWidget: (_, _, _) => Icon(categoryIcon(category.name), color: Brand.violet, size: size),
+          errorWidget: (_, _, _) => Icon(categoryIcon(category.name), color: color ?? Brand.violet, size: size),
         ),
       );
     }
-    return Icon(categoryIcon(category.name), color: Brand.violet, size: size);
+    return Icon(categoryIcon(category.name), color: color ?? Brand.violet, size: size);
   }
 }
 
@@ -87,7 +116,9 @@ class CategorySidebarItem extends StatelessWidget {
   final CategoryModel category;
   final bool isSelected;
   final VoidCallback onTap;
-  const CategorySidebarItem({super.key, required this.category, required this.isSelected, required this.onTap});
+  /// Shown in place of the category's picture (e.g. the Shops entry).
+  final IconData? icon;
+  const CategorySidebarItem({super.key, required this.category, required this.isSelected, required this.onTap, this.icon});
 
   @override
   Widget build(BuildContext context) {
@@ -110,7 +141,9 @@ class CategorySidebarItem extends StatelessWidget {
               border: Border.all(color: isSelected ? Brand.lavenderLine : Brand.line),
             ),
             alignment: Alignment.center,
-            child: CategoryGlyph(category: category, size: 22),
+            child: icon != null
+                ? Icon(icon, size: 22, color: isSelected ? Brand.violetDeep : Brand.muted)
+                : CategoryGlyph(category: category, size: 22),
           ),
           const SizedBox(height: 5),
           Text(

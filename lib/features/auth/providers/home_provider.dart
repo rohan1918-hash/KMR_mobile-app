@@ -4,6 +4,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/constants/api_constants.dart';
 import '../models/home_model.dart';
 import 'auth_provider.dart';
+import '../../../core/catalog_refresh.dart';
 
 // ── Home feed provider ────────────────────────────────────────────────────────
 
@@ -13,6 +14,7 @@ final homeProvider =
 class HomeNotifier extends AsyncNotifier<HomeData> {
   @override
   Future<HomeData> build() async {
+    ref.watch(catalogEpochProvider);   // prices changed: reload, keeping the feed on screen
     // The feed is personalised (recently viewed): wait for the sign-in state and
     // reload when the user signs in or out, so nothing stale is ever shown.
     await ref.watch(authProvider.future);
@@ -66,8 +68,10 @@ class CategoryProductsState {
 class CategoryProductsNotifier
     extends StateNotifier<CategoryProductsState> {
   final int? categoryId; // null = all products
+  /// A whole group (its sub-categories and itself), e.g. "Grocery & Kitchen".
+  final int? departmentId;
 
-  CategoryProductsNotifier(this.categoryId)
+  CategoryProductsNotifier(this.categoryId, {this.departmentId})
       : super(const CategoryProductsState()) {
     loadMore();
   }
@@ -78,6 +82,7 @@ class CategoryProductsNotifier
     try {
       final params = <String, dynamic>{'page': state.page, 'size': 20};
       if (categoryId != null) params['categoryId'] = categoryId;
+      if (departmentId != null) params['departmentId'] = departmentId;
 
       final res  = await ApiClient.dio.get(ApiConstants.products,
           queryParameters: params);
@@ -102,12 +107,62 @@ class CategoryProductsNotifier
     state = const CategoryProductsState();
     await loadMore();
   }
+
+  /// Fresh prices without blanking the grid: the first page replaces the list.
+  Future<void> reloadQuietly() async {
+    if (state.loading) return;
+    try {
+      final params = <String, dynamic>{'page': 0, 'size': 20};
+      if (categoryId != null) params['categoryId'] = categoryId;
+      if (departmentId != null) params['departmentId'] = departmentId;
+      final res = await ApiClient.dio.get(ApiConstants.products, queryParameters: params);
+      final data = res.data as Map<String, dynamic>;
+      if (!mounted) return;
+      state = CategoryProductsState(
+        products: (data['content'] as List)
+            .map((e) => ProductModel.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        hasMore: !(data['last'] as bool),
+        page: 1,
+      );
+    } catch (_) {/* keep what's on screen */}
+  }
 }
 
-final categoryProductsProvider = StateNotifierProvider.family<
-    CategoryProductsNotifier, CategoryProductsState, int?>(
-  (ref, categoryId) => CategoryProductsNotifier(categoryId),
-);
+// autoDispose: opening a category again loads today's prices.
+final categoryProductsProvider = StateNotifierProvider.autoDispose.family<
+    CategoryProductsNotifier, CategoryProductsState, int?>((ref, categoryId) {
+  final n = CategoryProductsNotifier(categoryId);
+  ref.listen(catalogEpochProvider, (_, _) => n.reloadQuietly());
+  return n;
+});
+
+/// Everything in one group (department), for its "All" tab.
+final departmentProductsProvider = StateNotifierProvider.autoDispose.family<
+    CategoryProductsNotifier, CategoryProductsState, int>((ref, departmentId) {
+  final n = CategoryProductsNotifier(null, departmentId: departmentId);
+  ref.listen(catalogEpochProvider, (_, _) => n.reloadQuietly());
+  return n;
+});
+
+/// A group ("Grocery & Kitchen") and its sub-categories ("Dairy, Bread & Eggs"…).
+class CategoryGroup {
+  final CategoryModel group;
+  final List<CategoryModel> children;
+  const CategoryGroup(this.group, this.children);
+}
+
+/// The grocery side's category groups, in the admin's order.
+final categoryTreeProvider = FutureProvider<List<CategoryGroup>>((ref) async {
+  final res = await ApiClient.dio.get(ApiConstants.categoriesTree);
+  return [
+    for (final g in (res.data as List))
+      CategoryGroup(
+        CategoryModel.fromJson((g as Map).cast<String, dynamic>()),
+        [for (final c in (g['children'] as List? ?? const [])) CategoryModel.fromJson((c as Map).cast<String, dynamic>())],
+      ),
+  ];
+});
 
 // ── Analytics provider ────────────────────────────────────────────────────────
 

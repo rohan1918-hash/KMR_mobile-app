@@ -4,8 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 
+import '../../../core/app_config/app_config.dart';
 import '../../../core/theme/brand.dart';
 import '../../../core/widgets/brand_widgets.dart';
+import '../../address/area_gate.dart';
+import '../../address/models/address_model.dart';
 import '../../address/providers/address_provider.dart';
 import '../../address/screens/address_list_screen.dart';
 import '../../auth/models/home_model.dart';
@@ -14,7 +17,14 @@ import '../../auth/providers/home_provider.dart';
 import '../../cart/providers/cart_provider.dart';
 import '../../cart/screens/cart_screen.dart';
 import '../../notifications/screens/notifications_screen.dart';
+import '../../orders/screens/order_detail_screen.dart';
+import '../../notifications/services/notification_service.dart';
 import '../../profile/screens/profile_screen.dart';
+import '../../food/providers/food_providers.dart';
+import '../../food/screens/food_home_screen.dart';
+import '../../food/screens/food_search_screen.dart';
+import '../../food/widgets/food_widgets.dart';
+import '../../food/widgets/mode_switch.dart';
 import '../../search/models/product_query.dart';
 import '../../wishlist/screens/wishlist_screen.dart';
 import '../widgets/banner_slider.dart';
@@ -24,6 +34,7 @@ import '../widgets/home_sections.dart';
 import 'collection_screen.dart';
 import 'categories_screen.dart';
 import '../../../core/widgets/async_view.dart';
+import '../../../core/catalog_refresh.dart';
 
 /// Which bottom tab is showing (other screens can switch it, e.g. "See All").
 final homeTabProvider = StateProvider<int>((ref) => 0);
@@ -35,44 +46,67 @@ void goShopping(BuildContext context, WidgetRef ref) {
   context.go('/home');
 }
 
-// ── Root shell: Home · Categories · Cart · Profile ───────────────────────────
+// ── Root shell ───────────────────────────────────────────────────────────────
+// Grocery: Home · Categories · Cart · Profile.   Food: Food · Search · Cart · Profile.
+// The Grocery | Food switch sits at the top of each side's home.
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
-  static const _tabs = [_HomeTab(), CategoriesScreen(), CartScreen(), ProfileScreen()];
+  static const _groceryTabs = [_HomeTab(), CategoriesScreen(), CartScreen(), ProfileScreen()];
+  static const _foodTabs = [FoodHomeScreen(), FoodSearchScreen(), CartScreen(), ProfileScreen()];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tab = ref.watch(homeTabProvider);
     final cartCount = ref.watch(cartCountProvider);
-    return PopScope(
+    final food = ref.watch(appModeProvider) == AppMode.food;
+    final accent = food ? Food.flame : Brand.violet;
+    // Outside the delivery area the whole app is one "not here yet" screen.
+    return AreaGate(child: PopScope(
       // Back on another tab returns Home instead of leaving the app.
       canPop: tab == 0,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) ref.read(homeTabProvider.notifier).state = 0;
       },
       child: Scaffold(
-        body: IndexedStack(index: tab, children: _tabs),
+        body: _OpenTappedOrder(
+          child: IndexedStack(
+            key: ValueKey(food),
+            index: tab,
+            children: food ? _foodTabs : _groceryTabs,
+          ),
+        ),
         bottomNavigationBar: Container(
           decoration: const BoxDecoration(border: Border(top: BorderSide(color: Brand.line))),
           child: NavigationBar(
             selectedIndex: tab,
-            onDestinationSelected: (i) => ref.read(homeTabProvider.notifier).state = i,
+            indicatorColor: food ? Food.peach : null,
+            onDestinationSelected: (i) {
+              ref.read(homeTabProvider.notifier).state = i;
+              refreshCatalog(ref);   // the tabs stay alive: bring their prices up to date
+            },
             destinations: [
-              const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
-              const NavigationDestination(
-                  icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded), label: 'Categories'),
+              if (food) ...const [
+                NavigationDestination(
+                    icon: Icon(Icons.restaurant_outlined), selectedIcon: Icon(Icons.restaurant_rounded, color: Food.ember), label: 'Food'),
+                NavigationDestination(
+                    icon: Icon(Icons.search_rounded), selectedIcon: Icon(Icons.manage_search_rounded, color: Food.ember), label: 'Search'),
+              ] else ...const [
+                NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
+                NavigationDestination(
+                    icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded), label: 'Categories'),
+              ],
               NavigationDestination(
                 icon: Badge(
                   isLabelVisible: cartCount > 0,
-                  backgroundColor: Brand.violet,
+                  backgroundColor: accent,
                   label: Text(cartCount > 9 ? '9+' : '$cartCount'),
                   child: const Icon(Icons.shopping_cart_outlined),
                 ),
                 selectedIcon: Badge(
                   isLabelVisible: cartCount > 0,
-                  backgroundColor: Brand.violet,
+                  backgroundColor: accent,
                   label: Text(cartCount > 9 ? '9+' : '$cartCount'),
                   child: const Icon(Icons.shopping_cart_rounded),
                 ),
@@ -83,7 +117,7 @@ class HomeScreen extends ConsumerWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -108,21 +142,29 @@ class _HomeTab extends ConsumerWidget {
       body: SafeArea(
         bottom: false,
         child: homeAsync.view(
-          loading: () => const _HomeSkeleton(),
-          error: (e, _) => EmptyState(
-            icon: isOffline(e) ? Icons.wifi_off_rounded : Icons.storefront_outlined,
-            title: "Couldn't load the store",
-            message: apiMessage(e),
-            actionLabel: 'Retry',
-            onAction: () => ref.invalidate(homeProvider),
-          ),
+          loading: () => Column(children: [_TopBar(signedIn: signedIn), const _SwitchRow(), const Expanded(child: _HomeSkeleton())]),
+          error: (e, _) => Column(children: [
+            _TopBar(signedIn: signedIn),
+            const _SwitchRow(),
+            Expanded(
+              child: EmptyState(
+                icon: isOffline(e) ? Icons.wifi_off_rounded : Icons.storefront_outlined,
+                title: "Couldn't load the store",
+                message: apiMessage(e),
+                actionLabel: 'Retry',
+                onAction: () => ref.invalidate(homeProvider),
+              ),
+            ),
+          ]),
           data: (home) => RefreshIndicator(
             color: Brand.violet,
             onRefresh: () => ref.read(homeProvider.notifier).refresh(),
             child: CustomScrollView(slivers: [
               SliverToBoxAdapter(child: _TopBar(signedIn: signedIn)),
+              const SliverToBoxAdapter(child: _SwitchRow()),
               SliverPersistentHeader(pinned: true, delegate: _SearchHeader()),
               if (signedIn) const SliverToBoxAdapter(child: _DeliverTo()),
+              SliverToBoxAdapter(child: _AreaNotice(signedIn: signedIn)),
 
               // The home screen as the admin arranged it (order, layouts, sizes).
               if (home.sections.isNotEmpty) ...[
@@ -189,7 +231,7 @@ class _HomeTab extends ConsumerWidget {
                       crossAxisCount: 2,
                       mainAxisSpacing: 12,
                       crossAxisSpacing: 12,
-                      mainAxisExtent: 262,
+                      mainAxisExtent: kProductCardHeight,
                     ),
                     delegate: SliverChildBuilderDelegate(
                       (_, i) => ProductGridCard(
@@ -223,7 +265,7 @@ class _HomeTab extends ConsumerWidget {
       ),
       SliverToBoxAdapter(
         child: SizedBox(
-          height: 262,
+          height: kProductCardHeight,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -275,6 +317,14 @@ class _TopBar extends ConsumerWidget {
   }
 }
 
+/// The Grocery | Food switch on the grocery home.
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow();
+  @override
+  Widget build(BuildContext context) =>
+      const Padding(padding: EdgeInsets.fromLTRB(16, 2, 16, 8), child: ModeSwitch());
+}
+
 class _SearchHeader extends SliverPersistentHeaderDelegate {
   @override
   double get minExtent => 62;
@@ -283,7 +333,9 @@ class _SearchHeader extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
+    // Exactly the header's extent: a shorter child breaks the sliver layout.
     return Container(
+      height: maxExtent,
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
       child: Material(
@@ -301,8 +353,7 @@ class _SearchHeader extends SliverPersistentHeaderDelegate {
             child: const Row(children: [
               Icon(Icons.search_rounded, color: Brand.muted, size: 21),
               SizedBox(width: 10),
-              Expanded(child: Text('Search for products...', style: TextStyle(color: Brand.faint, fontSize: 14))),
-              Icon(Icons.tune_rounded, color: Brand.violet, size: 20),
+              Expanded(child: Text('Search products, brands and more', style: TextStyle(color: Brand.faint, fontSize: 14))),
             ]),
           ),
         ),
@@ -339,6 +390,60 @@ class _DeliverTo extends ConsumerWidget {
                 style: const TextStyle(fontSize: 12.5, color: Brand.ink, fontWeight: FontWeight.w600)),
           ),
           const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Brand.ink),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Where we deliver, and a clear warning when the customer's address is outside it,
+/// before they spend time choosing products.
+class _AreaNotice extends ConsumerWidget {
+  final bool signedIn;
+  const _AreaNotice({required this.signedIn});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(appConfigProvider); // rebuild once the area has loaded
+    final area = ServiceArea.current;
+    if (area == null || !area.enabled) return const SizedBox.shrink();
+    // Typed list: an untyped `const []` here made firstWhere throw for every signed-in
+    // customer with an address, which blanked the whole home screen.
+    final List<AddressModel> addresses =
+        signedIn ? (ref.watch(addressProvider).valueOrNull ?? const <AddressModel>[]) : const <AddressModel>[];
+    final def = addresses.isEmpty ? null : addresses.firstWhere((a) => a.isDefault, orElse: () => addresses.first);
+    final problem = def?.latitude == null || def?.longitude == null
+        ? null
+        : area.problem(def!.latitude!, def.longitude!, pincode: def.pincode);
+
+    // Inside the area: nothing to say. Only a problem is worth the space.
+    if (problem == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+            color: const Color(0xFFFDECEC),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFFECACA))),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.location_off_outlined, color: Color(0xFFDC2626), size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text("We don't deliver to your address yet",
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: Color(0xFF7F1D1D))),
+              const SizedBox(height: 3),
+              Text('Valley Rush currently delivers ${area.description}. You can browse, but orders to this address can\'t be placed.',
+                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF7F1D1D), height: 1.35)),
+              const SizedBox(height: 6),
+              GestureDetector(
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddressListScreen())),
+                child: const Text('Choose another address',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFFDC2626))),
+              ),
+            ]),
+          ),
         ]),
       ),
     );
@@ -415,4 +520,38 @@ class _HomeSkeleton extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// Opens the order whose push alert was tapped in the phone's notification bar.
+class _OpenTappedOrder extends ConsumerStatefulWidget {
+  final Widget child;
+  const _OpenTappedOrder({required this.child});
+  @override
+  ConsumerState<_OpenTappedOrder> createState() => _OpenTappedOrderState();
+}
+
+class _OpenTappedOrderState extends ConsumerState<_OpenTappedOrder> {
+  @override
+  void initState() {
+    super.initState();
+    NotificationService.pendingOrder.addListener(_open);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _open());
+  }
+
+  @override
+  void dispose() {
+    NotificationService.pendingOrder.removeListener(_open);
+    super.dispose();
+  }
+
+  void _open() {
+    final id = NotificationService.pendingOrder.value;
+    if (id == null || !mounted || ref.read(authProvider).valueOrNull == null) return;
+    NotificationService.pendingOrder.value = null;
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: id)));
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

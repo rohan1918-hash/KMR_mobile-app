@@ -160,7 +160,7 @@ class HomeSectionView extends StatelessWidget {
         final ribbon = switch (section.source) { 'NEW_ARRIVALS' => 'NEW', 'TRENDING' => 'HOT', _ => null };
         return row(292, 162, (p) => TallProductCard(product: p, ribbon: ribbon, onTap: () => onProduct(p)));
       case 'GRID_2':
-        return grid(2, 262, (p) => ProductGridCard(product: p, onTap: () => onProduct(p)));
+        return grid(2, kProductCardHeight, (p) => ProductGridCard(product: p, onTap: () => onProduct(p)));
       case 'GRID_3':
         return grid(3, 196, (p) => MiniProductCard(product: p, onTap: () => onProduct(p)));
       case 'RANKED_LIST':
@@ -189,7 +189,7 @@ class HomeSectionView extends StatelessWidget {
           ),
         );
       default: // CARDS
-        return row(262, null, (p) => ProductCard(product: p, onTap: () => onProduct(p)), gap: 0);
+        return row(kProductCardHeight, null, (p) => ProductCard(product: p, onTap: () => onProduct(p)), gap: 0);
     }
   }
 }

@@ -18,6 +18,15 @@ class NotificationService {
 
   static bool _ready = false;
 
+  /// An order whose push alert the customer tapped in the notification bar; the
+  /// home screen opens it (and clears this) as soon as it is on screen.
+  static final pendingOrder = ValueNotifier<int?>(null);
+
+  static int? _orderOf(RemoteMessage? m) {
+    if (m == null || m.data['type'] != 'order') return null;
+    return int.tryParse('${m.data['refId'] ?? ''}');
+  }
+
   /// Initialise Firebase and request permission. Safe to call once at startup;
   /// no-ops (and never throws) if Firebase isn't configured on the platform.
   static Future<void> init() async {
@@ -28,6 +37,12 @@ class NotificationService {
       FirebaseMessaging.onBackgroundMessage(_onBackgroundMessage);
       // Re-register whenever FCM rotates the token.
       messaging.onTokenRefresh.listen(DeviceService.register);
+      // Tapping an order alert opens that order: from a closed app, or from the background.
+      pendingOrder.value = _orderOf(await messaging.getInitialMessage());
+      FirebaseMessaging.onMessageOpenedApp.listen((m) {
+        final id = _orderOf(m);
+        if (id != null) pendingOrder.value = id;
+      });
       _ready = true;
     } catch (e) {
       debugPrint('FCM init skipped: $e');

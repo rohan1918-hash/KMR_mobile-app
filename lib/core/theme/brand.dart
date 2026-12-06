@@ -83,7 +83,10 @@ class Brand {
           bodyMedium: const TextStyle(fontSize: 14, color: inkSoft, height: 1.5),
           bodySmall: const TextStyle(fontSize: 12, color: muted, height: 1.4),
           labelLarge: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-        );
+        )
+        // The styles above name no font, so without this every body text fell back
+        // to the phone's default (Roboto) while buttons and menus were Poppins.
+        .apply(fontFamily: font);
     final pill = RoundedRectangleBorder(borderRadius: BorderRadius.circular(28));
     return base.copyWith(
       scaffoldBackgroundColor: page,
