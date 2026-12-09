@@ -75,7 +75,7 @@ class HomeSectionView extends StatelessWidget {
         ]);
       case 'SPLIT':
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: LayoutBuilder(builder: (_, constraints) {
             final cols = vrGridColumns(constraints.maxWidth, min: 2, max: 4);
             return GridView.builder(
@@ -100,7 +100,7 @@ class HomeSectionView extends StatelessWidget {
     final list = section.categories;
     if (section.layout == 'GRID') {
       return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         child: LayoutBuilder(builder: (_, constraints) {
           final cols = constraints.maxWidth >= 620 ? 6 : 4;
           return GridView.builder(
@@ -109,7 +109,7 @@ class HomeSectionView extends StatelessWidget {
             padding: EdgeInsets.zero,
             itemCount: list.length,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: cols, mainAxisSpacing: 12, crossAxisSpacing: 10, mainAxisExtent: 98),
+                crossAxisCount: cols, mainAxisSpacing: 12, crossAxisSpacing: 10, mainAxisExtent: 112),
             itemBuilder: (_, i) => InkWell(
               borderRadius: BorderRadius.circular(14),
               onTap: () => onCategory(list[i]),
@@ -142,18 +142,18 @@ class HomeSectionView extends StatelessWidget {
   // ── Products ─────────────────────────────────────────────────────────────
   Widget _products() {
     final list = section.products;
-    Widget row(double height, double? width, Widget Function(ProductModel) tile, {double gap = 10}) => SizedBox(
+    Widget row(double height, double? width, Widget Function(ProductModel) tile, {double gap = 12}) => SizedBox(
           height: height,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: list.length,
             separatorBuilder: (_, _) => SizedBox(width: gap),
             itemBuilder: (_, i) => width == null ? tile(list[i]) : SizedBox(width: width, child: tile(list[i])),
           ),
         );
     Widget grid(int minCols, double extent, Widget Function(ProductModel) tile) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: LayoutBuilder(builder: (_, constraints) {
             final cols = vrGridColumns(constraints.maxWidth, min: minCols, max: minCols + 2);
             return GridView.builder(
@@ -162,7 +162,7 @@ class HomeSectionView extends StatelessWidget {
               padding: EdgeInsets.zero,
               itemCount: list.length,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: cols, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: extent),
+                  crossAxisCount: cols, mainAxisSpacing: 12, crossAxisSpacing: 12, mainAxisExtent: extent),
               itemBuilder: (_, i) => tile(list[i]),
             );
           }),
@@ -172,36 +172,36 @@ class HomeSectionView extends StatelessWidget {
       case 'HERO_CAROUSEL':
         return _HeroCarousel(products: list, onProduct: onProduct);
       case 'LARGE_CARDS':
-        return row(132, 292, (p) => WideProductCard(product: p, onTap: () => onProduct(p)));
+        return row(142, 296, (p) => WideProductCard(product: p, onTap: () => onProduct(p)));
       case 'TALL_CARDS':
         final ribbon = switch (section.source) { 'NEW_ARRIVALS' => 'NEW', 'TRENDING' => 'HOT', _ => null };
-        return row(292, 162, (p) => TallProductCard(product: p, ribbon: ribbon, onTap: () => onProduct(p)));
+        return row(298, 166, (p) => TallProductCard(product: p, ribbon: ribbon, onTap: () => onProduct(p)));
       case 'GRID_2':
         return grid(2, kProductCardHeight, (p) => ProductGridCard(product: p, onTap: () => onProduct(p)));
       case 'GRID_3':
-        return grid(3, 196, (p) => MiniProductCard(product: p, onTap: () => onProduct(p)));
+        return grid(3, 206, (p) => MiniProductCard(product: p, onTap: () => onProduct(p)));
       case 'RANKED_LIST':
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(children: [
             for (var i = 0; i < list.length; i++)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.only(bottom: 10),
                 child: RankedProductRow(product: list[i], rank: i + 1, onTap: () => onProduct(list[i])),
               ),
           ]),
         );
       case 'COMPACT_ROW':
-        return row(140, null, (p) => ThumbProduct(product: p, onTap: () => onProduct(p)), gap: 12);
+        return row(146, null, (p) => ThumbProduct(product: p, onTap: () => onProduct(p)), gap: 12);
       case 'TWO_ROW_SCROLL':
         return SizedBox(
-          height: 2 * 190 + 10,
+          height: 2 * 204 + 12,
           child: GridView.builder(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: list.length,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, mainAxisExtent: 140),
+                crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, mainAxisExtent: 146),
             itemBuilder: (_, i) => MiniProductCard(product: list[i], onTap: () => onProduct(list[i])),
           ),
         );
@@ -235,7 +235,7 @@ class _HeroCarouselState extends State<_HeroCarousel> {
     final c = context.vr;
     return Column(children: [
       SizedBox(
-        height: 220,
+        height: 228,
         child: PageView.builder(
           controller: _controller,
           itemCount: widget.products.length,

@@ -106,7 +106,7 @@ class HeroProductCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 10, letterSpacing: 0.7, color: c.faint, fontWeight: FontWeight.w600)),
               Text(product.name,
-                  maxLines: 3,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.ink, height: 1.25)),
               const Spacer(),

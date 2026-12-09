@@ -5,10 +5,10 @@ import '../../../core/widgets/brand_widgets.dart';
 import '../../../core/widgets/vr_responsive.dart';
 import '../../auth/models/home_model.dart';
 
-const _kImageHeight = 132.0;
+const _kImageHeight = 136.0;
 
 /// Height of a [ProductCard] in rails and grids: every grid uses this.
-const kProductCardHeight = 296.0;
+const kProductCardHeight = 308.0;
 
 /// Minimalist product tile: crisp framed image well, clean hierarchy, price/MRP,
 /// saving pill, rating badge and seller line.
@@ -23,10 +23,10 @@ class ProductCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.vr;
     final hasDiscount = product.discountPercent > 0 && product.mrp > product.sellingPrice;
-    final r = BorderRadius.circular(Brand.radius);
+    final r = BorderRadius.circular(18);
     return Container(
       width: cardWidth == double.infinity ? null : cardWidth,
-      margin: EdgeInsets.only(right: cardWidth == double.infinity ? 0 : 10),
+      margin: EdgeInsets.only(right: cardWidth == double.infinity ? 0 : 12),
       decoration: BoxDecoration(
         color: c.card,
         borderRadius: r,

@@ -93,51 +93,44 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           error: e,
           onRetry: () => ref.read(productDetailProvider(widget.productId).notifier).refresh(),
         ),
-        data: (detail) => Stack(
-          children: [
-            CustomScrollView(
-              slivers: [
-                _ImageGalleryAppBar(
-                  detail: detail,
-                  imageIndex: _imageIndex,
-                  isWishlisted: isWishlisted,
-                  pageController: _pageController,
-                  onImageChanged: (i) => setState(() => _imageIndex = i),
-                  onWishlistTap: () => _toggleWishlist(detail.id, isWishlisted),
-                ),
-                SliverToBoxAdapter(child: _NameSection(detail: detail, onRatingTap: _scrollToReviews)),
-                SliverToBoxAdapter(child: _PriceSection(detail: detail, selectedSellerIndex: _sellerIndex)),
-                SliverToBoxAdapter(
-                  child: _SellerCard(
-                    detail: detail,
-                    selectedIndex: _sellerIndex,
-                    onSellerSelected: (i) => setState(() => _sellerIndex = i),
-                  ),
-                ),
-                if (detail.description != null && detail.description!.isNotEmpty)
-                  SliverToBoxAdapter(child: _DescriptionSection(description: detail.description!)),
-                if (detail.specifications.isNotEmpty)
-                  SliverToBoxAdapter(child: _SpecificationsTable(specs: detail.specifications)),
-                SliverToBoxAdapter(child: _ReviewsSection(key: _reviewsKey, detail: detail, onWrite: () => _writeReview(detail))),
-                if (detail.related.isNotEmpty) SliverToBoxAdapter(child: _RelatedProducts(products: detail.related)),
-                const SliverToBoxAdapter(child: SizedBox(height: 158)),
-              ],
+        data: (detail) => CustomScrollView(
+          slivers: [
+            _ImageGalleryAppBar(
+              detail: detail,
+              imageIndex: _imageIndex,
+              isWishlisted: isWishlisted,
+              pageController: _pageController,
+              onImageChanged: (i) => setState(() => _imageIndex = i),
+              onWishlistTap: () => _toggleWishlist(detail.id, isWishlisted),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: _StickyCartBar(
+            SliverToBoxAdapter(child: _NameSection(detail: detail, onRatingTap: _scrollToReviews)),
+            SliverToBoxAdapter(child: _PriceSection(detail: detail, selectedSellerIndex: _sellerIndex)),
+            SliverToBoxAdapter(
+              child: _SellerCard(
                 detail: detail,
-                sellerIndex: _sellerIndex,
-                adding: _addingToCart,
-                onAddToCart: () => _addToCart(detail),
-                onBuyNow: () => _buyNow(detail),
+                selectedIndex: _sellerIndex,
+                onSellerSelected: (i) => setState(() => _sellerIndex = i),
               ),
             ),
+            if (detail.description != null && detail.description!.isNotEmpty)
+              SliverToBoxAdapter(child: _DescriptionSection(description: detail.description!)),
+            if (detail.specifications.isNotEmpty)
+              SliverToBoxAdapter(child: _SpecificationsTable(specs: detail.specifications)),
+            SliverToBoxAdapter(child: _ReviewsSection(key: _reviewsKey, detail: detail, onWrite: () => _writeReview(detail))),
+            if (detail.related.isNotEmpty) SliverToBoxAdapter(child: _RelatedProducts(products: detail.related)),
+            const SliverToBoxAdapter(child: SizedBox(height: 24)),
           ],
         ),
       ),
+      bottomNavigationBar: detailAsync.valueOrNull == null
+          ? null
+          : _StickyCartBar(
+              detail: detailAsync.valueOrNull!,
+              sellerIndex: _sellerIndex,
+              adding: _addingToCart,
+              onAddToCart: () => _addToCart(detailAsync.valueOrNull!),
+              onBuyNow: () => _buyNow(detailAsync.valueOrNull!),
+            ),
     );
   }
 
@@ -337,8 +330,8 @@ class _GalleryView extends StatelessWidget {
           ),
           if (images.length > 1)
             Positioned(
-              top: 58,
-              right: 22,
+              left: 22,
+              bottom: hasThumbs ? 88 : 18,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(

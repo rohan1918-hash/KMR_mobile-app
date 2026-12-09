@@ -105,7 +105,7 @@ class BannerCard extends StatelessWidget {
                 ),
               ),
             ),
-            if (banner.imageUrl != null && banner.imageUrl!.isNotEmpty)
+            if (banner.imageUrl != null && banner.imageUrl!.isNotEmpty) ...[
               Positioned(
                 right: 0,
                 top: 0,
@@ -117,8 +117,24 @@ class BannerCard extends StatelessWidget {
                   errorWidget: (_, _, _) => const SizedBox.shrink(),
                 ),
               ),
+              const Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0xD90D0F14), Color(0x990D0F14), Colors.transparent],
+                      stops: [0.0, 0.45, 0.85],
+                    ),
+                  ),
+                ),
+              ),
+            ],
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 150, 18),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                18,
+                (banner.imageUrl != null && banner.imageUrl!.isNotEmpty) ? 148 : 20,
+                18,
+              ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
                 Text(banner.title,
                     maxLines: 2,

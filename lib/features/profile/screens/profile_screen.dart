@@ -165,15 +165,31 @@ class ProfileScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 20),
               // Shortcuts
-              Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-                IconTile(icon: Icons.receipt_long_rounded, label: 'Orders', onTap: () => _go(context, const OrdersScreen())),
-                IconTile(icon: Icons.favorite_border_rounded, label: 'Wishlist', onTap: () => _go(context, const AreaGate(child: WishlistScreen()))),
-                IconTile(icon: Icons.location_on_outlined, label: 'Addresses', onTap: () => _go(context, const AddressListScreen())),
-                IconTile(
-                  icon: Icons.notifications_none_rounded,
-                  label: 'Alerts',
-                  badge: unread,
-                  onTap: () => _go(context, const NotificationsScreen()),
+              Row(children: [
+                Expanded(
+                  child: Center(
+                    child: IconTile(icon: Icons.receipt_long_rounded, label: 'Orders', onTap: () => _go(context, const OrdersScreen())),
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: IconTile(icon: Icons.favorite_border_rounded, label: 'Wishlist', onTap: () => _go(context, const AreaGate(child: WishlistScreen()))),
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: IconTile(icon: Icons.location_on_outlined, label: 'Addresses', onTap: () => _go(context, const AddressListScreen())),
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: IconTile(
+                      icon: Icons.notifications_none_rounded,
+                      label: 'Alerts',
+                      badge: unread,
+                      onTap: () => _go(context, const NotificationsScreen()),
+                    ),
+                  ),
                 ),
               ]),
               const SizedBox(height: 20),

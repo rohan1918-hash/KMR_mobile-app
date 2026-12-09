@@ -200,7 +200,7 @@ class _RestaurantRow extends StatelessWidget {
                 const Icon(Icons.star_rounded, size: 15, color: Food.leaf),
                 Text(r.rating <= 0 ? ' New' : ' ${r.rating.toStringAsFixed(1)}',
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: c.inkSoft)),
-                Text('  ·  ${r.eta}', style: TextStyle(fontSize: 12.5, color: c.muted)),
+                if (r.eta.trim().isNotEmpty) Text('  ·  ${r.eta}', style: TextStyle(fontSize: 12.5, color: c.muted)),
                 if (!r.open) const Text('  ·  Closed', style: TextStyle(fontSize: 12.5, color: Brand.danger, fontWeight: FontWeight.w600)),
               ]),
               if (r.cuisines != null)

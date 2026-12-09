@@ -57,7 +57,7 @@ class CartScreen extends ConsumerWidget {
                   child: VrConstrained(
                     maxWidth: 760,
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                       children: [
                         if (cart.closedShops.isNotEmpty)
                           Padding(

@@ -229,10 +229,13 @@ class RestaurantCard extends StatelessWidget {
               if (r.bestDiscount > 0)
                 Positioned(
                   left: 14,
+                  right: r.eta.trim().isNotEmpty ? 108 : 14,
                   bottom: 12,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const Text('UP TO', style: TextStyle(color: Brand.saffronLight, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1)),
                     Text('${r.bestDiscount}% OFF',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, height: 1.05, letterSpacing: -0.5)),
                   ]),
                 ),
@@ -250,19 +253,20 @@ class RestaurantCard extends StatelessWidget {
                     ]),
                   ),
                 ),
-              Positioned(
-                right: 12,
-                bottom: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                  decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(20)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.schedule_rounded, size: 13, color: c.ink),
-                    const SizedBox(width: 4),
-                    Text(r.eta, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: c.ink)),
-                  ]),
+              if (r.eta.trim().isNotEmpty)
+                Positioned(
+                  right: 12,
+                  bottom: 12,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(20)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.schedule_rounded, size: 13, color: c.ink),
+                      const SizedBox(width: 4),
+                      Text(r.eta, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: c.ink)),
+                    ]),
+                  ),
                 ),
-              ),
             ]),
           ),
           Padding(
@@ -517,7 +521,7 @@ class OfferDishCard extends StatelessWidget {
   const OfferDishCard({super.key, required this.dish, required this.onTap});
 
   static const width = 168.0;
-  static const height = 268.0;
+  static const height = 276.0;
 
   @override
   Widget build(BuildContext context) {

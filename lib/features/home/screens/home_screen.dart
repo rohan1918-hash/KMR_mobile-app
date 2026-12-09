@@ -208,7 +208,7 @@ class _HomeTab extends ConsumerWidget {
                     ),
                   ),
                   SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     sliver: SliverLayoutBuilder(builder: (_, constraints) {
                       final cols = vrGridColumns(constraints.crossAxisExtent);
                       return SliverGrid(
@@ -253,7 +253,7 @@ class _HomeTab extends ConsumerWidget {
           height: kProductCardHeight,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: products.length,
             itemBuilder: (_, i) => ProductCard(
               product: products[i],
@@ -516,38 +516,35 @@ class _ValleySuiteStrip extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SectionHeader(title: 'More from Valley Rush', subtitle: 'New member experiences launching soon'),
       SizedBox(
-        height: 82,
+        height: 92,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           itemCount: entries.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 10),
+          separatorBuilder: (_, _) => const SizedBox(width: 12),
           itemBuilder: (_, i) {
             final (icon, label, route) = entries[i];
-            return InkWell(
-              borderRadius: BorderRadius.circular(16),
+            return AppCard(
+              radius: 18,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               onTap: () => context.push(route),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: c.card,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: c.line),
-                ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(color: c.accentTile, borderRadius: BorderRadius.circular(12)),
-                    child: Icon(icon, color: c.accentDeep, size: 20),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: c.accentTile,
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(color: c.line.withValues(alpha: 0.7), width: 0.75),
                   ),
-                  const SizedBox(width: 10),
-                  Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.ink)),
-                    Text('Preview', style: TextStyle(fontSize: 11, color: c.accentDeep, fontWeight: FontWeight.w600)),
-                  ]),
+                  child: Icon(icon, color: c.actionAccent, size: 20),
+                ),
+                const SizedBox(width: 10),
+                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.ink)),
+                  Text('Preview', style: TextStyle(fontSize: 11, color: c.actionAccent, fontWeight: FontWeight.w600)),
                 ]),
-              ),
+              ]),
             );
           },
         ),
@@ -570,7 +567,7 @@ class _Promises extends StatelessWidget {
       (Icons.headset_mic_outlined, '24/7 Support', "We're here for you"),
     ];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 22, 14, 0),
+      padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
       child: AppCard(
         radius: 22,
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),

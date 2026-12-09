@@ -102,11 +102,22 @@ class _PixelBuddyViewState extends State<PixelBuddyView> with SingleTickerProvid
     );
   }
 
-  @override
-  void dispose() {
+  void _removeQuip() {
     _dismissTimer?.cancel();
+    _dismissTimer = null;
     _quipEntry?.remove();
     _quipEntry = null;
+  }
+
+  @override
+  void deactivate() {
+    _removeQuip();
+    super.deactivate();
+  }
+
+  @override
+  void dispose() {
+    _removeQuip();
     _tapCtrl.dispose();
     super.dispose();
   }
@@ -135,9 +146,13 @@ class _PixelBuddyViewState extends State<PixelBuddyView> with SingleTickerProvid
     if (box == null || overlay == null) return;
     final offset = box.localToGlobal(Offset.zero);
     final size = box.size;
-    final screenW = MediaQuery.sizeOf(context).width;
+    final mq = MediaQuery.of(context);
+    final screenW = mq.size.width;
+    final screenH = mq.size.height;
     final left = (offset.dx + size.width / 2 - 125).clamp(16.0, math.max(16.0, screenW - 266));
-    final top = (offset.dy - 72).clamp(40.0, offset.dy + size.height + 8);
+    final showBelow = offset.dy < mq.padding.top + 110;
+    final rawTop = showBelow ? (offset.dy + size.height + 8) : (offset.dy - 78);
+    final top = rawTop.clamp(mq.padding.top + 8, math.max(mq.padding.top + 8, screenH - mq.padding.bottom - 96));
 
     final entry = OverlayEntry(
       builder: (ctx) {

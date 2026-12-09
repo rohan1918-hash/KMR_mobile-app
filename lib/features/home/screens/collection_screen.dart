@@ -152,9 +152,9 @@ class _CollectionScreenState extends State<CollectionScreen> {
     return SliverLayoutBuilder(builder: (_, constraints) {
       final w = constraints.crossAxisExtent;
       final (columns, extent) = switch (_layout) {
-        'LIST' => (w >= 680 ? 2 : 1, 128.0),
-        'SHOWCASE' => (w >= 760 ? 2 : 1, 220.0),
-        'COMPACT' => (vrGridColumns(w, min: 3, max: 5), 196.0),
+        'LIST' => (w >= 680 ? 2 : 1, 142.0),
+        'SHOWCASE' => (w >= 760 ? 2 : 1, 228.0),
+        'COMPACT' => (vrGridColumns(w, min: 3, max: 5), 206.0),
         _ => (vrGridColumns(w), kProductCardHeight),
       };
       return SliverGrid(

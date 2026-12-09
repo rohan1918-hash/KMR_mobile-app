@@ -41,12 +41,12 @@ class WishlistScreen extends ConsumerWidget {
             child: LayoutBuilder(builder: (_, constraints) {
               final cols = vrGridColumns(constraints.maxWidth);
               return GridView.builder(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(16),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: cols,
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
-                  mainAxisExtent: 288,
+                  mainAxisExtent: 304,
                 ),
                 itemCount: items.length,
                 itemBuilder: (_, i) => _WishlistCard(item: items[i]),
