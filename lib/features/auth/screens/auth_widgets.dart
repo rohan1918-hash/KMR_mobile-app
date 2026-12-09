@@ -10,37 +10,14 @@ class FieldLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
         text,
-        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Brand.ink),
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.vr.ink),
       );
 }
 
 InputDecoration inputDecoration({String? hintText, IconData? icon}) => InputDecoration(
       hintText: hintText,
-      prefixIcon: icon == null ? null : Icon(icon, size: 20, color: Brand.muted),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Brand.line),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Brand.line),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Brand.violet, width: 1.6),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Brand.danger),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Brand.danger, width: 1.6),
-      ),
+      prefixIcon: icon == null ? null : Icon(icon, size: 20),
       errorMaxLines: 2,
-      filled: true,
-      fillColor: Colors.white,
     );
 
 /// Brand gradient pill — the main action on every auth screen.
@@ -55,26 +32,49 @@ class PrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) => GradientButton(label: label, loading: loading, onPressed: onPressed);
 }
 
-/// Violet header with the logo used at the top of auth screens.
+/// Obsidian & Burnished Saffron header matching iOS `AuthHeaderView`.
 class AuthHeader extends StatelessWidget {
   final String title;
   final String subtitle;
-  const AuthHeader({super.key, required this.title, required this.subtitle});
+  final Widget? trailing;
+  const AuthHeader({super.key, required this.title, required this.subtitle, this.trailing});
 
   @override
   Widget build(BuildContext context) => Container(
         width: double.infinity,
-        padding: EdgeInsets.fromLTRB(24, MediaQuery.of(context).padding.top + 28, 24, 36),
+        padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 18, 20, 26),
         decoration: const BoxDecoration(
           gradient: Brand.hero,
           borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const VrLogo(height: 34, onDark: true),
-          const SizedBox(height: 26),
-          Text(title, style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          Text(subtitle, style: TextStyle(color: Colors.white.withValues(alpha: 0.82), fontSize: 14, height: 1.4)),
-        ]),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(
+                children: [
+                  const VrLogo(height: 26, onDark: true),
+                  const Spacer(),
+                  if (trailing != null) trailing!,
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitle,
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.76), fontSize: 13.5, height: 1.4),
+              ),
+            ]),
+          ),
+        ),
       );
 }

@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/maps/map_markers.dart';
 import '../../../core/maps/maps_api.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/theme/brand.dart';
 
 class _Pin {
   final String? label;
@@ -68,12 +68,9 @@ class _Tracking {
   }
 }
 
-/// Live delivery map on the order screen: rider, shop and home pins, the road
-/// still to cover and an ETA, refreshed every 10 seconds.
+/// Live delivery map on the order screen: rider, shop and home pins, route & ETA.
 class LiveTrackingCard extends StatefulWidget {
   final int orderId;
-
-  /// Called when the rider marks the order delivered, so the screen can refresh.
   final VoidCallback onDelivered;
 
   const LiveTrackingCard({super.key, required this.orderId, required this.onDelivered});
@@ -107,9 +104,7 @@ class _LiveTrackingCardState extends State<LiveTrackingCard> {
     try {
       final cfg = await MapsApi.ensureReady();
       if (mounted) setState(() => _config = cfg);
-    } catch (_) {
-      // Map can't be drawn; the status text below still works.
-    }
+    } catch (_) {}
     await _refresh();
     _timer = Timer.periodic(_refreshEvery, (_) => _refresh());
   }
@@ -155,14 +150,14 @@ class _LiveTrackingCardState extends State<LiveTrackingCard> {
       if (t.shop != null) {
         await pins.create(PointAnnotationOptions(
           geometry: t.shop!.point,
-          image: await MapMarkers.icon(Icons.storefront, const Color(0xFFE65100)),
+          image: await MapMarkers.icon(Icons.storefront, Brand.saffron),
           iconSize: 0.5,
         ));
       }
       if (t.drop != null) {
         await pins.create(PointAnnotationOptions(
           geometry: t.drop!.point,
-          image: await MapMarkers.icon(Icons.home_rounded, const Color(0xFF15803D)),
+          image: await MapMarkers.icon(Icons.home_rounded, Brand.success),
           iconSize: 0.5,
         ));
       }
@@ -172,7 +167,7 @@ class _LiveTrackingCardState extends State<LiveTrackingCard> {
       if (_riderPin == null) {
         _riderPin = await pins.create(PointAnnotationOptions(
           geometry: t.rider!.point,
-          image: await MapMarkers.icon(Icons.two_wheeler, const Color(0xFF1D4ED8)),
+          image: await MapMarkers.icon(Icons.two_wheeler, Brand.obsidian),
           iconSize: 0.55,
           symbolSortKey: 10,
         ));
@@ -186,9 +181,9 @@ class _LiveTrackingCardState extends State<LiveTrackingCard> {
     if (t.route != null && t.route!.path.length > 1) {
       await lines.create(PolylineAnnotationOptions(
         geometry: LineString(coordinates: t.route!.path),
-        lineColor: const Color(0xFF1D4ED8).toARGB32(),
+        lineColor: Brand.saffron.toARGB32(),
         lineWidth: 5,
-        lineOpacity: 0.85,
+        lineOpacity: 0.88,
       ));
     }
 
@@ -202,11 +197,7 @@ class _LiveTrackingCardState extends State<LiveTrackingCard> {
     final t = _t;
     final map = _map;
     if (t == null || map == null) return;
-    final pts = [
-      if (t.live) t.rider?.point,
-      t.shop?.point,
-      t.drop?.point,
-    ].whereType<Point>().toList();
+    final pts = [if (t.live) t.rider?.point, t.shop?.point, t.drop?.point].whereType<Point>().toList();
     if (pts.isEmpty) return;
     if (pts.length == 1) {
       await map.flyTo(CameraOptions(center: pts.first, zoom: 15), MapAnimationOptions(duration: 600));
@@ -227,8 +218,6 @@ class _LiveTrackingCardState extends State<LiveTrackingCard> {
     _timer?.cancel();
     super.dispose();
   }
-
-  // ── UI ───────────────────────────────────────────────────────────────────
 
   String get _headline {
     final t = _t;
@@ -258,19 +247,19 @@ class _LiveTrackingCardState extends State<LiveTrackingCard> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final t = _t;
     final showMap = _config?.hasToken == true && t != null && (t.drop != null || t.shop != null);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(_headline,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textDark)),
+      Text(_headline, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: c.ink)),
       if (_seenText != null) ...[
         const SizedBox(height: 4),
-        Text(_seenText!, style: const TextStyle(fontSize: 12, color: AppColors.textGrey)),
+        Text(_seenText!, style: TextStyle(fontSize: 12, color: c.muted)),
       ],
       const SizedBox(height: 12),
       if (showMap)
         ClipRRect(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           child: SizedBox(
             height: 230,
             child: Stack(children: [
@@ -278,22 +267,19 @@ class _LiveTrackingCardState extends State<LiveTrackingCard> {
                 key: ValueKey('tracking-${widget.orderId}'),
                 styleUri: _config!.styleUrl,
                 // ignore: deprecated_member_use
-                cameraOptions: CameraOptions(
-                  center: (t.drop ?? t.shop)!.point,
-                  zoom: 14,
-                ),
+                cameraOptions: CameraOptions(center: (t.drop ?? t.shop)!.point, zoom: 14),
                 onMapCreated: _onMapCreated,
               ),
               Positioned(
-                right: 8,
-                bottom: 8,
+                right: 10,
+                bottom: 10,
                 child: Material(
-                  color: Colors.white,
-                  shape: const CircleBorder(),
+                  color: c.card,
+                  shape: CircleBorder(side: BorderSide(color: c.line)),
                   elevation: 2,
                   child: IconButton(
                     tooltip: 'Show whole route',
-                    icon: const Icon(Icons.center_focus_strong, size: 20, color: AppColors.dark),
+                    icon: Icon(Icons.center_focus_strong, size: 20, color: c.ink),
                     onPressed: _fitAll,
                   ),
                 ),
@@ -304,23 +290,22 @@ class _LiveTrackingCardState extends State<LiveTrackingCard> {
       if (t?.riderName != null) ...[
         const SizedBox(height: 12),
         Row(children: [
-          const CircleAvatar(
+          CircleAvatar(
             radius: 20,
-            backgroundColor: Color(0xFFDBEAFE),
-            child: Icon(Icons.two_wheeler, color: Color(0xFF1D4ED8), size: 22),
+            backgroundColor: c.accentTile,
+            child: Icon(Icons.two_wheeler_rounded, color: c.accentDeep, size: 22),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(t!.riderName!, style: const TextStyle(fontWeight: FontWeight.w700)),
-              if (t.vehicle != null && t.vehicle!.isNotEmpty)
-                Text(t.vehicle!, style: const TextStyle(fontSize: 12, color: AppColors.textGrey)),
+              Text(t!.riderName!, style: TextStyle(fontWeight: FontWeight.w700, color: c.ink)),
+              if (t.vehicle != null && t.vehicle!.isNotEmpty) Text(t.vehicle!, style: TextStyle(fontSize: 12, color: c.muted)),
             ]),
           ),
           if (t.riderPhone != null && t.riderPhone!.isNotEmpty)
             OutlinedButton.icon(
               onPressed: () => launchUrl(Uri(scheme: 'tel', path: t.riderPhone)),
-              icon: const Icon(Icons.call, size: 18),
+              icon: const Icon(Icons.call_rounded, size: 17),
               label: const Text('Call'),
             ),
         ]),

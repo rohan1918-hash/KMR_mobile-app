@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/theme/brand.dart';
 import '../providers/profile_provider.dart';
 import '../../../core/widgets/async_view.dart';
 import '../../../core/widgets/brand_widgets.dart';
+import '../../../core/widgets/vr_responsive.dart';
+import '../../../core/widgets/vr_skeletons.dart';
 
 class ProfileEditScreen extends ConsumerStatefulWidget {
   const ProfileEditScreen({super.key});
@@ -38,31 +39,27 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
             phone: _phone.text.trim(),
           );
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Profile updated')));
+        showSnack(context, 'Profile updated');
         Navigator.pop(context);
       }
     } catch (_) {
       if (mounted) {
         setState(() => _saving = false);
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Could not update profile. Try again.')));
+        showSnack(context, 'Could not update profile. Try again.', error: true);
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final async = ref.watch(profileProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        title: const Text('Edit Profile',
-            style: TextStyle(color: AppColors.textDark, fontSize: 18)),
-      ),
+      backgroundColor: c.page,
+      appBar: AppBar(title: const Text('Edit Profile')),
       body: async.view(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+        loading: () => const VrListSkeleton(count: 4, itemHeight: 68),
         error: (e, _) => ErrorView(error: e, title: "Couldn't load your profile", onRetry: () => ref.invalidate(profileProvider)),
         data: (p) {
           if (!_prefilled) {
@@ -72,43 +69,48 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
           }
           return Form(
             key: _formKey,
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Center(
-                  child: CircleAvatar(
-                    radius: 40,
-                    backgroundColor: Brand.lavenderTile,
-                    child: Text(
-                      p.name.isNotEmpty ? p.name[0].toUpperCase() : '?',
-                      style: const TextStyle(
-                          color: AppColors.primary, fontSize: 32, fontWeight: FontWeight.w700),
+            child: VrConstrained(
+              maxWidth: 560,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Center(
+                    child: Container(
+                      width: 84,
+                      height: 84,
+                      decoration: BoxDecoration(
+                        gradient: Brand.hero,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Brand.saffronLight.withValues(alpha: 0.45), width: 2),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        p.name.isNotEmpty ? p.name[0].toUpperCase() : '?',
+                        style: const TextStyle(color: Brand.saffronLight, fontSize: 32, fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                _field(_name, 'Full name',
-                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null),
-                _readonly('Email', p.email),
-                _field(_phone, 'Phone number',
-                    keyboard: TextInputType.phone, maxLen: 10, digitsOnly: true,
+                  const SizedBox(height: 24),
+                  _field(
+                    _name,
+                    'Full name',
+                    validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null,
+                  ),
+                  _readonly(c, 'Email', p.email),
+                  _field(
+                    _phone,
+                    'Phone number',
+                    keyboard: TextInputType.phone,
+                    maxLen: 10,
+                    digitsOnly: true,
                     validator: (v) => (v != null && v.isNotEmpty && v.length != 10)
                         ? 'Enter a 10-digit number'
-                        : null),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 48,
-                  child: ElevatedButton(
-                    onPressed: _saving ? null : _save,
-                    child: _saving
-                        ? const SizedBox(
-                            width: 20, height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black))
-                        : const Text('Save changes',
-                            style: TextStyle(fontWeight: FontWeight.w700)),
+                        : null,
                   ),
-                ),
-              ],
+                  const SizedBox(height: 14),
+                  GradientButton(label: 'Save changes', loading: _saving, onPressed: _save),
+                ],
+              ),
             ),
           );
         },
@@ -116,32 +118,33 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
     );
   }
 
-  Widget _field(TextEditingController c, String label,
-      {TextInputType? keyboard,
-      int? maxLen,
-      bool digitsOnly = false,
-      String? Function(String?)? validator}) {
+  Widget _field(
+    TextEditingController ctrl,
+    String label, {
+    TextInputType? keyboard,
+    int? maxLen,
+    bool digitsOnly = false,
+    String? Function(String?)? validator,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: TextFormField(
-        controller: c,
+        controller: ctrl,
         keyboardType: keyboard,
         maxLength: maxLen,
         inputFormatters: digitsOnly ? [FilteringTextInputFormatter.digitsOnly] : null,
-        decoration: InputDecoration(
-            labelText: label, counterText: '', filled: true, fillColor: Colors.white),
+        decoration: InputDecoration(labelText: label, counterText: ''),
         validator: validator,
       ),
     );
   }
 
-  Widget _readonly(String label, String value) => Padding(
+  Widget _readonly(VrColors c, String label, String value) => Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: TextFormField(
           initialValue: value,
           enabled: false,
-          decoration: InputDecoration(
-              labelText: label, filled: true, fillColor: AppColors.fill),
+          decoration: InputDecoration(labelText: label, filled: true, fillColor: c.surface),
         ),
       );
 }

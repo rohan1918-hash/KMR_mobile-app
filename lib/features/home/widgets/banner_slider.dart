@@ -6,8 +6,7 @@ import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 import '../../../core/theme/brand.dart';
 import '../../auth/models/home_model.dart';
 
-/// Promo carousel in the brand style: violet gradient card, bold white
-/// headline, pill call-to-action and the product shot on the right.
+/// Promo carousel in Obsidian & Golden Saffron luxury styling.
 class HomeBannerSlider extends StatefulWidget {
   final List<BannerModel> banners;
   final void Function(BannerModel)? onTap;
@@ -24,12 +23,13 @@ class _HomeBannerSliderState extends State<HomeBannerSlider> {
   @override
   Widget build(BuildContext context) {
     if (widget.banners.isEmpty) return const SizedBox.shrink();
+    final c = context.vr;
     return Column(children: [
       CarouselSlider.builder(
         carouselController: _controller,
         itemCount: widget.banners.length,
         options: CarouselOptions(
-          height: 172,
+          height: 176,
           viewportFraction: 0.9,
           autoPlay: widget.banners.length > 1,
           autoPlayInterval: const Duration(seconds: 5),
@@ -49,13 +49,13 @@ class _HomeBannerSliderState extends State<HomeBannerSlider> {
           activeIndex: _current,
           count: widget.banners.length,
           onDotClicked: _controller.animateToPage,
-          effect: const ExpandingDotsEffect(
+          effect: ExpandingDotsEffect(
             dotHeight: 6,
             dotWidth: 6,
-            expansionFactor: 3.2,
+            expansionFactor: 3.4,
             spacing: 5,
-            activeDotColor: Brand.violet,
-            dotColor: Brand.lavenderLine,
+            activeDotColor: c.isDark ? Brand.saffronLight : Brand.obsidianAction,
+            dotColor: c.line,
           ),
         ),
       ],
@@ -80,23 +80,29 @@ class BannerCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(Brand.radiusLg),
+        borderRadius: BorderRadius.circular(22),
         child: Container(
           decoration: BoxDecoration(
             gradient: tint == null
                 ? Brand.hero
-                : LinearGradient(colors: [Color.lerp(tint, Colors.black, 0.25)!, tint],
-                    begin: Alignment.topLeft, end: Alignment.bottomRight),
+                : LinearGradient(
+                    colors: [Color.lerp(tint, Brand.obsidian, 0.35)!, tint],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+            border: Border.all(color: Brand.saffronBright.withValues(alpha: 0.24), width: 0.85),
           ),
           child: Stack(children: [
-            // Soft light wave, as in the brand artwork.
             Positioned(
               right: -40,
               top: -50,
               child: Container(
-                width: 200,
-                height: 200,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.10)),
+                width: 210,
+                height: 210,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(colors: [Brand.saffronBright.withValues(alpha: 0.22), Colors.transparent]),
+                ),
               ),
             ),
             if (banner.imageUrl != null && banner.imageUrl!.isNotEmpty)
@@ -117,24 +123,28 @@ class BannerCard extends StatelessWidget {
                 Text(banner.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w700, height: 1.15)),
+                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700, height: 1.15, letterSpacing: -0.3)),
                 if (banner.subtitle != null && banner.subtitle!.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   Text(banner.subtitle!,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Color(0xFFE9D5FF), fontSize: 12.5, height: 1.3)),
+                      style: TextStyle(color: Brand.saffronLight.withValues(alpha: 0.92), fontSize: 12.5, height: 1.3)),
                 ],
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.fromLTRB(6, 5, 14, 5),
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(20)),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+                  ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Container(
                       width: 22,
                       height: 22,
-                      decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                      child: const Icon(Icons.arrow_forward_rounded, size: 14, color: Brand.violetDeep),
+                      decoration: const BoxDecoration(color: Brand.saffronBright, shape: BoxShape.circle),
+                      child: const Icon(Icons.arrow_forward_rounded, size: 14, color: Brand.obsidian),
                     ),
                     const SizedBox(width: 8),
                     const Text('Shop now', style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),

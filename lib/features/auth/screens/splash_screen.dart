@@ -78,14 +78,28 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
           child: SafeArea(
             child: Column(children: [
               const Spacer(flex: 3),
-              Image.asset('assets/branding/vr_mark_white.png', height: 96),
+              Image.asset('assets/branding/vr_mark_white.png', height: 100),
               const SizedBox(height: 18),
               const BrandWordmark(size: 34, onDark: true),
               const SizedBox(height: 10),
-              const Text('SHOP MORE  ·  LIVE BETTER',
-                  style: TextStyle(color: Color(0xFFE9D5FF), fontSize: 12, letterSpacing: 4, fontWeight: FontWeight.w500)),
+              Text(
+                'Across the valley in minutes',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.78),
+                  fontSize: 13.5,
+                  letterSpacing: 0.2,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
               const Spacer(flex: 4),
-              const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white)),
+              const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  color: Brand.saffronLight,
+                ),
+              ),
               const SizedBox(height: 36),
             ]),
           ),

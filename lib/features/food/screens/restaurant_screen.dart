@@ -5,15 +5,14 @@ import 'package:go_router/go_router.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/brand.dart';
 import '../../../core/widgets/brand_widgets.dart';
+import '../../../core/widgets/vr_skeletons.dart';
 import '../../cart/providers/cart_provider.dart';
 import '../../home/screens/home_screen.dart' show homeTabProvider;
 import '../models/food_models.dart';
 import '../providers/food_providers.dart';
 import '../widgets/food_widgets.dart';
 
-/// One restaurant: cover photo, details, then the menu — "On offer" first (biggest
-/// discount on top), then each kind of dish. A bar at the bottom shows what's in the
-/// cart from this restaurant.
+/// One restaurant: cover photo, details, menu sections, and persistent cart bar.
 class RestaurantScreen extends ConsumerStatefulWidget {
   final int restaurantId;
   const RestaurantScreen({super.key, required this.restaurantId});
@@ -32,21 +31,23 @@ class _RestaurantScreenState extends ConsumerState<RestaurantScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final menu = ref.watch(restaurantMenuProvider(widget.restaurantId));
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.page,
       body: menu.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: Food.flame)),
+        loading: () => const SafeArea(child: VrDetailSkeleton()),
         error: (e, _) => SafeArea(
           child: Column(children: [
             Align(alignment: Alignment.centerLeft, child: BackButton(onPressed: () => Navigator.maybePop(context))),
             Expanded(
               child: EmptyState(
                 icon: Icons.restaurant_rounded,
-                title: 'Couldn\'t open this restaurant',
+                title: "Couldn't open this restaurant",
                 message: apiMessage(e),
                 actionLabel: 'Retry',
                 onAction: () => ref.invalidate(restaurantMenuProvider(widget.restaurantId)),
+                isError: true,
               ),
             ),
           ]),
@@ -58,6 +59,7 @@ class _RestaurantScreenState extends ConsumerState<RestaurantScreen> {
   }
 
   Widget _body(RestaurantMenu m) {
+    final c = context.vr;
     final r = m.restaurant;
     final sections = [
       for (final s in m.sections)
@@ -77,16 +79,16 @@ class _RestaurantScreenState extends ConsumerState<RestaurantScreen> {
         expandedHeight: 230,
         pinned: true,
         stretch: true,
-        backgroundColor: Colors.white,
-        foregroundColor: Brand.ink,
-        surfaceTintColor: Colors.white,
+        backgroundColor: c.card,
+        foregroundColor: c.ink,
+        surfaceTintColor: c.card,
         leading: Padding(
           padding: const EdgeInsets.all(8),
           child: CircleAvatar(
-            backgroundColor: Colors.white,
+            backgroundColor: c.card,
             child: IconButton(
               tooltip: 'Back',
-              icon: const Icon(Icons.arrow_back_rounded, color: Brand.ink, size: 20),
+              icon: Icon(Icons.arrow_back_rounded, color: c.ink, size: 20),
               onPressed: () => Navigator.maybePop(context),
             ),
           ),
@@ -102,8 +104,8 @@ class _RestaurantScreenState extends ConsumerState<RestaurantScreen> {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x66000000), Colors.transparent, Color(0x99000000)],
-                  stops: [0, .4, 1],
+                  colors: [Color(0x66000000), Colors.transparent, Color(0xAA0D0E12)],
+                  stops: [0, 0.4, 1],
                 ),
               ),
             ),
@@ -117,7 +119,7 @@ class _RestaurantScreenState extends ConsumerState<RestaurantScreen> {
           child: Row(children: [
             const VegMark(FoodType.veg, size: 14),
             const SizedBox(width: 8),
-            const Text('Veg only', style: TextStyle(fontWeight: FontWeight.w700, color: Brand.ink)),
+            Text('Veg only', style: TextStyle(fontWeight: FontWeight.w700, color: c.ink)),
             const Spacer(),
             Switch(
               value: _vegOnly,
@@ -142,9 +144,11 @@ class _RestaurantScreenState extends ConsumerState<RestaurantScreen> {
                   onPressed: () => _jumpTo(s.title),
                   label: Text(s.offers ? '🔥 ${s.title}' : s.title),
                   labelStyle: TextStyle(
-                      fontWeight: FontWeight.w700, fontSize: 12.5, color: s.offers ? Food.ember : Brand.inkSoft),
-                  backgroundColor: s.offers ? Food.cream : Colors.white,
-                  side: BorderSide(color: s.offers ? Food.peach : Brand.line),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12.5,
+                      color: s.offers ? (c.isDark ? Brand.saffronLight : Food.ember) : c.inkSoft),
+                  backgroundColor: s.offers ? c.accentSoft : c.card,
+                  side: BorderSide(color: s.offers ? c.accentLine : c.line),
                   shape: const StadiumBorder(),
                 );
               },
@@ -155,18 +159,18 @@ class _RestaurantScreenState extends ConsumerState<RestaurantScreen> {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.all(32),
-            child: Text(_vegOnly ? 'No veg dishes here yet.' : 'The menu is being prepared. Check back soon!',
-                textAlign: TextAlign.center, style: const TextStyle(color: Brand.muted)),
+            child: Text(
+              _vegOnly ? 'No veg dishes here yet.' : 'The menu is being prepared. Check back soon!',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: c.muted),
+            ),
           ),
         ),
       for (final s in sections) ...[
-        SliverToBoxAdapter(
-          key: _sectionKeys[s.title],
-          child: _SectionTitle(section: s),
-        ),
+        SliverToBoxAdapter(key: _sectionKeys[s.title], child: _SectionTitle(section: s)),
         SliverList.separated(
           itemCount: s.dishes.length,
-          separatorBuilder: (_, _) => const Divider(height: 1, indent: 16, endIndent: 16, color: Brand.line),
+          separatorBuilder: (_, _) => Divider(height: 1, indent: 16, endIndent: 16, color: c.line),
           itemBuilder: (_, i) => DishRow(dish: s.dishes[i], onTap: () => showDishSheet(context, s.dishes[i])),
         ),
       ],
@@ -180,14 +184,15 @@ class _CollapsedTitle extends StatelessWidget {
   const _CollapsedTitle({required this.name});
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final settings = context.dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
     final t = settings == null
         ? 1.0
         : ((settings.maxExtent - settings.currentExtent) / (settings.maxExtent - settings.minExtent)).clamp(0.0, 1.0);
     return Opacity(
-      opacity: t > .8 ? (t - .8) * 5 : 0,
+      opacity: t > 0.8 ? (t - 0.8) * 5 : 0,
       child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Brand.ink, fontWeight: FontWeight.w800, fontSize: 17)),
+          style: TextStyle(color: c.ink, fontWeight: FontWeight.w800, fontSize: 17)),
     );
   }
 }
@@ -198,6 +203,7 @@ class _InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final r = restaurant;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
@@ -206,40 +212,39 @@ class _InfoCard extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(r.name,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Brand.ink, height: 1.15, letterSpacing: -.5)),
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: c.ink, height: 1.15, letterSpacing: -0.5)),
               if (r.cuisines != null) ...[
                 const SizedBox(height: 4),
-                Text(r.cuisines!, style: const TextStyle(fontSize: 13, color: Brand.muted, fontWeight: FontWeight.w500)),
+                Text(r.cuisines!, style: TextStyle(fontSize: 13, color: c.muted, fontWeight: FontWeight.w500)),
               ],
             ]),
           ),
           const SizedBox(width: 10),
-          Column(children: [
-            RatingPill(r.rating),
-          ]),
+          RatingPill(r.rating),
         ]),
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(color: Brand.page, borderRadius: BorderRadius.circular(16), border: Border.all(color: Brand.line)),
+          decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: c.line)),
           child: Row(children: [
-            _fact(Icons.schedule_rounded, r.eta, 'delivery'),
-            _divider(),
-            _fact(r.open ? Icons.check_circle_rounded : Icons.do_not_disturb_on_rounded, r.open ? 'Open' : 'Closed',
-                r.open ? 'now' : 'right now', color: r.open ? Food.leaf : Brand.danger),
+            _fact(context, Icons.schedule_rounded, r.eta, 'delivery', color: c.ink),
+            _divider(context),
+            _fact(context, r.open ? Icons.check_circle_rounded : Icons.do_not_disturb_on_rounded, r.open ? 'Open' : 'Closed',
+                r.open ? 'now' : 'right now',
+                color: r.open ? Food.leaf : Brand.danger),
             if (r.pureVeg) ...[
-              _divider(),
-              _fact(Icons.eco_rounded, 'Pure veg', 'kitchen', color: Food.leaf),
+              _divider(context),
+              _fact(context, Icons.eco_rounded, 'Pure veg', 'kitchen', color: Food.leaf),
             ],
           ]),
         ),
         if (!r.open) ...[
           const SizedBox(height: 12),
-          const NoticeBox(
-            text: 'This restaurant isn\'t taking orders right now. You can browse the menu and order when it opens.',
+          NoticeBox(
+            text: "This restaurant isn't taking orders right now. You can browse the menu and order when it opens.",
             icon: Icons.nightlight_round,
             fg: Brand.warning,
-            bg: Brand.warningBg,
+            bg: c.warningBg,
           ),
         ],
         if (r.offerCount > 0) ...[
@@ -255,7 +260,7 @@ class _InfoCard extends StatelessWidget {
                   Text('Up to ${r.bestDiscount}% off',
                       style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
                   Text('on ${r.offerCount} ${r.offerCount == 1 ? 'dish' : 'dishes'}, listed first below',
-                      style: TextStyle(color: Colors.white.withValues(alpha: .9), fontSize: 12.5)),
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12.5)),
                 ]),
               ),
             ]),
@@ -264,31 +269,31 @@ class _InfoCard extends StatelessWidget {
         if (r.address != null) ...[
           const SizedBox(height: 12),
           Row(children: [
-            const Icon(Icons.place_outlined, size: 16, color: Brand.muted),
+            Icon(Icons.place_outlined, size: 16, color: c.muted),
             const SizedBox(width: 6),
-            Expanded(child: Text(r.address!, style: const TextStyle(fontSize: 12.5, color: Brand.muted))),
+            Expanded(child: Text(r.address!, style: TextStyle(fontSize: 12.5, color: c.muted))),
           ]),
         ],
       ]),
     );
   }
 
-  Widget _fact(IconData icon, String value, String label, {Color color = Brand.ink}) => Expanded(
+  Widget _fact(BuildContext context, IconData icon, String value, String label, {required Color color}) => Expanded(
         child: Column(children: [
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(icon, size: 16, color: color),
             const SizedBox(width: 5),
             Flexible(
-              child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: color)),
+              child: Text(value,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: color)),
             ),
           ]),
           const SizedBox(height: 2),
-          Text(label, style: const TextStyle(fontSize: 11, color: Brand.muted)),
+          Text(label, style: TextStyle(fontSize: 11, color: context.vr.muted)),
         ]),
       );
 
-  Widget _divider() => Container(width: 1, height: 28, color: Brand.line);
+  Widget _divider(BuildContext context) => Container(width: 1, height: 28, color: context.vr.line);
 }
 
 class _SectionTitle extends StatelessWidget {
@@ -296,29 +301,29 @@ class _SectionTitle extends StatelessWidget {
   const _SectionTitle({required this.section});
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final s = section;
     return Container(
       margin: const EdgeInsets.only(top: 14),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      decoration: const BoxDecoration(border: Border(top: BorderSide(color: Brand.page, width: 8))),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: c.surface, width: 8))),
       child: Row(children: [
         if (s.offers)
           ShaderMask(
             shaderCallback: (r) => Food.sunset.createShader(r),
             child: Text('🔥 ${s.title}',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -.2)),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -0.2)),
           )
         else
           Text(s.emoji == null ? s.title : '${s.emoji}  ${s.title}',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Brand.ink, letterSpacing: -.2)),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: c.ink, letterSpacing: -0.2)),
         const SizedBox(width: 8),
-        Text('${s.dishes.length}', style: const TextStyle(fontSize: 13, color: Brand.faint, fontWeight: FontWeight.w700)),
+        Text('${s.dishes.length}', style: TextStyle(fontSize: 13, color: c.faint, fontWeight: FontWeight.w700)),
       ]),
     );
   }
 }
 
-/// What's in the cart from this restaurant, and the way to it.
 class _CartBar extends ConsumerWidget {
   final int restaurantId;
   const _CartBar({required this.restaurantId});
@@ -341,7 +346,7 @@ class _CartBar extends ConsumerWidget {
             decoration: const BoxDecoration(gradient: Food.sunset),
             child: InkWell(
               onTap: () {
-                ref.read(homeTabProvider.notifier).state = 2;   // the Cart tab
+                ref.read(homeTabProvider.notifier).state = 2;
                 context.go('/home');
               },
               child: Padding(
@@ -366,45 +371,62 @@ class _CartBar extends ConsumerWidget {
   }
 }
 
-/// A dish up close: big photo, description and ADD.
 void showDishSheet(BuildContext context, Dish d) => showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       showDragHandle: false,
-      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
-      builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-            child: AspectRatio(aspectRatio: 16 / 10, child: FoodImage(d.imageUrl, iconSize: 60)),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                VegMark(d.foodType),
-                if (d.onOffer) ...[const SizedBox(width: 8), OfferTag('${d.discountPercent}% OFF')],
-              ]),
-              const SizedBox(height: 8),
-              Text(d.name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: Brand.ink, letterSpacing: -.3)),
-              if (d.description != null) ...[
-                const SizedBox(height: 6),
-                Text(d.description!, style: const TextStyle(fontSize: 14, color: Brand.muted, height: 1.5)),
-              ],
-              const SizedBox(height: 18),
-              Row(children: [
-                Text(rupees(d.price), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Brand.ink)),
-                if (d.onOffer) ...[
-                  const SizedBox(width: 8),
-                  Text(rupees(d.mrp),
-                      style: const TextStyle(fontSize: 15, color: Brand.faint, decoration: TextDecoration.lineThrough)),
+      builder: (ctx) => Consumer(builder: (ctx, ref, _) {
+        final c = ctx.vr;
+        final qty = ref.watch(cartProvider.select((s) =>
+            s.valueOrNull?.items.where((i) => i.shopProductId == d.listingId).firstOrNull?.quantity ?? 0));
+        return SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+              child: AspectRatio(aspectRatio: 16 / 10, child: FoodImage(d.imageUrl, iconSize: 60)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  VegMark(d.foodType),
+                  if (d.onOffer) ...[const SizedBox(width: 8), OfferTag('${d.discountPercent}% OFF')],
+                ]),
+                const SizedBox(height: 8),
+                Text(d.name, style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: c.ink, letterSpacing: -0.3)),
+                if (d.description != null) ...[
+                  const SizedBox(height: 6),
+                  Text(d.description!, style: TextStyle(fontSize: 14, color: c.muted, height: 1.5)),
                 ],
-                const Spacer(),
-                DishAddButton(dish: d),
+                const SizedBox(height: 16),
+                Row(children: [
+                  Text(rupees(d.price), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: c.ink)),
+                  if (d.onOffer) ...[
+                    const SizedBox(width: 8),
+                    Text(rupees(d.mrp), style: TextStyle(fontSize: 15, color: c.faint, decoration: TextDecoration.lineThrough)),
+                  ],
+                  const Spacer(),
+                  DishAddButton(dish: d),
+                ]),
+                const SizedBox(height: 14),
+                SlideToAddCartControl(
+                  isAvailable: d.orderable,
+                  alreadyInCart: qty > 0,
+                  fillGradient: Food.sunset,
+                  onSlideComplete: () async {
+                    final err = await ref.read(cartProvider.notifier).setListingQuantity(d.listingId, qty + 1);
+                    if (!ctx.mounted) return err == null;
+                    if (err != null) {
+                      showSnack(ctx, err, error: true);
+                      return false;
+                    }
+                    return true;
+                  },
+                ),
               ]),
-            ]),
-          ),
-        ]),
-      ),
+            ),
+          ]),
+        );
+      }),
     );

@@ -12,19 +12,17 @@ import '../widgets/brand_widgets.dart';
 
 const kAppKey = 'customer';
 
-/// Where Valley Rush delivers (admin → Settings → Delivery area): a circle around
-/// a centre, optionally limited to some PIN codes. The server enforces it; the app
-/// checks pins early so nobody is led on about a place we don't deliver to.
+/// Where Valley Rush delivers (admin → Settings → Delivery area).
 class ServiceArea {
   final bool enabled;
-  final String name;        // "Bandipora"
-  final String centerLabel; // "Bandipora Main Market"
+  final String name;
+  final String centerLabel;
   final double centerLat;
   final double centerLng;
   final double radiusKm;
-  final String pincode;     // the centre's PIN, "193502"
-  final List<String> pincodes; // when set, addresses must also have one of these
-  final String description; // "within 28 km of Bandipora Main Market (PIN 193502)"
+  final String pincode;
+  final List<String> pincodes;
+  final String description;
 
   const ServiceArea({
     required this.enabled,
@@ -38,7 +36,6 @@ class ServiceArea {
     required this.description,
   });
 
-  /// The latest area from the server; null until the app config has loaded.
   static ServiceArea? current;
 
   static ServiceArea? fromJson(Map<String, dynamic>? j) {
@@ -57,11 +54,8 @@ class ServiceArea {
   }
 
   String get radiusText => _num(radiusKm);
-
-  /// "We deliver within 28 km of Bandipora Main Market (PIN 193502)".
   String get promise => 'We deliver $description';
 
-  /// Straight-line km from the centre (same formula as the server).
   double distanceKm(double lat, double lng) {
     const r = 6371.0;
     double rad(double d) => d * math.pi / 180;
@@ -71,8 +65,6 @@ class ServiceArea {
     return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
   }
 
-  /// Null when we deliver to this pin (and PIN code); otherwise why not.
-  /// [pincode] is only checked when an allowed-PIN list is set and the PIN is known.
   String? problem(double lat, double lng, {String? pincode}) {
     if (!enabled) return null;
     final km = distanceKm(lat, lng);
@@ -88,11 +80,9 @@ class ServiceArea {
   }
 
   static String formatKm(double v) => _num(v);
-
   static String _num(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
 }
 
-/// Release gates and commerce switches from /api/public/app-config.
 class AppConfig {
   final String minVersion;
   final String latestVersion;
@@ -102,10 +92,9 @@ class AppConfig {
   final String maintenanceMessage;
   final bool codEnabled;
   final double codMaxAmount;
-  /// Online payment at checkout; off until the payment gateway is live (cash on delivery only).
   final bool onlinePaymentsEnabled;
-  final String paymentGateway; // CASHFREE | DEV
-  final String paymentEnvironment; // SANDBOX | PRODUCTION | DEV
+  final String paymentGateway;
+  final String paymentEnvironment;
   final String currentVersion;
 
   const AppConfig({
@@ -127,7 +116,6 @@ class AppConfig {
   bool get canUpdate => compareVersions(currentVersion, latestVersion) < 0;
   String get storeUrl => Platform.isIOS ? iosUrl : androidUrl;
 
-  /// -1 if a < b, 0 if equal, 1 if a > b (numeric, dot-separated).
   static int compareVersions(String a, String b) {
     List<int> p(String v) => v.split('+').first.split('.').map((x) => int.tryParse(x) ?? 0).toList();
     final x = p(a), y = p(b);
@@ -161,12 +149,10 @@ final appConfigProvider = FutureProvider<AppConfig?>((ref) async {
       currentVersion: info.version,
     );
   } catch (_) {
-    // Offline or server down: don't block the app; screens show their own errors.
     return null;
   }
 });
 
-/// Wraps the app: blocks it for maintenance or an outdated version.
 class AppGate extends ConsumerWidget {
   final Widget child;
   const AppGate({super.key, required this.child});
@@ -189,9 +175,7 @@ class AppGate extends ConsumerWidget {
         title: 'Update required',
         message: 'This version of Valley Rush is no longer supported. Update to keep shopping — it only takes a minute.',
         actionLabel: 'Update now',
-        onAction: cfg.storeUrl.isEmpty
-            ? null
-            : () => launchUrl(Uri.parse(cfg.storeUrl), mode: LaunchMode.externalApplication),
+        onAction: cfg.storeUrl.isEmpty ? null : () => launchUrl(Uri.parse(cfg.storeUrl), mode: LaunchMode.externalApplication),
       );
     }
     return child;
@@ -207,29 +191,32 @@ class _GateScreen extends StatelessWidget {
   const _GateScreen({required this.icon, required this.title, required this.message, required this.actionLabel, this.onAction});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(28),
-            child: Column(children: [
-              const SizedBox(height: 12),
-              const VrLogo(height: 30),
-              const Spacer(),
-              Container(
-                width: 96,
-                height: 96,
-                decoration: const BoxDecoration(color: Brand.lavenderTile, shape: BoxShape.circle),
-                child: Icon(icon, size: 44, color: Brand.violet),
-              ),
-              const SizedBox(height: 22),
-              Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 10),
-              Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Brand.muted, fontSize: 14.5, height: 1.5)),
-              const Spacer(),
-              GradientButton(label: actionLabel, onPressed: onAction),
-            ]),
-          ),
+  Widget build(BuildContext context) {
+    final c = context.vr;
+    return Scaffold(
+      backgroundColor: c.page,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(children: [
+            const SizedBox(height: 12),
+            const VrLogo(height: 30),
+            const Spacer(),
+            Container(
+              width: 96,
+              height: 96,
+              decoration: BoxDecoration(color: c.accentTile, shape: BoxShape.circle, border: Border.all(color: c.accentLine)),
+              child: Icon(icon, size: 44, color: c.accentDeep),
+            ),
+            const SizedBox(height: 22),
+            Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: 10),
+            Text(message, textAlign: TextAlign.center, style: TextStyle(color: c.muted, fontSize: 14.5, height: 1.5)),
+            const Spacer(),
+            GradientButton(label: actionLabel, onPressed: onAction),
+          ]),
         ),
-      );
+      ),
+    );
+  }
 }

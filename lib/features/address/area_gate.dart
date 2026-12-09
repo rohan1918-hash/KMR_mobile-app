@@ -12,37 +12,25 @@ import 'providers/address_provider.dart';
 import 'screens/address_form_screen.dart';
 import 'screens/address_list_screen.dart';
 
-/// Is the signed-in customer inside the delivery area (admin → Settings →
-/// Delivery area, e.g. 20 km around Bandipora Main Market)?
-///
-/// Yes when their delivery address is inside it, or, without such an address,
-/// when the phone's live location is. If not, the app shows one "We're not here
-/// yet" screen (like quick-commerce apps do) instead of shops and products.
 enum AreaStatus { open, outside, noLocation }
 
 class AreaAccess {
   final AreaStatus status;
-  final double? distanceKm; // from the centre, when outside
-  final String? place;      // "Sopore, Jammu and Kashmir", for the header
+  final double? distanceKm;
+  final String? place;
   const AreaAccess(this.status, {this.distanceKm, this.place});
   bool get isOpen => status == AreaStatus.open;
   static const open = AreaAccess(AreaStatus.open);
 }
 
-/// Checked once, then again only when something that decides the answer
-/// changes: the delivery area, who is signed in, or the delivery address. The
-/// app reloads its settings and session every time it comes back to the front;
-/// that alone doesn't repeat the check (or the location lookup).
 final areaAccessProvider = FutureProvider<AreaAccess>((ref) async {
-  // Loading the config sets ServiceArea.current.
   await ref.watch(appConfigProvider.selectAsync((_) => _areaKey(ServiceArea.current)));
   final area = ServiceArea.current;
   if (area == null || !area.enabled) return AreaAccess.open;
 
   final signedInAs = await ref.watch(authProvider.selectAsync((u) => u?.email));
-  if (signedInAs == null) return AreaAccess.open; // guests sign in before ordering
+  if (signedInAs == null) return AreaAccess.open;
 
-  // A delivery address inside the area is enough, wherever the phone is.
   final def = await ref.watch(addressProvider.selectAsync((addresses) {
     if (addresses.isEmpty) return null;
     final d = addresses.firstWhere((a) => a.isDefault, orElse: () => addresses.first);
@@ -54,7 +42,6 @@ final areaAccessProvider = FutureProvider<AreaAccess>((ref) async {
     addressPlace = def.place;
   }
 
-  // Otherwise the live location decides.
   final pos = await _livePosition();
   if (pos == null) return AreaAccess(AreaStatus.noLocation, place: addressPlace);
   final km = area.distanceKm(pos.latitude, pos.longitude);
@@ -63,12 +50,14 @@ final areaAccessProvider = FutureProvider<AreaAccess>((ref) async {
   try {
     final p = await MapsApi.reverse(pos.latitude, pos.longitude);
     place = [p.city ?? p.line2, p.state].whereType<String>().where((s) => s.isNotEmpty).join(', ');
-  } catch (_) {/* the distance is enough */}
-  return AreaAccess(AreaStatus.outside,
-      distanceKm: (km * 10).round() / 10, place: (place == null || place.isEmpty) ? 'Your current location' : place);
+  } catch (_) {}
+  return AreaAccess(
+    AreaStatus.outside,
+    distanceKm: (km * 10).round() / 10,
+    place: (place == null || place.isEmpty) ? 'Your current location' : place,
+  );
 });
 
-/// What about the delivery area decides the check (not its wording).
 String? _areaKey(ServiceArea? a) =>
     a == null ? null : '${a.enabled}|${a.centerLat}|${a.centerLng}|${a.radiusKm}|${a.pincodes.join(',')}';
 
@@ -97,14 +86,10 @@ class AreaGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Only the very first check shows the "Checking…" screen; later re-checks
-    // keep the app on screen until the answer changes.
     return ref.watch(areaAccessProvider).when(
           skipLoadingOnReload: true,
           data: (a) => a.isOpen ? child : NotServiceableScreen(access: a),
           loading: () => const _CheckingScreen(),
-          // A failed check never locks anyone out: the server still refuses
-          // addresses and orders outside the area.
           error: (_, _) => child,
         );
   }
@@ -114,26 +99,28 @@ class _CheckingScreen extends StatelessWidget {
   const _CheckingScreen();
 
   @override
-  Widget build(BuildContext context) => const Scaffold(
-        backgroundColor: Colors.white,
-        body: Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            CircularProgressIndicator(color: Brand.violet),
-            SizedBox(height: 16),
-            Text('Checking delivery at your location…', style: TextStyle(color: Brand.muted)),
-          ]),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final c = context.vr;
+    return Scaffold(
+      backgroundColor: c.page,
+      body: Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          CircularProgressIndicator(color: c.accent),
+          const SizedBox(height: 16),
+          Text('Checking delivery at your location…', style: TextStyle(color: c.muted)),
+        ]),
+      ),
+    );
+  }
 }
 
-/// "We're not here yet": the whole app for customers outside the delivery area.
-/// The location at the top and the main button both let them change it.
 class NotServiceableScreen extends ConsumerWidget {
   final AreaAccess access;
   const NotServiceableScreen({super.key, required this.access});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vr;
     final area = ServiceArea.current!;
     final noLocation = access.status == AreaStatus.noLocation;
 
@@ -160,10 +147,9 @@ class NotServiceableScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.page,
       body: SafeArea(
         child: Column(children: [
-          // Location header, as on the home screen.
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 8, 0),
             child: Row(children: [
@@ -174,19 +160,21 @@ class NotServiceableScreen extends ConsumerWidget {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     child: Row(children: [
-                      const Icon(Icons.location_on_rounded, color: Brand.violet, size: 22),
+                      Icon(Icons.location_on_rounded, color: c.accent, size: 22),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          const Text('Delivering to', style: TextStyle(fontSize: 11.5, color: Brand.muted)),
+                          Text('Delivering to', style: TextStyle(fontSize: 11.5, color: c.muted)),
                           Row(children: [
                             Flexible(
-                              child: Text(access.place ?? (noLocation ? 'Location not set' : 'Your current location'),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Brand.ink)),
+                              child: Text(
+                                access.place ?? (noLocation ? 'Location not set' : 'Your current location'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.ink),
+                              ),
                             ),
-                            const Icon(Icons.keyboard_arrow_down_rounded, color: Brand.ink),
+                            Icon(Icons.keyboard_arrow_down_rounded, color: c.ink),
                           ]),
                         ]),
                       ),
@@ -196,7 +184,7 @@ class NotServiceableScreen extends ConsumerWidget {
               ),
               IconButton(
                 tooltip: 'Profile',
-                icon: const Icon(Icons.account_circle_outlined, size: 28, color: Brand.ink),
+                icon: Icon(Icons.account_circle_outlined, size: 28, color: c.ink),
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileScreen())),
               ),
             ]),
@@ -208,14 +196,29 @@ class NotServiceableScreen extends ConsumerWidget {
                 Container(
                   width: 150,
                   height: 150,
-                  decoration: const BoxDecoration(color: Brand.lavenderTile, shape: BoxShape.circle),
-                  child: Icon(noLocation ? Icons.location_searching_rounded : Icons.storefront_outlined,
-                      size: 70, color: Brand.violet),
+                  decoration: BoxDecoration(
+                    color: c.accentTile,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: c.isDark ? Colors.white.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.85),
+                      width: 1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: (c.isDark ? Colors.black : Brand.ink).withValues(alpha: c.isDark ? 0.30 : 0.08),
+                        blurRadius: 16,
+                        offset: const Offset(0, 7),
+                      ),
+                    ],
+                  ),
+                  child: Icon(noLocation ? Icons.location_searching_rounded : Icons.storefront_outlined, size: 64, color: c.accent),
                 ),
                 const SizedBox(height: 28),
-                Text(noLocation ? 'Where should we deliver?' : "Sorry, we're not here yet!",
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Brand.ink)),
+                Text(
+                  noLocation ? 'Where should we deliver?' : "Sorry, we're not here yet!",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: c.ink),
+                ),
                 const SizedBox(height: 10),
                 Text(
                   noLocation
@@ -224,7 +227,7 @@ class NotServiceableScreen extends ConsumerWidget {
                           'Your location is about ${ServiceArea.formatKm(access.distanceKm ?? 0)} km away. '
                           "We're working to reach more areas soon.",
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Brand.muted, fontSize: 14.5, height: 1.5),
+                  style: TextStyle(color: c.muted, fontSize: 14.5, height: 1.5),
                 ),
               ]),
             ),

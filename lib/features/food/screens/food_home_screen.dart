@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shimmer/shimmer.dart';
 
+import '../../../core/app_config/app_config.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/brand.dart';
 import '../../../core/widgets/brand_widgets.dart';
+import '../../../core/widgets/pixel_buddies.dart';
+import '../../../core/widgets/vr_skeletons.dart';
 import '../../address/models/address_model.dart';
 import '../../address/providers/address_provider.dart';
 import '../../address/screens/address_list_screen.dart';
@@ -18,9 +20,8 @@ import '../widgets/food_widgets.dart';
 import '../widgets/mode_switch.dart';
 import 'restaurant_screen.dart';
 
-/// The Food side's home: a warm header with the Grocery | Food switch and search,
-/// "What's on your mind?" food categories, dishes on offer, then every restaurant
-/// (open first, biggest offer first) with Veg only / Offers filters.
+/// Food home: Obsidian-warm header with Grocery | Food switch and search, cravings,
+/// offers and restaurant feed.
 class FoodHomeScreen extends ConsumerWidget {
   const FoodHomeScreen({super.key});
 
@@ -29,11 +30,12 @@ class FoodHomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vr;
     final home = ref.watch(foodHomeProvider);
     final filter = ref.watch(foodFilterProvider);
 
     return Scaffold(
-      backgroundColor: Food.cream,
+      backgroundColor: Food.creamOf(c),
       body: RefreshIndicator(
         color: Food.flame,
         onRefresh: () async {
@@ -50,18 +52,19 @@ class FoodHomeScreen extends ConsumerWidget {
                 hasScrollBody: false,
                 child: EmptyState(
                   icon: isOffline(e) ? Icons.wifi_off_rounded : Icons.restaurant_rounded,
-                  title: 'Couldn\'t load restaurants',
+                  title: "Couldn't load restaurants",
                   message: apiMessage(e),
                   actionLabel: 'Retry',
                   onAction: () => ref.invalidate(foodHomeProvider),
+                  isError: true,
                 ),
               ),
             ],
             data: (h) => h.restaurants.isEmpty
                 ? [const SliverFillRemaining(hasScrollBody: false, child: _ComingSoon())]
                 : [
-                    if (h.categories.any((c) => c.dishCount > 0))
-                      SliverToBoxAdapter(child: _Cravings(categories: h.categories.where((c) => c.dishCount > 0).toList())),
+                    if (h.categories.any((cat) => cat.dishCount > 0))
+                      SliverToBoxAdapter(child: _Cravings(categories: h.categories.where((cat) => cat.dishCount > 0).toList())),
                     if (h.offers.isNotEmpty && !filter.any)
                       SliverToBoxAdapter(child: _Deals(offers: h.offers, onRestaurant: (id) => _openRestaurant(context, id))),
                     SliverPersistentHeader(pinned: true, delegate: _FilterBar(filter: filter, categories: h.categories)),
@@ -75,6 +78,7 @@ class FoodHomeScreen extends ConsumerWidget {
   }
 
   List<Widget> _restaurantList(BuildContext context, WidgetRef ref, FoodHome h, FoodFilter filter) {
+    final c = context.vr;
     Widget list(List<Restaurant> rs) => SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
           sliver: SliverList.separated(
@@ -87,7 +91,7 @@ class FoodHomeScreen extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
             child: Text(n == 1 ? '1 restaurant' : '$n restaurants',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Brand.muted, letterSpacing: .2)),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.muted, letterSpacing: 0.2)),
           ),
         );
 
@@ -96,7 +100,8 @@ class FoodHomeScreen extends ConsumerWidget {
     return filtered.when(
       loading: () => [
         const SliverToBoxAdapter(
-            child: Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: Food.flame)))),
+          child: Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: Food.flame))),
+        ),
       ],
       error: (e, _) => [SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(24), child: Text(apiMessage(e))))],
       data: (rs) => rs.isEmpty
@@ -116,20 +121,21 @@ class FoodHomeScreen extends ConsumerWidget {
   }
 }
 
-// ── Header ──────────────────────────────────────────────────────────────────
-
 class _FoodHeader extends ConsumerWidget {
   const _FoodHeader();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vr;
     final signedIn = ref.watch(authProvider).valueOrNull != null;
     final unread = signedIn ? (ref.watch(unreadCountProvider).valueOrNull ?? 0) : 0;
     final List<AddressModel> addresses =
         signedIn ? (ref.watch(addressProvider).valueOrNull ?? const <AddressModel>[]) : const <AddressModel>[];
     final def = addresses.isEmpty ? null : addresses.firstWhere((a) => a.isDefault, orElse: () => addresses.first);
+    ref.watch(appConfigProvider);
+    final areaName = ServiceArea.current?.name ?? '';
     final place = def == null
-        ? (signedIn ? 'Add a delivery address' : 'Bandipora')
+        ? (signedIn ? 'Add a delivery address' : (areaName.isNotEmpty ? areaName : 'Select location'))
         : [def.addressLine2, def.city].whereType<String>().where((s) => s.isNotEmpty).join(', ');
 
     return Container(
@@ -138,16 +144,27 @@ class _FoodHeader extends ConsumerWidget {
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
       ),
       child: Stack(children: [
-        // Soft glows for depth.
         Positioned(
           right: -60,
           top: -40,
           child: Container(
-            width: 220,
-            height: 220,
+            width: 240,
+            height: 240,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: RadialGradient(colors: [Food.flame.withValues(alpha: .55), Colors.transparent]),
+              gradient: RadialGradient(colors: [Food.flame.withValues(alpha: 0.36), Colors.transparent]),
+            ),
+          ),
+        ),
+        Positioned(
+          left: -40,
+          bottom: -50,
+          child: Container(
+            width: 180,
+            height: 180,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(colors: [Brand.saffronBright.withValues(alpha: 0.22), Colors.transparent]),
             ),
           ),
         ),
@@ -159,61 +176,80 @@ class _FoodHeader extends ConsumerWidget {
               Row(children: [
                 const VrLogo(height: 28, onDark: true),
                 const Spacer(),
-                IconButton(
-                  tooltip: 'Notifications',
-                  icon: Badge(
-                    isLabelVisible: unread > 0,
-                    backgroundColor: Food.flame,
-                    label: Text(unread > 9 ? '9+' : '$unread'),
-                    child: const Icon(Icons.notifications_none_rounded, color: Colors.white),
+                LiquidGlassSurface(
+                  capsule: true,
+                  darkOverlay: true,
+                  child: IconButton(
+                    tooltip: 'Notifications',
+                    constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                    padding: EdgeInsets.zero,
+                    icon: Badge(
+                      isLabelVisible: unread > 0,
+                      backgroundColor: Food.flame,
+                      label: Text(unread > 9 ? '9+' : '$unread'),
+                      child: const Icon(Icons.notifications_none_rounded, color: Colors.white, size: 20),
+                    ),
+                    onPressed: () => signedIn
+                        ? Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()))
+                        : context.push('/login'),
                   ),
-                  onPressed: () => signedIn
-                      ? Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen()))
-                      : context.push('/login'),
                 ),
               ]),
               const SizedBox(height: 10),
               const ModeSwitch(onDark: true),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
               InkWell(
-                onTap: signedIn
-                    ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddressListScreen()))
-                    : null,
-                child: Row(children: [
-                  const Icon(Icons.location_on_rounded, size: 17, color: Color(0xFFFFB199)),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text('Deliver to $place',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
-                  ),
-                  if (signedIn) const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Colors.white),
-                ]),
+                borderRadius: BorderRadius.circular(999),
+                onTap: signedIn ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddressListScreen())) : null,
+                child: LiquidGlassSurface(
+                  capsule: true,
+                  darkOverlay: true,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.location_on_rounded, size: 15, color: Brand.saffronLight),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text('Deliver to $place',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    ),
+                    if (signedIn) const Icon(Icons.keyboard_arrow_down_rounded, size: 17, color: Colors.white),
+                  ]),
+                ),
               ),
-              const SizedBox(height: 8),
-              const Text('Hungry? Let\'s fix that.',
-                  style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900, height: 1.15, letterSpacing: -.6)),
+              const SizedBox(height: 12),
+              const Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Text("Hungry? Let's fix that.",
+                        style: TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w900, height: 1.15, letterSpacing: -0.6)),
+                  ),
+                  SizedBox(width: 10),
+                  PixelBuddyView(kind: PixelBuddyKind.pizzaBuddy, size: 34, interactive: false),
+                ],
+              ),
               const SizedBox(height: 4),
-              Text('Fresh from the best kitchens near you',
-                  style: TextStyle(color: Colors.white.withValues(alpha: .75), fontSize: 13.5)),
+              Text('Fresh from the best kitchens near you', style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 13)),
               const SizedBox(height: 16),
               Material(
-                color: Colors.white,
+                color: c.isDark ? c.card : Colors.white,
                 borderRadius: BorderRadius.circular(16),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(16),
-                  onTap: () => ref.read(homeTabProvider.notifier).state = 1,   // the Search tab
+                  onTap: () => ref.read(homeTabProvider.notifier).state = 1,
                   child: Container(
-                    height: 52,
+                    height: 50,
                     padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: const Row(children: [
-                      Icon(Icons.search_rounded, color: Food.flame, size: 22),
-                      SizedBox(width: 10),
+                    child: Row(children: [
+                      Icon(Icons.search_rounded, color: Food.flameOf(c), size: 21),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text('Search biryani, wazwan, restaurants…',
-                            maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: Brand.faint, fontSize: 14)),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: c.muted, fontSize: 14)),
                       ),
                     ]),
                   ),
@@ -227,28 +263,27 @@ class _FoodHeader extends ConsumerWidget {
   }
 }
 
-// ── What's on your mind? ────────────────────────────────────────────────────
-
 class _Cravings extends ConsumerWidget {
   final List<FoodCategory> categories;
   const _Cravings({required this.categories});
 
   static const _tints = [
     [Color(0xFFFFE4D6), Color(0xFFFFC7B0)],
-    [Color(0xFFFFE0EC), Color(0xFFFFC2D8)],
     [Color(0xFFFFF1CF), Color(0xFFFFDE8A)],
+    [Color(0xFFFFE0EC), Color(0xFFFFC2D8)],
     [Color(0xFFE3F6E8), Color(0xFFBDE8C9)],
-    [Color(0xFFEDE5FF), Color(0xFFD5C6FF)],
+    [Color(0xFFF3ECE0), Color(0xFFE4D5BC)],
   ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vr;
     final selected = ref.watch(foodFilterProvider).categoryId;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Padding(
-        padding: EdgeInsets.fromLTRB(16, 22, 16, 12),
-        child: Text('What\'s on your mind?',
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Brand.ink, letterSpacing: -.3)),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 22, 16, 12),
+        child: Text("What's on your mind?",
+            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: c.ink, letterSpacing: -0.3)),
       ),
       SizedBox(
         height: 122,
@@ -258,19 +293,18 @@ class _Cravings extends ConsumerWidget {
           itemCount: categories.length,
           separatorBuilder: (_, _) => const SizedBox(width: 14),
           itemBuilder: (_, i) {
-            final c = categories[i];
-            final on = selected == c.id;
+            final cat = categories[i];
+            final on = selected == cat.id;
             final tint = _tints[i % _tints.length];
             return Semantics(
               button: true,
               selected: on,
-              label: c.name,
+              label: cat.name,
               excludeSemantics: true,
               child: GestureDetector(
                 onTap: () {
                   final f = ref.read(foodFilterProvider);
-                  ref.read(foodFilterProvider.notifier).state =
-                      on ? f.copyWith(clearCategory: true) : f.copyWith(categoryId: c.id);
+                  ref.read(foodFilterProvider.notifier).state = on ? f.copyWith(clearCategory: true) : f.copyWith(categoryId: cat.id);
                 },
                 child: SizedBox(
                   width: 82,
@@ -281,25 +315,28 @@ class _Cravings extends ConsumerWidget {
                       height: 70,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: LinearGradient(colors: tint, begin: Alignment.topLeft, end: Alignment.bottomRight),
-                        border: Border.all(color: on ? Food.flame : Colors.white, width: on ? 3 : 2),
-                        boxShadow: on
-                            ? [BoxShadow(color: Food.flame.withValues(alpha: .35), blurRadius: 12, offset: const Offset(0, 4))]
-                            : null,
+                        gradient: LinearGradient(
+                          colors: c.isDark ? [c.surface, c.accentTile] : tint,
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        border: Border.all(color: on ? Food.flame : c.card, width: on ? 3 : 2),
+                        boxShadow: on ? [BoxShadow(color: Food.flame.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))] : null,
                       ),
                       alignment: Alignment.center,
-                      child: Text(c.emoji ?? '🍽️', style: const TextStyle(fontSize: 32)),
+                      child: Text(cat.emoji ?? '🍽️', style: const TextStyle(fontSize: 32)),
                     ),
                     const SizedBox(height: 7),
-                    Text(c.name,
+                    Text(cat.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                            height: 1.2,
-                            fontSize: 11.5,
-                            fontWeight: on ? FontWeight.w800 : FontWeight.w600,
-                            color: on ? Food.ember : Brand.inkSoft)),
+                          height: 1.2,
+                          fontSize: 11.5,
+                          fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                          color: on ? (c.isDark ? Brand.saffronLight : Food.ember) : c.inkSoft,
+                        )),
                   ]),
                 ),
               ),
@@ -310,8 +347,6 @@ class _Cravings extends ConsumerWidget {
     ]);
   }
 }
-
-// ── Deals ───────────────────────────────────────────────────────────────────
 
 class _Deals extends StatelessWidget {
   final List<Dish> offers;
@@ -326,7 +361,7 @@ class _Deals extends StatelessWidget {
             ShaderMask(
               shaderCallback: (r) => Food.sunset.createShader(r),
               child: const Text('Deals of the day',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -.3)),
+                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -0.3)),
             ),
             const SizedBox(width: 6),
             const Text('🔥', style: TextStyle(fontSize: 18)),
@@ -345,8 +380,6 @@ class _Deals extends StatelessWidget {
       ]);
 }
 
-// ── Filters (pinned) ────────────────────────────────────────────────────────
-
 class _FilterBar extends SliverPersistentHeaderDelegate {
   final FoodFilter filter;
   final List<FoodCategory> categories;
@@ -359,18 +392,20 @@ class _FilterBar extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) {
-    final category = categories.where((c) => c.id == filter.categoryId).firstOrNull;
+    final c = context.vr;
+    final category = categories.where((cat) => cat.id == filter.categoryId).firstOrNull;
     return Consumer(builder: (context, ref, _) {
       void set(FoodFilter f) => ref.read(foodFilterProvider.notifier).state = f;
       return Container(
         height: maxExtent,
-        color: Food.cream,
+        color: Food.creamOf(c),
         alignment: Alignment.centerLeft,
         child: ListView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           children: [
             _chip(
+              context,
               label: 'Veg only',
               leading: const VegMark(FoodType.veg, size: 13),
               on: filter.veg,
@@ -378,6 +413,7 @@ class _FilterBar extends SliverPersistentHeaderDelegate {
             ),
             const SizedBox(width: 8),
             _chip(
+              context,
               label: 'Offers',
               leading: const Text('🔥', style: TextStyle(fontSize: 12)),
               on: filter.offers,
@@ -386,6 +422,7 @@ class _FilterBar extends SliverPersistentHeaderDelegate {
             if (category != null) ...[
               const SizedBox(width: 8),
               _chip(
+                context,
                 label: category.name,
                 trailing: const Icon(Icons.close_rounded, size: 15, color: Colors.white),
                 on: true,
@@ -396,7 +433,9 @@ class _FilterBar extends SliverPersistentHeaderDelegate {
               const SizedBox(width: 4),
               TextButton(
                 onPressed: () => set(const FoodFilter()),
-                style: TextButton.styleFrom(foregroundColor: Food.ember, padding: const EdgeInsets.symmetric(horizontal: 10)),
+                style: TextButton.styleFrom(
+                    foregroundColor: c.isDark ? Brand.saffronLight : Food.ember,
+                    padding: const EdgeInsets.symmetric(horizontal: 10)),
                 child: const Text('Clear all', style: TextStyle(fontWeight: FontWeight.w700)),
               ),
             ],
@@ -406,88 +445,94 @@ class _FilterBar extends SliverPersistentHeaderDelegate {
     });
   }
 
-  Widget _chip({required String label, Widget? leading, Widget? trailing, required bool on, required VoidCallback onTap}) =>
-      Semantics(
-        button: true,
-        selected: on,
-        child: GestureDetector(
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              gradient: on ? Food.sunset : null,
-              color: on ? null : Colors.white,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: on ? Colors.transparent : const Color(0xFFF0DED6)),
-            ),
-            alignment: Alignment.center,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (leading != null) ...[leading, const SizedBox(width: 6)],
-              Text(label,
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: on ? Colors.white : Brand.inkSoft)),
-              if (trailing != null) ...[const SizedBox(width: 4), trailing],
-            ]),
+  Widget _chip(BuildContext context,
+      {required String label, Widget? leading, Widget? trailing, required bool on, required VoidCallback onTap}) {
+    final c = context.vr;
+    return Semantics(
+      button: true,
+      selected: on,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            gradient: on ? Food.sunset : null,
+            color: on ? null : c.card,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: on ? Colors.transparent : c.line),
           ),
+          alignment: Alignment.center,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (leading != null) ...[leading, const SizedBox(width: 6)],
+            Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: on ? Colors.white : c.inkSoft)),
+            if (trailing != null) ...[const SizedBox(width: 4), trailing],
+          ]),
         ),
-      );
+      ),
+    );
+  }
 
   @override
   bool shouldRebuild(covariant _FilterBar old) => old.filter != filter || old.categories != categories;
 }
 
-// ── Empty & loading ─────────────────────────────────────────────────────────
-
 class _ComingSoon extends ConsumerWidget {
   const _ComingSoon();
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Padding(
-        padding: const EdgeInsets.fromLTRB(28, 36, 28, 36),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Container(
-            width: 110,
-            height: 110,
-            decoration: const BoxDecoration(shape: BoxShape.circle, gradient: Food.sunset),
-            alignment: Alignment.center,
-            child: const Icon(Icons.restaurant_menu_rounded, color: Colors.white, size: 52),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vr;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 36, 28, 36),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Container(
+          width: 118,
+          height: 118,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Food.peachOf(c),
+            border: Border.all(color: Food.flameOf(c).withValues(alpha: 0.24), width: 1.2),
           ),
-          const SizedBox(height: 22),
-          const Text('Restaurants are on their way',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Brand.ink, letterSpacing: -.3)),
-          const SizedBox(height: 8),
-          const Text('We\'re bringing the best kitchens in your area to Valley Rush. Meanwhile, your groceries are a tap away.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13.5, color: Brand.muted, height: 1.5)),
-          const SizedBox(height: 20),
-          OutlinedButton.icon(
-            onPressed: () => ref.read(appModeProvider.notifier).set(AppMode.grocery),
-            icon: const Icon(Icons.shopping_basket_rounded),
-            label: const Text('Shop groceries'),
-            style: OutlinedButton.styleFrom(foregroundColor: Brand.violet, side: const BorderSide(color: Brand.lilac)),
-          ),
-        ]),
-      );
+          alignment: Alignment.center,
+          child: const PixelBuddyView(kind: PixelBuddyKind.pizzaBuddy, size: 78),
+        ),
+        const SizedBox(height: 22),
+        Text('Restaurants are on their way',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: c.ink, letterSpacing: -0.3)),
+        const SizedBox(height: 8),
+        Text(
+          "We're bringing the best kitchens in your area to Valley Rush. Meanwhile, your groceries are a tap away.",
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13.5, color: c.muted, height: 1.5),
+        ),
+        const SizedBox(height: 20),
+        OutlinedButton.icon(
+          onPressed: () => ref.read(appModeProvider.notifier).set(AppMode.grocery),
+          icon: const Icon(Icons.shopping_basket_rounded),
+          label: const Text('Shop groceries'),
+        ),
+      ]),
+    );
+  }
 }
 
 class _FoodSkeleton extends StatelessWidget {
   const _FoodSkeleton();
   @override
-  Widget build(BuildContext context) => Shimmer.fromColors(
-        baseColor: const Color(0xFFF6E9E2),
-        highlightColor: Colors.white,
+  Widget build(BuildContext context) => VrShimmer(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               for (var i = 0; i < 4; i++) ...[
-                Container(width: 70, height: 70, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle)),
+                const VrSkeletonBox(width: 70, height: 70, radius: 35),
                 const SizedBox(width: 14),
               ],
             ]),
             const SizedBox(height: 24),
             for (var i = 0; i < 2; i++) ...[
-              Container(height: 230, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22))),
+              const VrSkeletonBox(height: 230, radius: 22),
               const SizedBox(height: 18),
             ],
           ]),

@@ -9,22 +9,30 @@ import '../../auth/providers/auth_provider.dart';
 import '../../cart/providers/cart_provider.dart';
 import '../models/food_models.dart';
 
-/// The Food side's look: warm and appetising next to the violet grocery side.
+/// Food mode palette aligned with `ValleyRush_Ios` Obsidian & Saffron Flame tokens.
 class Food {
   Food._();
-  static const flame = Color(0xFFFF5A36);
-  static const pink = Color(0xFFFF2E7E);
-  static const ember = Color(0xFFE8431C);
-  static const cream = Color(0xFFFFF7F2);
-  static const peach = Color(0xFFFFE8DD);
-  static const leaf = Color(0xFF1B9A4A);
+  static const flame = Color(0xFFC44324);
+  static const pink = Color(0xFF9C2D36);
+  static const ember = Color(0xFFB33B1E);
+  static const cream = Color(0xFFF5F5F2);
+  static const peach = Color(0xFFFBECE4);
+  static const leaf = Color(0xFF168A42);
+
+  static Color flameOf(VrColors c) => c.isDark ? const Color(0xFFF26E4D) : flame;
+  static Color pinkOf(VrColors c) => c.isDark ? const Color(0xFFD95562) : pink;
+  static Color emberOf(VrColors c) => c.isDark ? const Color(0xFFF58958) : ember;
+  static Color creamOf(VrColors c) => c.isDark ? const Color(0xFF0D0E11) : cream;
+  static Color peachOf(VrColors c) => c.isDark ? const Color(0xFF271C19) : peach;
+  static Color leafOf(VrColors c) => c.isDark ? const Color(0xFF4ADE80) : leaf;
+
   static const LinearGradient sunset = LinearGradient(
     colors: [flame, pink],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
   static const LinearGradient night = LinearGradient(
-    colors: [Color(0xFF2A0E2E), Color(0xFF5C1236), Color(0xFFB4233F)],
+    colors: [Color(0xFF0E0F14), Color(0xFF1D1615), Color(0xFF3C2117)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -45,53 +53,75 @@ class VegMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (type == null) return const SizedBox.shrink();
-    final c = colorOf(type);
+    final color = colorOf(type);
     return Semantics(
       label: switch (type!) { FoodType.veg => 'Veg', FoodType.nonVeg => 'Non-veg', FoodType.egg => 'Egg' },
       child: Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: c, width: 1.5),
+          color: context.vr.card,
+          border: Border.all(color: color, width: 1.5),
           borderRadius: BorderRadius.circular(3),
         ),
         alignment: Alignment.center,
         child: type == FoodType.nonVeg
-            ? Icon(Icons.change_history_rounded, size: size * .66, color: c)
-            : Container(width: size * .46, height: size * .46, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+            ? Icon(Icons.change_history_rounded, size: size * 0.66, color: color)
+            : Container(width: size * 0.46, height: size * 0.46, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
       ),
     );
   }
 }
 
-/// "30% OFF" on a hot gradient.
+/// "30% OFF" obsidian-gold capsule matching iOS `OfferTagView`.
 class OfferTag extends StatelessWidget {
   final String text;
   final double fontSize;
   const OfferTag(this.text, {super.key, this.fontSize = 11});
   @override
-  Widget build(BuildContext context) => Container(
-        padding: EdgeInsets.symmetric(horizontal: fontSize * .7, vertical: fontSize * .25),
-        decoration: BoxDecoration(gradient: Food.sunset, borderRadius: BorderRadius.circular(7)),
-        child: Text(text,
-            style: TextStyle(color: Colors.white, fontSize: fontSize, fontWeight: FontWeight.w800, letterSpacing: .3, height: 1.25)),
-      );
+  Widget build(BuildContext context) {
+    final c = context.vr;
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: fontSize * 0.78, vertical: fontSize * 0.28),
+      decoration: BoxDecoration(
+        color: const Color(0xFF13161D),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: c.isDark ? Brand.saffronLight.withValues(alpha: 0.36) : Brand.saffronLight.withValues(alpha: 0.28),
+          width: 0.85,
+        ),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: const Color(0xFFF2BC5E),
+          fontSize: fontSize,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.3,
+          height: 1.25,
+        ),
+      ),
+    );
+  }
 }
 
-/// ★ 4.5 in a green pill.
+/// ★ 4.5 obsidian capsule with gold star matching iOS `RatingPillView`.
 class RatingPill extends StatelessWidget {
   final double rating;
   const RatingPill(this.rating, {super.key});
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: BoxDecoration(color: Food.leaf, borderRadius: BorderRadius.circular(8)),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+        decoration: BoxDecoration(
+          color: const Color(0xFF13161D),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.14), width: 0.8),
+        ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.star_rounded, color: Colors.white, size: 13),
-          const SizedBox(width: 2),
+          const Icon(Icons.star_rounded, color: Color(0xFFF2BC5E), size: 13),
+          const SizedBox(width: 3),
           Text(rating <= 0 ? 'New' : rating.toStringAsFixed(1),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12, height: 1.2)),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 11.5, height: 1.2)),
         ]),
       );
 }
@@ -104,12 +134,17 @@ class FoodImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final placeholder = Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(colors: [Color(0xFFFFEDE3), Color(0xFFFFDCE8)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: c.isDark ? [const Color(0xFF241B16), const Color(0xFF1A161A)] : const [Color(0xFFFFEFE5), Color(0xFFFEF4DC)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
       ),
       alignment: Alignment.center,
-      child: Icon(Icons.restaurant_rounded, size: iconSize, color: Food.flame.withValues(alpha: .45)),
+      child: Icon(Icons.restaurant_rounded, size: iconSize, color: Food.flame.withValues(alpha: 0.5)),
     );
     if (url == null || url!.isEmpty) return placeholder;
     return CachedNetworkImage(
@@ -121,18 +156,18 @@ class FoodImage extends StatelessWidget {
   }
 }
 
-/// A restaurant's cover: its photo, or (no photo yet) a bold gradient with its initial.
+/// A restaurant's cover: its photo, or an Obsidian/Saffron gradient with its initial.
 class RestaurantCover extends StatelessWidget {
   final Restaurant restaurant;
   final double initialSize;
   const RestaurantCover(this.restaurant, {super.key, this.initialSize = 64});
 
   static const _palettes = [
-    [Color(0xFFFF7A45), Color(0xFFFF2E7E)],
-    [Color(0xFF7C3AED), Color(0xFFFF4D8D)],
-    [Color(0xFFF59E0B), Color(0xFFEF4444)],
-    [Color(0xFF10B981), Color(0xFF0EA5E9)],
-    [Color(0xFFEC4899), Color(0xFF8B5CF6)],
+    [Color(0xFF1B1618), Color(0xFFD97706)],
+    [Color(0xFF0D0E12), Color(0xFFE0441B)],
+    [Color(0xFF231810), Color(0xFFF59E0B)],
+    [Color(0xFF121C18), Color(0xFF15803D)],
+    [Color(0xFF181622), Color(0xFFB45309)],
   ];
 
   bool get hasPhoto => (restaurant.coverUrl ?? restaurant.logoUrl ?? '').isNotEmpty;
@@ -147,12 +182,12 @@ class RestaurantCover extends StatelessWidget {
         Positioned(
           right: -30,
           top: -30,
-          child: Icon(Icons.restaurant_rounded, size: initialSize * 2.6, color: Colors.white.withValues(alpha: .12)),
+          child: Icon(Icons.restaurant_rounded, size: initialSize * 2.6, color: Colors.white.withValues(alpha: 0.10)),
         ),
         Center(
           child: Text(
             restaurant.name.trim().isEmpty ? '?' : restaurant.name.trim()[0].toUpperCase(),
-            style: TextStyle(color: Colors.white.withValues(alpha: .92), fontSize: initialSize, fontWeight: FontWeight.w900),
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: initialSize, fontWeight: FontWeight.w900),
           ),
         ),
       ]),
@@ -168,10 +203,11 @@ class RestaurantCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final r = restaurant;
     final card = Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(22),
+      color: c.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: c.line)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -185,9 +221,8 @@ class RestaurantCard extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    // Photos need a dark fade for the white offer text; the gradient tile doesn't.
-                    colors: [Colors.transparent, RestaurantCover(r).hasPhoto ? const Color(0xC0140A14) : const Color(0x33140A14)],
-                    stops: const [.45, 1],
+                    colors: [Colors.transparent, RestaurantCover(r).hasPhoto ? const Color(0xC00D0E12) : const Color(0x4D0D0E12)],
+                    stops: const [0.45, 1],
                   ),
                 ),
               ),
@@ -196,9 +231,9 @@ class RestaurantCard extends StatelessWidget {
                   left: 14,
                   bottom: 12,
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('UP TO', style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1)),
+                    const Text('UP TO', style: TextStyle(color: Brand.saffronLight, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1)),
                     Text('${r.bestDiscount}% OFF',
-                        style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, height: 1.05, letterSpacing: -.5)),
+                        style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, height: 1.05, letterSpacing: -0.5)),
                   ]),
                 ),
               if (r.pureVeg)
@@ -207,7 +242,7 @@ class RestaurantCard extends StatelessWidget {
                   left: 12,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                    decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(20)),
                     child: const Row(mainAxisSize: MainAxisSize.min, children: [
                       VegMark(FoodType.veg, size: 12),
                       SizedBox(width: 5),
@@ -220,11 +255,11 @@ class RestaurantCard extends StatelessWidget {
                 bottom: 12,
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                  decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(20)),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.schedule_rounded, size: 13, color: Brand.ink),
+                    Icon(Icons.schedule_rounded, size: 13, color: c.ink),
                     const SizedBox(width: 4),
-                    Text(r.eta, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Brand.ink)),
+                    Text(r.eta, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: c.ink)),
                   ]),
                 ),
               ),
@@ -235,8 +270,10 @@ class RestaurantCard extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Expanded(
-                  child: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Brand.ink, letterSpacing: -.2)),
+                  child: Text(r.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: c.ink, letterSpacing: -0.2)),
                 ),
                 const SizedBox(width: 8),
                 RatingPill(r.rating),
@@ -246,19 +283,19 @@ class RestaurantCard extends StatelessWidget {
                 [if (r.cuisines != null) r.cuisines!, if (r.dishCount > 0) '${r.dishCount} dishes'].join('  ·  '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12.5, color: Brand.muted),
+                style: TextStyle(fontSize: 12.5, color: c.muted),
               ),
               if (r.offerCount > 0) ...[
                 const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                  decoration: BoxDecoration(color: Food.cream, borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(10), border: Border.all(color: c.accentLine)),
                   child: Row(children: [
                     const Text('🔥', style: TextStyle(fontSize: 13)),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text('${r.offerCount} ${r.offerCount == 1 ? 'dish' : 'dishes'} on offer',
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Food.ember)),
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: c.isDark ? Brand.saffronLight : Food.ember)),
                     ),
                   ]),
                 ),
@@ -271,16 +308,19 @@ class RestaurantCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        boxShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 18, offset: Offset(0, 6))],
+        boxShadow: c.isDark ? null : const [BoxShadow(color: Color(0x100D0E12), blurRadius: 16, offset: Offset(0, 6))],
       ),
       child: r.open
           ? card
           : Stack(children: [
               ColorFiltered(
                 colorFilter: const ColorFilter.matrix([
-                  .33, .59, .11, 0, 0, .33, .59, .11, 0, 0, .33, .59, .11, 0, 0, 0, 0, 0, 1, 0,
+                  0.33, 0.59, 0.11, 0, 0,
+                  0.33, 0.59, 0.11, 0, 0,
+                  0.33, 0.59, 0.11, 0, 0,
+                  0, 0, 0, 1, 0,
                 ]),
-                child: Opacity(opacity: .75, child: card),
+                child: Opacity(opacity: 0.75, child: card),
               ),
               Positioned(
                 top: 12,
@@ -288,7 +328,7 @@ class RestaurantCard extends StatelessWidget {
                 child: IgnorePointer(
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(color: Brand.ink, borderRadius: BorderRadius.circular(20)),
+                    decoration: BoxDecoration(color: Brand.obsidian, borderRadius: BorderRadius.circular(20)),
                     child: const Text('Closed now', style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
                   ),
                 ),
@@ -328,20 +368,22 @@ class _DishAddButtonState extends ConsumerState<DishAddButton> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final d = widget.dish;
-    final qty = ref.watch(cartProvider.select((c) =>
-        c.valueOrNull?.items.where((i) => i.shopProductId == d.listingId).firstOrNull?.quantity ?? 0));
-    final w = widget.compact ? 84.0 : 96.0, h = widget.compact ? 34.0 : 38.0;
-    final shadow = [BoxShadow(color: Food.flame.withValues(alpha: .18), blurRadius: 10, offset: const Offset(0, 3))];
+    final qty = ref.watch(cartProvider.select((cState) =>
+        cState.valueOrNull?.items.where((i) => i.shopProductId == d.listingId).firstOrNull?.quantity ?? 0));
+    final w = widget.compact ? 84.0 : 96.0;
+    final h = widget.compact ? 34.0 : 38.0;
+    final shadow = [BoxShadow(color: Food.flame.withValues(alpha: 0.18), blurRadius: 10, offset: const Offset(0, 3))];
 
     if (!d.orderable) {
       return Container(
         width: w,
         height: h,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: Brand.page, borderRadius: BorderRadius.circular(12), border: Border.all(color: Brand.line)),
+        decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.line)),
         child: Text(d.available ? 'Closed' : 'Sold out',
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Brand.faint)),
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: c.faint)),
       );
     }
     if (qty == 0) {
@@ -356,14 +398,14 @@ class _DishAddButtonState extends ConsumerState<DishAddButton> {
             height: h,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: c.card,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Food.flame.withValues(alpha: .55), width: 1.3),
+              border: Border.all(color: Food.flame.withValues(alpha: 0.55), width: 1.3),
               boxShadow: shadow,
             ),
             child: _busy
                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Food.flame))
-                : const Text('ADD', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Food.ember, letterSpacing: .6)),
+                : Text('ADD', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: c.isDark ? Brand.saffronLight : Food.ember, letterSpacing: 0.6)),
           ),
         ),
       );
@@ -404,11 +446,12 @@ class DishRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final d = dish;
     return InkWell(
       onTap: onTap,
       child: Opacity(
-        opacity: d.available ? 1 : .55,
+        opacity: d.available ? 1 : 0.55,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -425,29 +468,26 @@ class DishRow extends StatelessWidget {
                 Text(d.name,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Brand.ink, height: 1.25)),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.ink, height: 1.25)),
                 if (showRestaurant)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(d.restaurantName,
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, color: Food.ember, fontWeight: FontWeight.w600)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: c.isDark ? Brand.saffronLight : Food.ember, fontWeight: FontWeight.w600)),
                   ),
                 const SizedBox(height: 6),
                 Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                  Text(_price(d.price), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Brand.ink)),
+                  Text(_price(d.price), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.ink)),
                   if (d.onOffer) ...[
                     const SizedBox(width: 6),
-                    Text(_price(d.mrp),
-                        style: const TextStyle(fontSize: 13, color: Brand.faint, decoration: TextDecoration.lineThrough)),
+                    Text(_price(d.mrp), style: TextStyle(fontSize: 13, color: c.faint, decoration: TextDecoration.lineThrough)),
                   ],
                 ]),
                 if (d.description != null) ...[
                   const SizedBox(height: 8),
-                  Text(d.description!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12.5, color: Brand.muted, height: 1.4)),
+                  Text(d.description!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.muted, height: 1.4)),
                 ],
               ]),
             ),
@@ -481,12 +521,13 @@ class OfferDishCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final d = dish;
     return SizedBox(
       width: width,
       child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        color: c.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: c.line)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -502,7 +543,7 @@ class OfferDishCard extends StatelessWidget {
                   right: 10,
                   child: Container(
                     padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(5)),
+                    decoration: BoxDecoration(color: c.card, borderRadius: BorderRadius.circular(5)),
                     child: VegMark(d.foodType, size: 13),
                   ),
                 ),
@@ -511,11 +552,12 @@ class OfferDishCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(d.name, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Brand.ink, height: 1.25)),
+                Text(d.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: c.ink, height: 1.25)),
                 const SizedBox(height: 2),
-                Text(d.restaurantName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11.5, color: Brand.muted)),
+                Text(d.restaurantName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: c.muted)),
               ]),
             ),
             const Spacer(),
@@ -524,9 +566,8 @@ class OfferDishCard extends StatelessWidget {
               child: Row(children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(_price(d.mrp),
-                        style: const TextStyle(fontSize: 11.5, color: Brand.faint, decoration: TextDecoration.lineThrough)),
-                    Text(_price(d.price), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Brand.ink)),
+                    Text(_price(d.mrp), style: TextStyle(fontSize: 11.5, color: c.faint, decoration: TextDecoration.lineThrough)),
+                    Text(_price(d.price), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: c.ink)),
                   ]),
                 ),
                 DishAddButton(dish: d, compact: true),

@@ -1,35 +1,34 @@
 import 'dart:async';
 
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import '../../../core/theme/brand.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-import '../../../core/constants/app_colors.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/network/api_error.dart';
+import '../../../core/theme/brand.dart';
+import '../../../core/widgets/async_view.dart';
+import '../../../core/widgets/brand_widgets.dart';
+import '../../../core/widgets/vr_modals.dart';
+import '../../../core/widgets/vr_responsive.dart';
+import '../../../core/widgets/vr_skeletons.dart';
+import '../../cart/providers/cart_provider.dart';
+import '../../checkout/services/payment_flow.dart';
+import '../../product/models/product_detail_model.dart';
+import '../../reviews/rating_sheets.dart';
+import '../../support/screens/support_chat_screen.dart';
+import '../../support/services/support_service.dart';
 import '../models/order_model.dart';
 import '../providers/orders_provider.dart';
 import '../providers/return_provider.dart';
-import 'return_request_screen.dart';
-import '../../checkout/services/payment_flow.dart';
-import '../../../core/widgets/brand_widgets.dart';
-import 'package:dio/dio.dart';
 import '../widgets/live_tracking_card.dart';
-import '../../support/services/support_service.dart';
-import '../../support/screens/support_chat_screen.dart';
-import 'orders_screen.dart' show statusChip;
-import '../../../core/widgets/async_view.dart';
-import '../../../core/network/api_client.dart';
-import '../../../core/network/api_error.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:go_router/go_router.dart';
-import '../../cart/providers/cart_provider.dart';
-import '../../product/models/product_detail_model.dart';
-import '../../reviews/rating_sheets.dart';
+import 'return_request_screen.dart';
 
 final _rupee = NumberFormat('#,##,##0', 'en_IN');
 
-// Canonical forward flow used to render the tracking stepper.
 const _flow = [
   ('PLACED', 'Order Placed'),
   ('CONFIRMED', 'Confirmed'),
@@ -44,244 +43,205 @@ class OrderDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vr;
     final async = ref.watch(orderDetailProvider(orderId));
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        title: const Text('Order Details',
-            style: TextStyle(color: AppColors.textDark, fontSize: 18)),
-      ),
+      backgroundColor: c.page,
+      appBar: AppBar(title: const Text('Order Details')),
       body: async.view(
-        loading: () =>
-            const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+        loading: () => const VrDetailSkeleton(),
         error: (e, _) => ErrorView(error: e, title: "Couldn't load this order", onRetry: () => ref.invalidate(orderDetailProvider(orderId))),
-        data: (o) => ListView(
-          padding: const EdgeInsets.all(12),
-          children: [
-            // While the order is moving, refresh quietly so status and the
-            // delivery code appear without the customer pulling to refresh.
-            if (const ['PLACED', 'CONFIRMED', 'SHIPPED', 'OUT_FOR_DELIVERY'].contains(o.status))
-              _AutoRefresh(onTick: () => ref.invalidate(orderDetailProvider(orderId))),
-            _header(o),
-            const SizedBox(height: 12),
-            if (o.status == 'DELIVERED') ...[
-              _ReturnSection(orderId: o.id),
-            ],
-            if (o.status == 'OUT_FOR_DELIVERY' && o.deliveryOtp != null) ...[
-              _DeliveryCode(code: o.deliveryOtp!),
+        data: (o) => VrConstrained(
+          maxWidth: 760,
+          child: ListView(
+            padding: const EdgeInsets.all(14),
+            children: [
+              if (const ['PLACED', 'CONFIRMED', 'SHIPPED', 'OUT_FOR_DELIVERY'].contains(o.status))
+                _AutoRefresh(onTick: () => ref.invalidate(orderDetailProvider(orderId))),
+              _header(context, o),
               const SizedBox(height: 12),
-            ],
-            if (o.hasActiveDelivery) ...[
-              _card('Live Tracking', LiveTrackingCard(
-                orderId: o.id,
-                onDelivered: () => ref.invalidate(orderDetailProvider(orderId)),
-              )),
-              const SizedBox(height: 12),
-            ],
-            if (o.status != 'CANCELLED')
-              _card('Track Order', Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (o.status != 'DELIVERED' && o.estimatedDeliveryAt != null) ...[
-                    _EtaBanner(iso: o.estimatedDeliveryAt!),
-                    const SizedBox(height: 14),
-                  ],
-                  _Timeline(reached: o.statusTimeline.toSet()),
-                ],
-              ))
-            else
-              _card('Status', _CancelledBanner(reason: o.cancelReason, by: o.cancelledBy,
-                  refundPending: o.refundStatus == 'PENDING')),
-            const SizedBox(height: 12),
-            _card('Items (${o.items.length})', _items(context, ref, o)),
-            if (o.status == 'DELIVERED' && (o.canRateDelivery || o.deliveryRating != null)) ...[
-              const SizedBox(height: 12),
-              _DeliveryRatingCard(order: o, onRated: () => ref.invalidate(orderDetailProvider(orderId))),
-            ],
-            const SizedBox(height: 12),
-            if (o.shop != null) ...[
-              _card('Sold by', _seller(o.shop!)),
-              const SizedBox(height: 12),
-            ],
-            if (o.customerNote != null && o.customerNote!.isNotEmpty) ...[
-              _card('Your note', Text(o.customerNote!, style: const TextStyle(fontSize: 13.5, height: 1.4))),
-              const SizedBox(height: 12),
-            ],
-            if (o.shippingAddress != null)
-              _card('Delivery Address', _address(o)),
-            const SizedBox(height: 12),
-            _card('Price Details', _priceBlock(o)),
-            const SizedBox(height: 12),
-            _card('Payment', _paymentBlock(o)),
-            const SizedBox(height: 16),
-            _actions(context, ref, o),
-            const SizedBox(height: 24),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ── Sections ────────────────────────────────────────────────────────────────
-
-  Widget _header(OrderDetail o) {
-    final chip = statusChip(o.status);
-    final date = o.createdAt != null
-        ? DateFormat('d MMM yyyy, h:mm a').format(DateTime.parse(o.createdAt!).toLocal())
-        : '';
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration:
-          BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Order #${o.orderNumber}',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                const SizedBox(height: 4),
-                Text('Placed on $date',
-                    style: const TextStyle(fontSize: 12, color: AppColors.textGrey)),
+              if (o.status == 'DELIVERED') _ReturnSection(orderId: o.id),
+              if (o.status == 'OUT_FOR_DELIVERY' && o.deliveryOtp != null) ...[
+                _DeliveryCode(code: o.deliveryOtp!),
+                const SizedBox(height: 12),
               ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: chip.color.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(chip.label,
-                style: TextStyle(
-                    fontSize: 11, color: chip.color, fontWeight: FontWeight.w700)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _items(BuildContext context, WidgetRef ref, OrderDetail o) => Column(
-        children: o.items
-            .map((it) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
+              if (o.hasActiveDelivery) ...[
+                _card(
+                  context,
+                  'Live Tracking',
+                  LiveTrackingCard(orderId: o.id, onDelivered: () => ref.invalidate(orderDetailProvider(orderId))),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (o.status != 'CANCELLED')
+                _card(
+                  context,
+                  'Track Order',
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: _thumb(it.imageUrl),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(it.name,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 13)),
-                            const SizedBox(height: 2),
-                            Text('Sold by ${it.shopName}',
-                                style: const TextStyle(
-                                    fontSize: 11, color: AppColors.textGrey)),
-                            const SizedBox(height: 2),
-                            Text('Qty ${it.quantity}  ·  ₹${_rupee.format(it.price.round())}',
-                                style: const TextStyle(fontSize: 12)),
-                            // After delivery: rate each item, or see and edit the rating.
-                            if (o.status == 'DELIVERED') ...[
-                              const SizedBox(height: 6),
-                              _RateItem(
-                                item: it,
-                                onSaved: () => ref.invalidate(orderDetailProvider(orderId)),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      Text('₹${_rupee.format(it.lineTotal.round())}',
-                          style: const TextStyle(
-                              fontSize: 13, fontWeight: FontWeight.w700)),
+                      if (o.status != 'DELIVERED' && o.estimatedDeliveryAt != null) ...[
+                        _EtaBanner(iso: o.estimatedDeliveryAt!),
+                        const SizedBox(height: 14),
+                      ],
+                      _Timeline(reached: o.statusTimeline.toSet()),
                     ],
                   ),
-                ))
-            .toList(),
-      );
-
-  Widget _seller(OrderShop shop) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(color: const Color(0xFFEFE6FF), borderRadius: BorderRadius.circular(12)),
-          child: const Icon(Icons.storefront_outlined, color: AppColors.primary),
+                )
+              else
+                _card(
+                  context,
+                  'Status',
+                  _CancelledBanner(reason: o.cancelReason, by: o.cancelledBy, refundPending: o.refundStatus == 'PENDING'),
+                ),
+              const SizedBox(height: 12),
+              _card(context, 'Items (${o.items.length})', _items(context, ref, o)),
+              if (o.status == 'DELIVERED' && (o.canRateDelivery || o.deliveryRating != null)) ...[
+                const SizedBox(height: 12),
+                _DeliveryRatingCard(order: o, onRated: () => ref.invalidate(orderDetailProvider(orderId))),
+              ],
+              const SizedBox(height: 12),
+              if (o.shop != null) ...[
+                _card(context, 'Sold by', _seller(context, o.shop!)),
+                const SizedBox(height: 12),
+              ],
+              if (o.customerNote != null && o.customerNote!.isNotEmpty) ...[
+                _card(context, 'Your note', Text(o.customerNote!, style: TextStyle(fontSize: 13.5, height: 1.4, color: c.ink))),
+                const SizedBox(height: 12),
+              ],
+              if (o.shippingAddress != null) _card(context, 'Delivery Address', _address(context, o)),
+              const SizedBox(height: 12),
+              _card(context, 'Price Details', _priceBlock(context, o)),
+              const SizedBox(height: 12),
+              _card(context, 'Payment', _paymentBlock(context, o)),
+              const SizedBox(height: 16),
+              _actions(context, ref, o),
+              const SizedBox(height: 24),
+            ],
+          ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(shop.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-            if ((shop.address ?? '').isNotEmpty || (shop.city ?? '').isNotEmpty)
-              Text([shop.address, shop.city].where((e) => e != null && e.isNotEmpty).join(', '),
-                  style: const TextStyle(fontSize: 12.5, color: AppColors.textGrey, height: 1.4)),
-            if ((shop.gstin ?? '').isNotEmpty)
-              Text('GSTIN ${shop.gstin}', style: const TextStyle(fontSize: 12, color: AppColors.textGrey)),
-          ]),
-        ),
-      ]);
-
-  Widget _address(OrderDetail o) {
-    final a = o.shippingAddress!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('${a.name}  ·  ${a.phone}',
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-        const SizedBox(height: 4),
-        Text(a.shortLine,
-            style: const TextStyle(color: AppColors.textGrey, fontSize: 13, height: 1.4)),
-      ],
+      ),
     );
   }
 
-  Widget _priceBlock(OrderDetail o) => Column(
-        children: [
-          _row('Product fee', '₹${_rupee.format(o.subtotal.round())}'),
-          _row('Delivery fee',
-              o.deliveryCharge == 0 ? 'FREE' : '₹${_rupee.format(o.deliveryCharge.round())}',
-              valueColor: o.deliveryCharge == 0 ? AppColors.success : null),
-          if (o.discountAmount > 0)
-            _row(o.couponCode != null ? 'Promo code ${o.couponCode}' : 'Discount', '- ₹${_rupee.format(o.discountAmount.round())}',
-                valueColor: AppColors.success),
-          const Divider(height: 16),
-          _row('Total', '₹${_rupee.format(o.totalAmount.round())}', bold: true),
-        ],
-      );
-
-  Widget _paymentBlock(OrderDetail o) {
-    final paid = o.paymentStatus == 'PAID';
-    return Column(
-      children: [
-        _row('Method', o.paymentMethod == 'COD' ? 'Cash on Delivery' : 'Online (Cashfree)'),
-        if (o.paymentMethod == 'COD' && o.codMode != null)
-          _row('Paid by', o.codMode == 'UPI' ? 'UPI at delivery' : 'Cash at delivery', valueColor: AppColors.success),
-        _row('Status', _paymentLabel(o.paymentStatus),
-            valueColor: paid
-                ? AppColors.success
-                : o.paymentStatus == 'FAILED'
-                    ? AppColors.error
-                    : AppColors.textGrey),
-        if (o.refundStatus != null)
-          _row('Refund', '${_refundLabel(o.refundStatus!)}${o.refundAmount != null ? ' · ₹${_rupee.format(o.refundAmount!.round())}' : ''}',
-              valueColor: o.refundStatus == 'SUCCESS' ? AppColors.success : o.refundStatus == 'FAILED' ? AppColors.error : AppColors.textGrey),
-        if (o.refundStatus == 'PENDING')
-          const Padding(
-            padding: EdgeInsets.only(top: 6),
-            child: Text('Approved refunds are initiated within 3 days. Then UPI takes 1–3 working days and cards 5–7.',
-                style: TextStyle(fontSize: 12, color: AppColors.textGrey)),
-          ),
-      ],
+  Widget _header(BuildContext context, OrderDetail o) {
+    final c = context.vr;
+    final date = o.createdAt != null ? DateFormat('d MMM yyyy, h:mm a').format(DateTime.parse(o.createdAt!).toLocal()) : '';
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Order #${o.orderNumber}', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5, color: c.ink)),
+            const SizedBox(height: 4),
+            Text('Placed on $date', style: TextStyle(fontSize: 12, color: c.muted)),
+          ]),
+        ),
+        StatusPill.forOrder(o.status),
+      ]),
     );
+  }
+
+  Widget _items(BuildContext context, WidgetRef ref, OrderDetail o) {
+    final c = context.vr;
+    return Column(
+      children: o.items
+          .map((it) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  VrImage(url: it.imageUrl, width: 56, height: 56, fit: BoxFit.contain, radius: 12, padding: const EdgeInsets.all(4), studioWell: true),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(it.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: c.ink)),
+                      const SizedBox(height: 2),
+                      Text('Sold by ${it.shopName}', style: TextStyle(fontSize: 11.5, color: c.muted)),
+                      const SizedBox(height: 2),
+                      Text('Qty ${it.quantity}  ·  ₹${_rupee.format(it.price.round())}', style: TextStyle(fontSize: 12, color: c.inkSoft)),
+                      if (o.status == 'DELIVERED') ...[
+                        const SizedBox(height: 6),
+                        _RateItem(item: it, onSaved: () => ref.invalidate(orderDetailProvider(orderId))),
+                      ],
+                    ]),
+                  ),
+                  Text('₹${_rupee.format(it.lineTotal.round())}', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: c.ink)),
+                ]),
+              ))
+          .toList(),
+    );
+  }
+
+  Widget _seller(BuildContext context, OrderShop shop) {
+    final c = context.vr;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(color: c.accentTile, borderRadius: BorderRadius.circular(12)),
+        child: Icon(Icons.storefront_outlined, color: c.accentDeep),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(shop.name, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: c.ink)),
+          if ((shop.address ?? '').isNotEmpty || (shop.city ?? '').isNotEmpty)
+            Text([shop.address, shop.city].where((e) => e != null && e.isNotEmpty).join(', '),
+                style: TextStyle(fontSize: 12.5, color: c.muted, height: 1.4)),
+          if ((shop.gstin ?? '').isNotEmpty) Text('GSTIN ${shop.gstin}', style: TextStyle(fontSize: 12, color: c.muted)),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _address(BuildContext context, OrderDetail o) {
+    final c = context.vr;
+    final a = o.shippingAddress!;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('${a.name}  ·  ${a.phone}', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.ink)),
+      const SizedBox(height: 4),
+      Text(a.shortLine, style: TextStyle(color: c.muted, fontSize: 13, height: 1.4)),
+    ]);
+  }
+
+  Widget _priceBlock(BuildContext context, OrderDetail o) => Column(children: [
+        _row(context, 'Product fee', '₹${_rupee.format(o.subtotal.round())}'),
+        _row(context, 'Delivery fee', o.deliveryCharge == 0 ? 'FREE' : '₹${_rupee.format(o.deliveryCharge.round())}',
+            valueColor: o.deliveryCharge == 0 ? Brand.success : null),
+        if (o.discountAmount > 0)
+          _row(context, o.couponCode != null ? 'Promo code ${o.couponCode}' : 'Discount', '- ₹${_rupee.format(o.discountAmount.round())}',
+              valueColor: Brand.success),
+        const Divider(height: 18),
+        _row(context, 'Total', '₹${_rupee.format(o.totalAmount.round())}', bold: true),
+      ]);
+
+  Widget _paymentBlock(BuildContext context, OrderDetail o) {
+    final c = context.vr;
+    final paid = o.paymentStatus == 'PAID';
+    return Column(children: [
+      _row(context, 'Method', o.paymentMethod == 'COD' ? 'Cash on Delivery' : 'Online (Cashfree)'),
+      if (o.paymentMethod == 'COD' && o.codMode != null)
+        _row(context, 'Paid by', o.codMode == 'UPI' ? 'UPI at delivery' : 'Cash at delivery', valueColor: Brand.success),
+      _row(
+        context,
+        'Status',
+        _paymentLabel(o.paymentStatus),
+        valueColor: paid ? Brand.success : o.paymentStatus == 'FAILED' ? Brand.danger : c.muted,
+      ),
+      if (o.refundStatus != null)
+        _row(
+          context,
+          'Refund',
+          '${_refundLabel(o.refundStatus!)}${o.refundAmount != null ? ' · ₹${_rupee.format(o.refundAmount!.round())}' : ''}',
+          valueColor: o.refundStatus == 'SUCCESS' ? Brand.success : o.refundStatus == 'FAILED' ? Brand.danger : c.muted,
+        ),
+      if (o.refundStatus == 'PENDING')
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text('Approved refunds are initiated within 3 days. Then UPI takes 1–3 working days and cards 5–7.',
+              style: TextStyle(fontSize: 12, color: c.muted)),
+        ),
+    ]);
   }
 
   String _refundLabel(String s) => switch (s) {
@@ -298,72 +258,70 @@ class OrderDetailScreen extends ConsumerWidget {
       };
 
   Widget _actions(BuildContext context, WidgetRef ref, OrderDetail o) {
-    return Column(
-      children: [
-        if (o.canRetryPayment && o.checkoutRef != null) ...[
-          GradientButton(
-            label: 'Pay ${'₹'}${_rupee.format(o.totalAmount.round())} now',
-            trailingIcon: Icons.arrow_forward_rounded,
-            onPressed: () => _payNow(context, ref, o),
-          ),
-          const SizedBox(height: 6),
-          const Text('Unpaid orders are cancelled automatically after 30 minutes.',
-              textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.textGrey)),
-          const SizedBox(height: 10),
-        ],
-        if (o.status == 'DELIVERED' && (ref.watch(orderReturnProvider(o.id)).valueOrNull?.open ?? false)) ...[
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.assignment_return_outlined, size: 18),
-              label: const Text('Return items'),
-              onPressed: () => _openReturn(context, o),
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
-        if (o.status == 'DELIVERED' || o.status == 'CANCELLED') ...[
-          _BuyAgainButton(orderId: o.id),
-          const SizedBox(height: 10),
-        ],
-        if (o.status == 'DELIVERED') ...[
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.receipt_long_outlined, size: 18),
-              label: const Text('Download receipt'),
-              onPressed: () => _downloadReceipt(context, o),
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
+    final c = context.vr;
+    return Column(children: [
+      if (o.canRetryPayment && o.checkoutRef != null) ...[
+        GradientButton(
+          label: 'Pay ₹${_rupee.format(o.totalAmount.round())} now',
+          trailingIcon: Icons.arrow_forward_rounded,
+          onPressed: () => _payNow(context, ref, o),
+        ),
+        const SizedBox(height: 6),
+        Text('Unpaid orders are cancelled automatically after 30 minutes.',
+            textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: c.muted)),
+        const SizedBox(height: 10),
+      ],
+      if (o.status == 'DELIVERED' && (ref.watch(orderReturnProvider(o.id)).valueOrNull?.open ?? false)) ...[
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
-            icon: const Icon(Icons.support_agent, size: 18),
-            label: const Text('Need help with this order?'),
-            onPressed: () => _showHelp(context, o),
+            icon: const Icon(Icons.assignment_return_outlined, size: 18),
+            label: const Text('Return items'),
+            onPressed: () => _openReturn(context, o),
           ),
         ),
-        if (o.canCancel) ...[
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.error,
-                side: const BorderSide(color: Color(0xFFF5C2C2)),
-              ),
-              onPressed: () => _confirmCancel(context, ref, o),
-              child: const Text('Cancel order'),
-            ),
-          ),
-        ],
+        const SizedBox(height: 10),
       ],
-    );
+      if (o.status == 'DELIVERED' || o.status == 'CANCELLED') ...[
+        _BuyAgainButton(orderId: o.id),
+        const SizedBox(height: 10),
+      ],
+      if (o.status == 'DELIVERED') ...[
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.receipt_long_outlined, size: 18),
+            label: const Text('Download receipt'),
+            onPressed: () => _downloadReceipt(context, o),
+          ),
+        ),
+        const SizedBox(height: 10),
+      ],
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          icon: const Icon(Icons.support_agent_rounded, size: 18),
+          label: const Text('Need help with this order?'),
+          onPressed: () => _showHelp(context, o),
+        ),
+      ),
+      if (o.canCancel) ...[
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Brand.danger,
+              side: BorderSide(color: Brand.danger.withValues(alpha: 0.45)),
+            ),
+            onPressed: () => _confirmCancel(context, ref, o),
+            child: const Text('Cancel order'),
+          ),
+        ),
+      ],
+    ]);
   }
 
-  /// Gets a short-lived link to the PDF and opens it, so the phone downloads it.
   Future<void> _downloadReceipt(BuildContext context, OrderDetail o) async {
     try {
       final r = await ApiClient.dio.get('/api/orders/${o.id}/receipt-link');
@@ -380,14 +338,18 @@ class OrderDetailScreen extends ConsumerWidget {
       final r = await PaymentFlow.retry(o.checkoutRef!);
       await ref.read(orderDetailProvider(orderId).notifier).reload();
       if (!context.mounted) return;
-      showSnack(context, switch (r) {
-        PayResult.paid => 'Payment received — the shop will confirm your order shortly',
-        PayResult.pending => 'Waiting for your bank to confirm the payment',
-        PayResult.cancelled => 'Payment not completed',
-        PayResult.failed => 'Payment failed. No money was taken.',
-      }, error: r == PayResult.failed || r == PayResult.cancelled);
-    } catch (e) {
-      if (context.mounted) showSnack(context, 'Couldn\'t start the payment. Try again.', error: true);
+      showSnack(
+        context,
+        switch (r) {
+          PayResult.paid => 'Payment received — the shop will confirm your order shortly',
+          PayResult.pending => 'Waiting for your bank to confirm the payment',
+          PayResult.cancelled => 'Payment not completed',
+          PayResult.failed => 'Payment failed. No money was taken.',
+        },
+        error: r == PayResult.failed || r == PayResult.cancelled,
+      );
+    } catch (_) {
+      if (context.mounted) showSnack(context, "Couldn't start the payment. Try again.", error: true);
     }
   }
 
@@ -400,46 +362,51 @@ class OrderDetailScreen extends ConsumerWidget {
       'Other',
     ];
     var selected = reasons.first;
-    showModalBottomSheet(
+    showVrModalSheet<void>(
       context: context,
+      title: 'Why are you cancelling?',
+      subtitle: o.paymentStatus == 'PAID'
+          ? 'Your payment of ₹${_rupee.format(o.totalAmount.round())} will be refunded to the original method.'
+          : 'Nothing will be charged.',
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Why are you cancelling?', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
-              Text(o.paymentStatus == 'PAID'
-                      ? 'Your payment of ₹${_rupee.format(o.totalAmount.round())} will be refunded to the original method.'
-                      : 'Nothing will be charged.',
-                  style: const TextStyle(fontSize: 13, color: AppColors.textGrey)),
-              const SizedBox(height: 8),
-              for (final r in reasons)
-                RadioListTile<String>(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  value: r,
-                  groupValue: selected,
-                  onChanged: (v) => setSheet(() => selected = v!),
-                  title: Text(r, style: const TextStyle(fontSize: 14)),
+        builder: (ctx, setSheet) {
+          final c = ctx.vr;
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const Divider(height: 1),
+                for (final r in reasons)
+                  ListTile(
+                    dense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                    leading: Icon(
+                      selected == r ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                      color: selected == r ? c.accent : c.faint,
+                      size: 20,
+                    ),
+                    title: Text(r, style: TextStyle(fontSize: 14, color: c.ink)),
+                    onTap: () => setSheet(() => selected = r),
+                  ),
+                const SizedBox(height: 10),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: Brand.danger, foregroundColor: Colors.white),
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    try {
+                      await ref.read(orderDetailProvider(o.id).notifier).cancel(selected);
+                      if (context.mounted) showSnack(context, 'Order cancelled');
+                    } catch (e) {
+                      if (context.mounted) showSnack(context, _apiError(e), error: true);
+                    }
+                  },
+                  child: const Text('Cancel order'),
                 ),
-              const SizedBox(height: 8),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-                onPressed: () async {
-                  Navigator.pop(ctx);
-                  try {
-                    await ref.read(orderDetailProvider(o.id).notifier).cancel(selected);
-                    if (context.mounted) showSnack(context, 'Order cancelled');
-                  } catch (e) {
-                    if (context.mounted) showSnack(context, _apiError(e), error: true);
-                  }
-                },
-                child: const Text('Cancel order'),
-              ),
-            ]),
-          ),
-        ),
+              ]),
+            ),
+          );
+        },
       ),
     );
   }
@@ -453,19 +420,15 @@ class OrderDetailScreen extends ConsumerWidget {
   }
 
   void _showHelp(BuildContext context, OrderDetail o) {
-    showModalBottomSheet(
+    showVrModalSheet<void>(
       context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 12),
-            Text('Help with order #${o.orderNumber}',
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-            const SizedBox(height: 8),
+      title: 'Help with order #${o.orderNumber}',
+      builder: (ctx) {
+        final c = ctx.vr;
+        return SafeArea(
+          top: false,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Divider(height: 1),
             for (final issue in const [
               ('Where is my order?', 'ISSUE'),
               ('Item damaged or wrong', 'ISSUE'),
@@ -474,8 +437,8 @@ class OrderDetailScreen extends ConsumerWidget {
               ('Something else', 'ISSUE'),
             ])
               ListTile(
-                leading: const Icon(Icons.help_outline, color: AppColors.primary),
-                title: Text(issue.$1, style: const TextStyle(fontSize: 14)),
+                leading: Icon(Icons.help_outline_rounded, color: c.accentDeep),
+                title: Text(issue.$1, style: TextStyle(fontSize: 14, color: c.ink)),
                 onTap: () async {
                   Navigator.pop(ctx);
                   if (issue.$2 == 'RETURN') {
@@ -483,91 +446,48 @@ class OrderDetailScreen extends ConsumerWidget {
                     return;
                   }
                   final navigator = Navigator.of(context);
-                  final messenger = ScaffoldMessenger.of(context);
                   try {
-                    final ticketId = await SupportService.createTicket(
-                        orderId: o.id, type: issue.$2, subject: issue.$1);
-                    navigator.push(MaterialPageRoute(
-                      builder: (_) => SupportChatScreen(
-                          ticketId: ticketId, subject: issue.$1),
-                    ));
+                    final ticketId = await SupportService.createTicket(orderId: o.id, type: issue.$2, subject: issue.$1);
+                    navigator.push(MaterialPageRoute(builder: (_) => SupportChatScreen(ticketId: ticketId, subject: issue.$1)));
                   } catch (_) {
-                    messenger.showSnackBar(const SnackBar(
-                        content: Text('Could not start chat. Try again.')));
+                    if (context.mounted) showSnack(context, 'Could not start chat. Try again.', error: true);
                   }
                 },
               ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
+            const SizedBox(height: 10),
+          ]),
+        );
+      },
     );
   }
 
   void _openReturn(BuildContext context, OrderDetail o) {
-    Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => ReturnRequestScreen(orderId: o.id, orderNumber: o.orderNumber)));
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReturnRequestScreen(orderId: o.id, orderNumber: o.orderNumber)));
   }
 
-  // ── Small helpers ─────────────────────────────────────────────────────────
-
-  Widget _card(String title, Widget child) => Container(
-        decoration:
-            BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-              child: Text(title,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-            ),
-            const Divider(height: 1),
-            Padding(padding: const EdgeInsets.all(14), child: child),
-          ],
+  Widget _card(BuildContext context, String title, Widget child) {
+    final c = context.vr;
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 13, 16, 8),
+          child: Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: c.ink)),
         ),
-      );
+        const Divider(height: 1),
+        Padding(padding: const EdgeInsets.all(16), child: child),
+      ]),
+    );
+  }
 
-  Widget _row(String label, String value, {bool bold = false, Color? valueColor}) =>
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(label,
-                style: TextStyle(
-                    fontSize: bold ? 15 : 13,
-                    fontWeight: bold ? FontWeight.w700 : FontWeight.normal)),
-            Text(value,
-                style: TextStyle(
-                    fontSize: bold ? 16 : 13,
-                    fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
-                    color: valueColor ?? AppColors.textDark)),
-          ],
-        ),
-      );
-
-  Widget _thumb(String? url) {
-    const size = 52.0;
-    if (url == null || url.isEmpty) {
-      return Container(
-          width: size,
-          height: size,
-          color: AppColors.fill,
-          child: const Icon(Icons.image_outlined, color: AppColors.textGrey));
-    }
-    return CachedNetworkImage(
-      imageUrl: url,
-      width: size,
-      height: size,
-      fit: BoxFit.cover,
-      placeholder: (_, _) =>
-          Container(width: size, height: size, color: AppColors.fill),
-      errorWidget: (_, _, _) => Container(
-          width: size,
-          height: size,
-          color: AppColors.fill,
-          child: const Icon(Icons.image_outlined, color: AppColors.textGrey)),
+  Widget _row(BuildContext context, String label, String value, {bool bold = false, Color? valueColor}) {
+    final c = context.vr;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Text(label, style: TextStyle(fontSize: bold ? 15 : 13, fontWeight: bold ? FontWeight.w700 : FontWeight.normal, color: bold ? c.ink : c.inkSoft)),
+        Text(value, style: TextStyle(fontSize: bold ? 16 : 13, fontWeight: bold ? FontWeight.w700 : FontWeight.w500, color: valueColor ?? c.ink)),
+      ]),
     );
   }
 }
@@ -578,67 +498,48 @@ class _Timeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // A step is done when it, or any later step, was reached (a skipped step
-    // never shows as a gap in the middle).
     var furthest = -1;
     for (int i = 0; i < _flow.length; i++) {
       if (reached.contains(_flow[i].$1)) furthest = i;
     }
-    return Column(
-      children: [
-        for (int i = 0; i < _flow.length; i++)
-          _step(
-            label: _flow[i].$2,
-            done: i <= furthest,
-            isLast: i == _flow.length - 1,
-          ),
-      ],
-    );
+    return Column(children: [
+      for (int i = 0; i < _flow.length; i++)
+        _step(context, label: _flow[i].$2, done: i <= furthest, isLast: i == _flow.length - 1),
+    ]);
   }
 
-  Widget _step({required String label, required bool done, required bool isLast}) {
-    final color = done ? AppColors.success : AppColors.textGrey;
+  Widget _step(BuildContext context, {required String label, required bool done, required bool isLast}) {
+    final c = context.vr;
+    final color = done ? Brand.success : c.faint;
     return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Column(
-            children: [
-              Container(
-                width: 20,
-                height: 20,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-                child: Icon(done ? Icons.check : Icons.circle,
-                    size: done ? 13 : 8, color: Colors.white),
-              ),
-              if (!isLast)
-                Expanded(
-                  child: Container(width: 2, color: color),
-                ),
-            ],
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Column(children: [
+          Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            child: Icon(done ? Icons.check : Icons.circle, size: done ? 13 : 8, color: Colors.white),
           ),
-          const SizedBox(width: 12),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Text(label,
-                style: TextStyle(
-                    fontSize: 13,
-                    color: done ? AppColors.textDark : AppColors.textGrey,
-                    fontWeight: done ? FontWeight.w600 : FontWeight.normal)),
-          ),
-        ],
-      ),
+          if (!isLast) Expanded(child: Container(width: 2, color: done ? Brand.success : c.line)),
+        ]),
+        const SizedBox(width: 12),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Text(label,
+              style: TextStyle(fontSize: 13.5, color: done ? c.ink : c.muted, fontWeight: done ? FontWeight.w600 : FontWeight.normal)),
+        ),
+      ]),
     );
   }
 }
 
-/// "Arriving by `date`" estimate shown above the tracking timeline.
 class _EtaBanner extends StatelessWidget {
   final String iso;
   const _EtaBanner({required this.iso});
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final eta = DateTime.tryParse(iso)?.toLocal();
     if (eta == null) return const SizedBox.shrink();
     final now = DateTime.now();
@@ -648,21 +549,12 @@ class _EtaBanner extends StatelessWidget {
         : 'Arriving by ${DateFormat('EEE, d MMM, h:mm a').format(eta)}';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.local_shipping_outlined, size: 20, color: AppColors.dark),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(label,
-                style: const TextStyle(
-                    fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textDark)),
-          ),
-        ],
-      ),
+      decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(12), border: Border.all(color: c.accentLine)),
+      child: Row(children: [
+        Icon(Icons.local_shipping_outlined, size: 20, color: c.accentDeep),
+        const SizedBox(width: 8),
+        Expanded(child: Text(label, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: c.ink))),
+      ]),
     );
   }
 }
@@ -675,6 +567,7 @@ class _CancelledBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final who = switch (by) {
       'CUSTOMER' => 'You cancelled this order',
       'VENDOR' => 'The shop cancelled this order',
@@ -682,41 +575,71 @@ class _CancelledBanner extends StatelessWidget {
       _ => 'This order was cancelled',
     };
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Icon(Icons.cancel_rounded, color: AppColors.error, size: 20),
+      const Icon(Icons.cancel_rounded, color: Brand.danger, size: 20),
       const SizedBox(width: 10),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(who, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-          if (reason != null && reason!.isNotEmpty)
-            Text('Reason: $reason', style: const TextStyle(fontSize: 13, color: AppColors.textGrey)),
-          if (refundPending)
-            const Text('Your refund is on its way.', style: TextStyle(fontSize: 13, color: AppColors.textGrey)),
+          Text(who, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: c.ink)),
+          if (reason != null && reason!.isNotEmpty) Text('Reason: $reason', style: TextStyle(fontSize: 13, color: c.muted)),
+          if (refundPending) Text('Your refund is on its way.', style: TextStyle(fontSize: 13, color: c.muted)),
         ]),
       ),
     ]);
   }
 }
 
-/// The code the rider needs to complete delivery. Share it only at the door.
 class _DeliveryCode extends StatelessWidget {
   final String code;
   const _DeliveryCode({required this.code});
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(gradient: Brand.hero, borderRadius: BorderRadius.circular(16)),
-        child: Row(children: [
-          const Icon(Icons.lock_outline_rounded, color: Colors.white, size: 28),
-          const SizedBox(width: 12),
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          gradient: Brand.hero,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Brand.saffronLight.withValues(alpha: 0.35)),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: const Icon(Icons.verified_user_outlined, color: Brand.saffronBright, size: 22),
+          ),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Delivery code', style: TextStyle(color: Colors.white70, fontSize: 13)),
-              Text(code,
-                  semanticsLabel: code.split('').join(' '),
-                  style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 8)),
+              Text('Delivery code', style: TextStyle(color: Brand.saffronLight.withValues(alpha: 0.92), fontSize: 12, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Semantics(
+                label: code.split('').join(' '),
+                excludeSemantics: true,
+                child: Wrap(
+                  spacing: 7,
+                  runSpacing: 6,
+                  children: [
+                    for (final ch in code.split(''))
+                      Container(
+                        width: 36,
+                        height: 42,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Brand.saffronLight.withValues(alpha: 0.35)),
+                        ),
+                        child: Text(ch, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
               const Text('Give this to your delivery partner only when you have your order.',
-                  style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.3)),
+                  style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.35)),
             ]),
           ),
         ]),
@@ -748,7 +671,6 @@ class _AutoRefreshState extends State<_AutoRefresh> {
   Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
-/// The latest return on a delivered order, if any.
 class _ReturnSection extends ConsumerWidget {
   final int orderId;
   const _ReturnSection({required this.orderId});
@@ -757,15 +679,10 @@ class _ReturnSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(orderReturnProvider(orderId)).valueOrNull?.current;
     if (current == null) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: ReturnStatusCard(orderId: orderId, r: current),
-    );
+    return Padding(padding: const EdgeInsets.only(bottom: 12), child: ReturnStatusCard(orderId: orderId, r: current));
   }
 }
 
-
-/// "Rate" for an item not reviewed yet; the stars and "Edit" once it is.
 class _RateItem extends StatefulWidget {
   final OrderItem item;
   final VoidCallback onSaved;
@@ -779,25 +696,27 @@ class _RateItemState extends State<_RateItem> {
 
   Future<void> _open() async {
     setState(() => _opening = true);
-    // Load their existing review (title and text) so editing starts from it.
     ReviewModel? existing;
     try {
       final r = await ApiClient.dio.get('/api/products/${widget.item.productId}');
       final mine = (r.data as Map)['myReview'];
       if (mine is Map) existing = ReviewModel.fromJson(mine.cast<String, dynamic>());
-    } catch (_) {/* the sheet still works without it */}
+    } catch (_) {}
     if (!mounted) return;
     setState(() => _opening = false);
-    final saved = await showReviewSheet(context,
-        productId: widget.item.productId,
-        productName: widget.item.name,
-        imageUrl: widget.item.imageUrl,
-        existing: existing);
+    final saved = await showReviewSheet(
+      context,
+      productId: widget.item.productId,
+      productName: widget.item.name,
+      imageUrl: widget.item.imageUrl,
+      existing: existing,
+    );
     if (saved) widget.onSaved();
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final rated = widget.item.myRating;
     return InkWell(
       onTap: _opening ? null : _open,
@@ -805,27 +724,25 @@ class _RateItemState extends State<_RateItem> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: rated == null ? Brand.lavender : Colors.white,
+          color: rated == null ? c.accentSoft : c.card,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: rated == null ? Brand.lavenderLine : Brand.line),
+          border: Border.all(color: rated == null ? c.accentLine : c.line),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (_opening)
-            const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Brand.violet))
+            SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: c.accent))
           else if (rated == null)
-            const Icon(Icons.star_outline_rounded, size: 16, color: Brand.violet)
+            Icon(Icons.star_outline_rounded, size: 16, color: c.accentDeep)
           else
             StarRow(value: rated, size: 14),
           const SizedBox(width: 6),
-          Text(rated == null ? 'Rate this item' : 'Edit',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Brand.violet)),
+          Text(rated == null ? 'Rate this item' : 'Edit', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.accentDeep)),
         ]),
       ),
     );
   }
 }
 
-/// After delivery: rate the delivery partner, or see the rating given.
 class _DeliveryRatingCard extends StatelessWidget {
   final OrderDetail order;
   final VoidCallback onRated;
@@ -833,28 +750,27 @@ class _DeliveryRatingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final name = (order.deliveryPartnerName ?? '').trim();
     final first = name.isEmpty ? 'your delivery partner' : name.split(' ').first;
     final rated = order.deliveryRating;
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
       child: Row(children: [
         Container(
           width: 44,
           height: 44,
-          decoration: const BoxDecoration(color: Brand.lavenderTile, shape: BoxShape.circle),
-          child: const Icon(Icons.delivery_dining_rounded, color: Brand.violet),
+          decoration: BoxDecoration(color: c.accentTile, shape: BoxShape.circle),
+          child: Icon(Icons.delivery_dining_rounded, color: c.accentDeep),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(rated == null ? 'How was your delivery?' : 'You rated $first',
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: Brand.ink)),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: c.ink)),
             const SizedBox(height: 3),
             rated == null
-                ? Text(name.isEmpty ? 'Rate the delivery partner' : 'Delivered by $name',
-                    style: const TextStyle(fontSize: 12.5, color: Brand.muted))
+                ? Text(name.isEmpty ? 'Rate the delivery partner' : 'Delivered by $name', style: TextStyle(fontSize: 12.5, color: c.muted))
                 : StarRow(value: rated, size: 16),
           ]),
         ),
@@ -872,7 +788,6 @@ class _DeliveryRatingCard extends StatelessWidget {
   }
 }
 
-/// Puts this order's items back in the cart, then opens the cart.
 class _BuyAgainButton extends ConsumerStatefulWidget {
   final int orderId;
   const _BuyAgainButton({required this.orderId});
@@ -897,9 +812,7 @@ class _BuyAgainButtonState extends ConsumerState<_BuyAgainButton> {
           context: context,
           builder: (d) => AlertDialog(
             title: const Text('Not available right now'),
-            content: Text(skipped.isEmpty
-                ? "These items can't be ordered at the moment."
-                : "These items can't be ordered at the moment:\n\n• ${skipped.join('\n• ')}"),
+            content: Text(skipped.isEmpty ? "These items can't be ordered at the moment." : "These items can't be ordered at the moment:\n\n• ${skipped.join('\n• ')}"),
             actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('OK'))],
           ),
         );
@@ -917,23 +830,17 @@ class _BuyAgainButtonState extends ConsumerState<_BuyAgainButton> {
       }
       if (mounted) context.push('/cart');
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiMessage(e, "Couldn't add the items. Please try again."))));
-      }
+      if (mounted) showSnack(context, apiMessage(e, "Couldn't add the items. Please try again."), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-        width: double.infinity,
-        child: FilledButton.icon(
-          icon: _busy
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : const Icon(Icons.replay_rounded, size: 19),
-          label: const Text('Buy again'),
-          onPressed: _busy ? null : _buyAgain,
-        ),
+  Widget build(BuildContext context) => GradientButton(
+        label: 'Buy again',
+        leadingIcon: Icons.replay_rounded,
+        loading: _busy,
+        onPressed: _busy ? null : _buyAgain,
       );
 }

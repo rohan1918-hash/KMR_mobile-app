@@ -45,14 +45,14 @@ IconData categoryIcon(String name) {
   if (n.contains('beverage') || n.contains('drink')) return Icons.local_cafe_rounded;
   if (n.contains('snack')) return Icons.cookie_rounded;
   if (n.contains('clean')) return Icons.cleaning_services_rounded;
-  if (n.contains('staple') || n.contains('atta') || n.contains('rice') || n.contains('grocery')) return Icons.rice_bowl_rounded;
-  if (n.contains('toy') || n.contains('baby') || n.contains('kid')) return Icons.toys_rounded;
+  if (n.contains('staple') || n.contains('atta') || n.contains('rice')) return Icons.rice_bowl_rounded;
+  if (n.contains('toy') || n.contains('kid')) return Icons.toys_rounded;
   if (n.contains('book')) return Icons.menu_book_rounded;
   if (n.contains('watch')) return Icons.watch_rounded;
   return Icons.category_rounded;
 }
 
-/// Horizontal row of lavender category tiles on the home tab.
+/// Horizontal row of Saffron-tinted category tiles on the home tab.
 class CategoryChipRow extends StatelessWidget {
   final List<CategoryModel> categories;
   final void Function(CategoryModel)? onTap;
@@ -93,7 +93,9 @@ class CategoryGlyph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final url = category.imageUrl;
+    final fallbackColor = color ?? c.accentDeep;
     // Seeded placeholder photos (picsum) aren't real category art — use icons instead.
     if (url != null && url.isNotEmpty && !url.contains('picsum.photos')) {
       return ClipRRect(
@@ -103,11 +105,11 @@ class CategoryGlyph extends StatelessWidget {
           width: size * 1.5,
           height: size * 1.5,
           fit: BoxFit.cover,
-          errorWidget: (_, _, _) => Icon(categoryIcon(category.name), color: color ?? Brand.violet, size: size),
+          errorWidget: (_, _, _) => Icon(categoryIcon(category.name), color: fallbackColor, size: size),
         ),
       );
     }
-    return Icon(categoryIcon(category.name), color: color ?? Brand.violet, size: size);
+    return Icon(categoryIcon(category.name), color: fallbackColor, size: size);
   }
 }
 
@@ -116,34 +118,34 @@ class CategorySidebarItem extends StatelessWidget {
   final CategoryModel category;
   final bool isSelected;
   final VoidCallback onTap;
-  /// Shown in place of the category's picture (e.g. the Shops entry).
   final IconData? icon;
   const CategorySidebarItem({super.key, required this.category, required this.isSelected, required this.onTap, this.icon});
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     return InkWell(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
         decoration: BoxDecoration(
-          color: isSelected ? Colors.white : Colors.transparent,
-          border: Border(left: BorderSide(color: isSelected ? Brand.violet : Colors.transparent, width: 3)),
+          color: isSelected ? c.card : Colors.transparent,
+          border: Border(left: BorderSide(color: isSelected ? c.actionAccent : Colors.transparent, width: 3)),
         ),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Container(
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: isSelected ? Brand.lavenderTile : Colors.white,
+              color: isSelected ? (c.isDark ? Brand.obsidianAction : Brand.obsidianAction) : c.accentTile,
               borderRadius: BorderRadius.circular(13),
-              border: Border.all(color: isSelected ? Brand.lavenderLine : Brand.line),
+              border: Border.all(color: isSelected ? c.actionAccent.withValues(alpha: 0.65) : c.line.withValues(alpha: 0.7), width: 0.85),
             ),
             alignment: Alignment.center,
             child: icon != null
-                ? Icon(icon, size: 22, color: isSelected ? Brand.violetDeep : Brand.muted)
-                : CategoryGlyph(category: category, size: 22),
+                ? Icon(icon, size: 21, color: isSelected ? (c.isDark ? Brand.saffronLight : Colors.white) : c.muted)
+                : CategoryGlyph(category: category, size: 22, color: isSelected ? Brand.saffronLight : c.muted),
           ),
           const SizedBox(height: 5),
           Text(
@@ -154,8 +156,8 @@ class CategorySidebarItem extends StatelessWidget {
             style: TextStyle(
               fontSize: 10.5,
               height: 1.2,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-              color: isSelected ? Brand.violetDeep : Brand.muted,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              color: isSelected ? c.ink : c.muted,
             ),
           ),
         ]),

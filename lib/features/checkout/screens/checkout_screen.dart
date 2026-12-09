@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/app_config/app_config.dart';
 import '../../../core/theme/brand.dart';
+import '../../../core/widgets/async_view.dart';
 import '../../../core/widgets/brand_widgets.dart';
+import '../../../core/widgets/vr_modals.dart';
+import '../../../core/widgets/vr_responsive.dart';
 import '../../address/models/address_model.dart';
 import '../../address/providers/address_provider.dart';
 import '../../address/screens/address_form_screen.dart';
 import '../../address/screens/address_list_screen.dart';
-import '../../cart/models/cart_model.dart';
 import '../../cart/providers/cart_provider.dart';
 import '../../legal/screens/legal_center_screen.dart';
 import '../../orders/models/order_model.dart';
@@ -18,7 +20,6 @@ import '../models/coupon_models.dart';
 import '../services/checkout_service.dart';
 import '../services/payment_flow.dart';
 import 'order_confirmation_screen.dart';
-import '../../../core/widgets/async_view.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({super.key});
@@ -65,20 +66,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       return;
     }
     if (_address!.latitude == null) {
-      final fix = await showDialog<bool>(
+      final fix = await showVrConfirmDialog(
         context: context,
-        builder: (_) => AlertDialog(
-          title: const Text('Pin your address on the map'),
-          content: const Text('This address has no map pin, so the delivery fee and route may be less accurate. Add the pin now?'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Continue anyway')),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Add pin')),
-          ],
-        ),
+        title: 'Pin your address on the map',
+        message: 'This address has no map pin, so the delivery fee and route may be less accurate. Add the pin now?',
+        cancelLabel: 'Continue anyway',
+        confirmLabel: 'Add pin',
       );
-      if (fix == true && mounted) {
-        final saved = await Navigator.push<bool>(context,
-            MaterialPageRoute(builder: (_) => AddressFormScreen(existing: _address)));
+      if (fix && mounted) {
+        final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => AddressFormScreen(existing: _address)));
         if (saved == true) ref.invalidate(addressProvider);
         return;
       }
@@ -134,7 +130,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         title: Text(cancelled ? 'Payment not completed' : 'Payment failed'),
         content: Text(cancelled
             ? 'You left the payment screen. Your order is saved for 30 minutes — pay now to confirm it.'
-            : 'The payment didn\'t go through. No money was taken. Try again, or choose another method.'),
+            : "The payment didn't go through. No money was taken. Try again, or choose another method."),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Later')),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Pay now')),
@@ -195,51 +191,55 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       return;
     }
     if (!mounted) return;
-    await showModalBottomSheet(
+    await showVrModalSheet<void>(
       context: context,
-      builder: (ctx) => SafeArea(
-        child: offers.isEmpty
-            ? const Padding(padding: EdgeInsets.all(28), child: Text('No offers available right now'))
-            : ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
-                const Text('Available offers', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
-                const SizedBox(height: 10),
-                for (final o in offers)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Brand.lavender,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Brand.lavenderLine),
+      title: 'Available offers',
+      builder: (ctx) {
+        final c = ctx.vr;
+        return SafeArea(
+          top: false,
+          child: offers.isEmpty
+              ? const Padding(padding: EdgeInsets.all(28), child: EmptyState(icon: Icons.local_offer_outlined, title: 'No offers available right now'))
+              : ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 20), children: [
+                  for (final o in offers)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: c.accentSoft,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: c.accentLine),
+                      ),
+                      child: Row(children: [
+                        Icon(Icons.local_offer_rounded, color: c.accentDeep),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(o.code, style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.6, color: c.ink)),
+                            if (o.description != null) Text(o.description!, style: TextStyle(fontSize: 12.5, color: c.muted)),
+                            if (o.minCartValue > 0)
+                              Text('On orders above ${rupees(o.minCartValue)}', style: TextStyle(fontSize: 11.5, color: c.faint)),
+                          ]),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _couponCtrl.text = o.code;
+                            _applyCoupon(cartTotal);
+                          },
+                          child: const Text('Apply'),
+                        ),
+                      ]),
                     ),
-                    child: Row(children: [
-                      const Icon(Icons.local_offer_rounded, color: Brand.violet),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(o.code, style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.6)),
-                          if (o.description != null) Text(o.description!, style: const TextStyle(fontSize: 12.5, color: Brand.muted)),
-                          if (o.minCartValue > 0)
-                            Text('On orders above ${rupees(o.minCartValue)}', style: const TextStyle(fontSize: 11.5, color: Brand.faint)),
-                        ]),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          _couponCtrl.text = o.code;
-                          _applyCoupon(cartTotal);
-                        },
-                        child: const Text('Apply'),
-                      ),
-                    ]),
-                  ),
-              ]),
-      ),
+                ]),
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final addressAsync = ref.watch(addressProvider);
     final addresses = addressAsync.valueOrNull;
     if (addresses != null) _ensureAddress(addresses);
@@ -256,10 +256,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final onlineAllowed = cfg?.onlinePaymentsEnabled == true;
     if (!onlineAllowed) _method = 'COD';
     if (!codAllowed && onlineAllowed && _method == 'COD') _method = 'ONLINE';
-    // Cash on delivery only, and this order is over its limit (or COD is paused): can't place it.
     final blocked = !onlineAllowed && !codAllowed;
     final closed = cart?.closedShops ?? const [];
-    // Outside the delivery area: known at once from the pin, confirmed by the server's quote.
     final a = _address;
     final areaProblem = (a == null || a.latitude == null || a.longitude == null)
         ? null
@@ -267,162 +265,193 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final notDeliverable = areaProblem ?? (quote != null && !quote.deliverable ? quote.deliveryNotice : null);
 
     return Scaffold(
+      backgroundColor: c.page,
       appBar: AppBar(title: const Text('Checkout')),
       body: empty
           ? const EmptyState(icon: Icons.shopping_cart_outlined, title: 'Your cart is empty')
-          : ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
-              if (notDeliverable != null) ...[
-                NoticeBox(
-                  icon: Icons.location_off_outlined,
-                  fg: Brand.danger,
-                  bg: Brand.dangerBg,
-                  text: '$notDeliverable Choose or add an address inside our delivery area to place this order.',
+          : VrConstrained(
+              maxWidth: 760,
+              child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 28), children: [
+                if (notDeliverable != null) ...[
+                  NoticeBox(
+                    icon: Icons.location_off_outlined,
+                    fg: Brand.danger,
+                    bg: c.dangerBg,
+                    text: '$notDeliverable Choose or add an address inside our delivery area to place this order.',
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (closed.isNotEmpty) ...[
+                  NoticeBox(
+                    icon: Icons.storefront_outlined,
+                    fg: Brand.danger,
+                    bg: c.dangerBg,
+                    text: '${closed.join(', ')} ${closed.length == 1 ? "isn't" : "aren't"} taking orders right now. '
+                        'Remove ${closed.length == 1 ? 'its' : 'their'} items from your cart to continue.',
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                _Section(
+                  title: 'Delivery address',
+                  icon: Icons.location_on_outlined,
+                  child: addressAsync.view(
+                    loading: () => const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator()),
+                    error: (_, _) => TextButton(onPressed: () => ref.invalidate(addressProvider), child: const Text('Retry loading addresses')),
+                    data: (_) => _address == null ? _addAddressPrompt() : _addressBlock(_address!),
+                  ),
                 ),
+                if (cart.deliveries.length > 1) ...[
+                  const SizedBox(height: 12),
+                  NoticeBox(
+                    icon: Icons.local_shipping_outlined,
+                    bg: c.infoBg,
+                    text: 'Your items come from ${cart.deliveries.length} shops, so they arrive in ${cart.deliveries.length} separate deliveries.',
+                  ),
+                ],
                 const SizedBox(height: 12),
-              ],
-              if (closed.isNotEmpty) ...[
-                NoticeBox(
-                  icon: Icons.storefront_outlined,
-                  fg: Brand.danger,
-                  bg: Brand.dangerBg,
-                  text: '${closed.join(', ')} ${closed.length == 1 ? "isn't" : "aren't"} taking orders right now. '
-                      'Remove ${closed.length == 1 ? 'its' : 'their'} items from your cart to continue.',
-                ),
-                const SizedBox(height: 12),
-              ],
-              _Section(
-                title: 'Delivery address',
-                icon: Icons.location_on_outlined,
-                child: addressAsync.view(
-                  loading: () => const Padding(padding: EdgeInsets.all(8), child: LinearProgressIndicator()),
-                  error: (_, _) => TextButton(onPressed: () => ref.invalidate(addressProvider), child: const Text('Retry loading addresses')),
-                  data: (_) => _address == null ? _addAddressPrompt() : _addressBlock(_address!),
-                ),
-              ),
-              if (cart.deliveries.length > 1) ...[
-                const SizedBox(height: 12),
-                NoticeBox(
-                  icon: Icons.local_shipping_outlined,
-                  text: 'Your items come from ${cart.deliveries.length} shops, so they arrive in '
-                      '${cart.deliveries.length} separate deliveries.',
-                ),
-              ],
-              const SizedBox(height: 12),
-              _Section(
-                title: 'Payment',
-                icon: Icons.account_balance_wallet_outlined,
-                child: Column(children: [
-                  if (onlineAllowed) ...[
-                    _paymentOption('ONLINE', Icons.bolt_rounded, 'Pay online',
-                        'UPI, cards, net banking & wallets — secured by Cashfree'),
-                    const Divider(),
-                  ],
-                  _paymentOption('COD', Icons.payments_outlined, 'Cash on delivery',
+                _Section(
+                  title: 'Payment',
+                  icon: Icons.account_balance_wallet_outlined,
+                  child: Column(children: [
+                    if (onlineAllowed) ...[
+                      _paymentOption('ONLINE', Icons.bolt_rounded, 'Pay online', 'UPI, cards, net banking & wallets — secured by Cashfree'),
+                      const Divider(),
+                    ],
+                    _paymentOption(
+                      'COD',
+                      Icons.payments_outlined,
+                      'Cash on delivery',
                       codAllowed
                           ? 'Pay by cash or UPI QR to the delivery partner when it arrives'
                           : !cfg.codEnabled
                               ? 'Not available right now'
                               : 'Available for orders up to ${rupees(cfg.codMaxAmount)}',
-                      enabled: codAllowed),
-                  if (blocked)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
+                      enabled: codAllowed,
+                    ),
+                    if (blocked)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
                           !cfg.codEnabled
                               ? 'Ordering is paused right now. Please try again later.'
                               : 'Orders can be up to ${rupees(cfg.codMaxAmount)} for now. Remove some items to continue.',
-                          style: const TextStyle(fontSize: 12.5, color: Brand.danger)),
-                    ),
-                ]),
-              ),
-              const SizedBox(height: 12),
-              _Section(title: 'Offers', icon: Icons.local_offer_outlined, child: _couponBlock(subtotal)),
-              const SizedBox(height: 12),
-              _Section(
-                title: 'Note for the shop (optional)',
-                icon: Icons.edit_note_rounded,
-                child: TextField(
-                  controller: _noteCtrl,
-                  maxLength: 300,
-                  maxLines: 2,
-                  decoration: const InputDecoration(hintText: 'e.g. Ring the bell twice, gift wrap please'),
-                ),
-              ),
-              const SizedBox(height: 12),
-              _Section(
-                title: 'Bill details',
-                icon: Icons.receipt_long_outlined,
-                child: Column(children: [
-                  _row('Price (${cart.totalItems} ${cart.totalItems == 1 ? 'item' : 'items'})', cart.subtotal + cart.totalSavings),
-                  if (cart.totalSavings > 0) _row('Discount', -cart.totalSavings, color: Brand.success),
-                  if (cart.deliveries.length > 1)
-                    for (final d in cart.deliveries)
-                      _row('Delivery · ${d.shopName}${d.distanceKm != null ? ' (${d.distanceKm!.toStringAsFixed(1)} km)' : ''}',
-                          d.deliveryCharge)
-                  else
-                    _row('Delivery fee', delivery, valueLabel: delivery == 0 ? 'FREE' : null, color: delivery == 0 ? Brand.success : null),
-                  if (_discount > 0) _row('Promo code ${_appliedCoupon!.code}', -_discount, color: Brand.success),
-                  const Divider(height: 22),
-                  _row('To pay', payable, bold: true),
-                  if (cart.totalSavings + _discount > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text('You save ₹${(cart.totalSavings + _discount).round()} on this order',
-                          style: const TextStyle(fontSize: 12, color: Brand.success, fontWeight: FontWeight.w600)),
-                    ),
-                ]),
-              ),
-              const SizedBox(height: 14),
-              Text.rich(
-                TextSpan(
-                  style: const TextStyle(fontSize: 11.5, color: Brand.muted, height: 1.5),
-                  children: [
-                    const TextSpan(text: 'By placing this order you agree to the '),
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.baseline,
-                      baseline: TextBaseline.alphabetic,
-                      child: GestureDetector(
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LegalCenterScreen())),
-                        child: const Text('Terms, Privacy, Refund & Shipping policies',
-                            style: TextStyle(fontSize: 11.5, color: Brand.violet, fontWeight: FontWeight.w600)),
+                          style: const TextStyle(fontSize: 12.5, color: Brand.danger),
+                        ),
                       ),
-                    ),
-                    const TextSpan(text: '. Products are sold by the shops listed on each order.'),
-                  ],
+                  ]),
                 ),
-              ),
-            ]),
+                const SizedBox(height: 12),
+                _Section(title: 'Offers', icon: Icons.local_offer_outlined, child: _couponBlock(subtotal)),
+                const SizedBox(height: 12),
+                _Section(
+                  title: 'Note for the shop (optional)',
+                  icon: Icons.edit_note_rounded,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final preset in const ['Leave at door', 'Call on arrival', "Don't ring bell"])
+                            ActionChip(
+                              label: Text(preset, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c.ink)),
+                              backgroundColor: c.accentTile,
+                              side: BorderSide(color: c.line.withValues(alpha: 0.8), width: 0.85),
+                              shape: const StadiumBorder(),
+                              onPressed: () {
+                                _noteCtrl.text = preset;
+                                _noteCtrl.selection = TextSelection.collapsed(offset: preset.length);
+                              },
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _noteCtrl,
+                        maxLength: 300,
+                        maxLines: 2,
+                        decoration: const InputDecoration(hintText: 'e.g. Ring the bell twice, gift wrap please'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _Section(
+                  title: 'Bill details',
+                  icon: Icons.receipt_long_outlined,
+                  child: Column(children: [
+                    _row('Price (${cart.totalItems} ${cart.totalItems == 1 ? 'item' : 'items'})', cart.subtotal + cart.totalSavings),
+                    if (cart.totalSavings > 0) _row('Discount', -cart.totalSavings, color: Brand.success),
+                    if (cart.deliveries.length > 1)
+                      for (final d in cart.deliveries)
+                        _row('Delivery · ${d.shopName}${d.distanceKm != null ? ' (${d.distanceKm!.toStringAsFixed(1)} km)' : ''}', d.deliveryCharge)
+                    else
+                      _row('Delivery fee', delivery, valueLabel: delivery == 0 ? 'FREE' : null, color: delivery == 0 ? Brand.success : null),
+                    if (_discount > 0) _row('Promo code ${_appliedCoupon!.code}', -_discount, color: Brand.success),
+                    const Divider(height: 22),
+                    _row('To pay', payable, bold: true),
+                    if (cart.totalSavings + _discount > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text('You save ₹${(cart.totalSavings + _discount).round()} on this order',
+                            style: const TextStyle(fontSize: 12, color: Brand.success, fontWeight: FontWeight.w600)),
+                      ),
+                  ]),
+                ),
+                const SizedBox(height: 14),
+                Text.rich(
+                  TextSpan(
+                    style: TextStyle(fontSize: 11.5, color: c.muted, height: 1.5),
+                    children: [
+                      const TextSpan(text: 'By placing this order you agree to the '),
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.baseline,
+                        baseline: TextBaseline.alphabetic,
+                        child: GestureDetector(
+                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LegalCenterScreen())),
+                          child: Text('Terms, Privacy, Refund & Shipping policies',
+                              style: TextStyle(fontSize: 11.5, color: c.accentDeep, fontWeight: FontWeight.w600)),
+                        ),
+                      ),
+                      const TextSpan(text: '. Products are sold by the shops listed on each order.'),
+                    ],
+                  ),
+                ),
+              ]),
+            ),
       bottomNavigationBar: empty
           ? null
-          : SafeArea(
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Brand.line))),
-                child: Row(children: [
-                  Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    const Text('To pay', style: TextStyle(fontSize: 11.5, color: Brand.muted)),
-                    Text(rupees(payable), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-                  ]),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: GradientButton(
-                      label: _method == 'COD' ? 'Place order' : 'Pay ${rupees(payable)}',
-                      trailingIcon: Icons.arrow_forward_rounded,
-                      loading: _placing,
-                      onPressed: (_placing || closed.isNotEmpty || _address == null || blocked || notDeliverable != null)
-                          ? null
-                          : _placeOrder,
+          : Padding(
+              padding: EdgeInsets.fromLTRB(12, 4, 12, MediaQuery.paddingOf(context).bottom + 10),
+              child: VrConstrained(
+                maxWidth: 760,
+                child: LiquidGlassSurface(
+                  radius: 24,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Row(children: [
+                    Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text('To pay', style: TextStyle(fontSize: 11.5, color: c.muted)),
+                      Text(rupees(payable), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: c.ink)),
+                    ]),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: GradientButton(
+                        label: _method == 'COD' ? 'Place order' : 'Pay ${rupees(payable)}',
+                        trailingIcon: Icons.arrow_forward_rounded,
+                        loading: _placing,
+                        onPressed: (_placing || closed.isNotEmpty || _address == null || blocked || notDeliverable != null) ? null : _placeOrder,
+                      ),
                     ),
-                  ),
-                ]),
+                  ]),
+                ),
               ),
             ),
     );
   }
 
-  // ── pieces ──────────────────────────────────────────────────────────────────
-
   Widget _couponBlock(double cartTotal) {
+    final c = context.vr;
     if (_appliedCoupon != null && _appliedCoupon!.valid) {
       return Row(children: [
         const Icon(Icons.verified_rounded, color: Brand.success, size: 22),
@@ -430,7 +459,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text("'${_appliedCoupon!.code}' applied", style: const TextStyle(fontWeight: FontWeight.w700, color: Brand.success)),
-            Text('You save ${rupees(_discount)}', style: const TextStyle(fontSize: 12.5, color: Brand.muted)),
+            Text('You save ${rupees(_discount)}', style: TextStyle(fontSize: 12.5, color: c.muted)),
           ]),
         ),
         TextButton(
@@ -454,9 +483,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         const SizedBox(width: 10),
         OutlinedButton(
           onPressed: _applyingCoupon ? null : () => _applyCoupon(cartTotal),
-          child: _applyingCoupon
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Apply'),
+          child: _applyingCoupon ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Apply'),
         ),
       ]),
       Align(
@@ -471,35 +498,37 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     ]);
   }
 
-  Widget _addressBlock(AddressModel a) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              StatusPill(label: a.type, fg: Brand.violet, bg: Brand.lavenderTile),
-              const SizedBox(width: 8),
-              Flexible(child: Text('${a.name} · ${a.phone}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5))),
-            ]),
-            const SizedBox(height: 6),
-            Text(a.shortLine, style: const TextStyle(color: Brand.muted, fontSize: 13, height: 1.45)),
-            if (a.latitude == null)
-              const Padding(
-                padding: EdgeInsets.only(top: 4),
-                child: Text('No map pin — tap Change to add one', style: TextStyle(color: Brand.warning, fontSize: 12)),
-              ),
+  Widget _addressBlock(AddressModel a) {
+    final c = context.vr;
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            StatusPill(label: a.type, fg: c.accentDeep, bg: c.accentTile),
+            const SizedBox(width: 8),
+            Flexible(child: Text('${a.name} · ${a.phone}', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: c.ink))),
           ]),
-        ),
-        TextButton(
-          onPressed: () async {
-            final picked = await Navigator.push<AddressModel>(
-                context, MaterialPageRoute(builder: (_) => const AddressListScreen(selectable: true)));
-            if (picked != null) setState(() => _address = picked);
-          },
-          child: const Text('Change'),
-        ),
-      ]);
+          const SizedBox(height: 6),
+          Text(a.shortLine, style: TextStyle(color: c.muted, fontSize: 13, height: 1.45)),
+          if (a.latitude == null)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text('No map pin — tap Change to add one', style: TextStyle(color: Brand.warning, fontSize: 12)),
+            ),
+        ]),
+      ),
+      TextButton(
+        onPressed: () async {
+          final picked = await Navigator.push<AddressModel>(context, MaterialPageRoute(builder: (_) => const AddressListScreen(selectable: true)));
+          if (picked != null) setState(() => _address = picked);
+        },
+        child: const Text('Change'),
+      ),
+    ]);
+  }
 
   Widget _addAddressPrompt() => Row(children: [
-        const Expanded(child: Text('No delivery address yet', style: TextStyle(color: Brand.muted))),
+        Expanded(child: Text('No delivery address yet', style: TextStyle(color: context.vr.muted))),
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
           onPressed: () async {
@@ -511,6 +540,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       ]);
 
   Widget _paymentOption(String value, IconData icon, String title, String subtitle, {bool enabled = true}) {
+    final c = context.vr;
     final selected = _method == value;
     return Opacity(
       opacity: enabled ? 1 : 0.5,
@@ -521,23 +551,19 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(children: [
             Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: selected ? Brand.lavenderTile : Brand.page,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: selected ? Brand.violet : Brand.muted),
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(color: selected ? c.accentTile : c.surface, borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, color: selected ? c.accentDeep : c.muted),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
-                Text(subtitle, style: const TextStyle(fontSize: 12, color: Brand.muted)),
+                Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: c.ink)),
+                Text(subtitle, style: TextStyle(fontSize: 12, color: c.muted)),
               ]),
             ),
-            Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                color: selected ? Brand.violet : Brand.faint),
+            Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded, color: selected ? c.accent : c.faint),
           ]),
         ),
       ),
@@ -545,6 +571,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   Widget _row(String label, double value, {bool bold = false, String? valueLabel, Color? color}) {
+    final c = context.vr;
     final text = valueLabel ?? '${value < 0 ? '− ' : ''}${rupees(value.abs())}';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -552,15 +579,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         Expanded(
           child: Text(label,
               style: TextStyle(
-                  fontSize: bold ? 15.5 : 13.5,
-                  fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
-                  color: bold ? Brand.ink : Brand.inkSoft)),
+                fontSize: bold ? 15.5 : 13.5,
+                fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+                color: bold ? c.ink : c.inkSoft,
+              )),
         ),
-        Text(text,
-            style: TextStyle(
-                fontSize: bold ? 17 : 13.5,
-                fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
-                color: color ?? Brand.ink)),
+        Text(text, style: TextStyle(fontSize: bold ? 17 : 13.5, fontWeight: bold ? FontWeight.w700 : FontWeight.w500, color: color ?? c.ink)),
       ]),
     );
   }
@@ -573,15 +597,18 @@ class _Section extends StatelessWidget {
   const _Section({required this.title, required this.icon, required this.child});
 
   @override
-  Widget build(BuildContext context) => AppCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Icon(icon, size: 18, color: Brand.violet),
-            const SizedBox(width: 8),
-            Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
-          ]),
-          const SizedBox(height: 12),
-          child,
+  Widget build(BuildContext context) {
+    final c = context.vr;
+    return AppCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(icon, size: 18, color: c.accentDeep),
+          const SizedBox(width: 8),
+          Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: c.ink)),
         ]),
-      );
+        const SizedBox(height: 12),
+        child,
+      ]),
+    );
+  }
 }

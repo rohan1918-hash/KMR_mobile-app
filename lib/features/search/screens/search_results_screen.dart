@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shimmer/shimmer.dart';
 
-import '../../../core/constants/app_colors.dart';
 import '../../../core/theme/brand.dart';
+import '../../../core/widgets/brand_widgets.dart';
+import '../../../core/widgets/vr_responsive.dart';
+import '../../../core/widgets/vr_skeletons.dart';
 import '../../home/widgets/product_card.dart';
 import '../models/product_query.dart';
 import '../providers/search_provider.dart';
@@ -26,7 +27,7 @@ class SearchResultsScreen extends ConsumerStatefulWidget {
 }
 
 class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
-  late ProductQuery _ctx; // stable provider key (q / category / department)
+  late ProductQuery _ctx;
   late final TextEditingController _searchCtrl;
   final _scroll = ScrollController();
 
@@ -63,29 +64,29 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
     if (picked != null) notifier.applyQuery(current.copyWith(sort: picked));
   }
 
-  Future<void> _openFilter(
-      SearchNotifier notifier, ProductQuery current, Facets? facets) async {
+  Future<void> _openFilter(SearchNotifier notifier, ProductQuery current, Facets? facets) async {
     final refined = await showFilterSheet(context, current, facets);
     if (refined != null) notifier.applyQuery(refined);
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final state = ref.watch(searchProvider(_ctx));
     final notifier = ref.read(searchProvider(_ctx).notifier);
 
-    final title = _ctx.q == null ? _ctx.title : null; // a category or collection being browsed
+    final title = _ctx.q == null ? _ctx.title : null;
 
     return Scaffold(
-      backgroundColor: Brand.page,
+      backgroundColor: c.page,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: c.card,
         titleSpacing: 0,
         toolbarHeight: 64,
         leading: Navigator.canPop(context)
             ? IconButton(
                 tooltip: 'Back',
-                icon: const Icon(Icons.arrow_back_rounded, color: Brand.ink),
+                icon: Icon(Icons.arrow_back_rounded, color: c.ink),
                 onPressed: () => Navigator.maybePop(context),
               )
             : null,
@@ -121,68 +122,67 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
   }
 
   Widget _body(SearchState state, SearchNotifier notifier) {
-    if (state.loading) return const _GridSkeleton();
+    final c = context.vr;
+    if (state.loading) return const VrProductGridSkeleton(count: 6, cardHeight: kProductCardHeight);
 
     if (state.error != null && state.products.isEmpty) {
-      return _CenteredMessage(
-        icon: Icons.wifi_off_outlined,
+      return EmptyState(
+        icon: Icons.wifi_off_rounded,
+        title: "Couldn't load results",
         message: state.error!,
         actionLabel: 'Retry',
         onAction: notifier.reload,
+        isError: true,
       );
     }
 
     if (state.products.isEmpty) {
-      return _CenteredMessage(
-        icon: Icons.search_off,
+      return EmptyState(
+        icon: Icons.search_off_rounded,
+        title: _ctx.q != null ? 'No matches found' : 'No products match',
         message: _ctx.q != null
             ? 'No results for "${_ctx.q}".\nTry a different search or fewer filters.'
             : 'No products match these filters.',
         actionLabel: state.query.hasActiveFilters ? 'Clear filters' : null,
-        onAction: state.query.hasActiveFilters
-            ? () => notifier.applyQuery(state.query.clearedFilters())
-            : null,
+        onAction: state.query.hasActiveFilters ? () => notifier.applyQuery(state.query.clearedFilters()) : null,
       );
     }
 
     return RefreshIndicator(
-      color: AppColors.primary,
+      color: c.accent,
       onRefresh: notifier.reload,
-      child: GridView.builder(
-        controller: _scroll,
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          mainAxisExtent: kProductCardHeight,
-        ),
-        itemCount: state.products.length + (state.hasMore ? 2 : 0),
-        itemBuilder: (_, i) {
-          if (i >= state.products.length) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: AppColors.primary),
+      child: LayoutBuilder(builder: (_, constraints) {
+        final cols = vrGridColumns(constraints.maxWidth);
+        return GridView.builder(
+          controller: _scroll,
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            mainAxisExtent: kProductCardHeight,
+          ),
+          itemCount: state.products.length + (state.hasMore ? 2 : 0),
+          itemBuilder: (_, i) {
+            if (i >= state.products.length) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: c.accent)),
                 ),
-              ),
+              );
+            }
+            return ProductGridCard(
+              product: state.products[i],
+              onTap: () => context.push('/product/${state.products[i].id}'),
             );
-          }
-          return ProductGridCard(
-            product: state.products[i],
-            onTap: () => context.push('/product/${state.products[i].id}'),
-          );
-        },
-      ),
+          },
+        );
+      }),
     );
   }
 }
 
-/// Rounded search field: search icon, hint, clear button. No dark frame.
 class _SearchField extends StatelessWidget {
   final TextEditingController controller;
   final bool autofocus;
@@ -199,9 +199,10 @@ class _SearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final r = BorderRadius.circular(14);
-    OutlineInputBorder border(Color c, [double w = 1]) =>
-        OutlineInputBorder(borderRadius: r, borderSide: BorderSide(color: c, width: w));
+    OutlineInputBorder border(Color color, [double w = 1]) =>
+        OutlineInputBorder(borderRadius: r, borderSide: BorderSide(color: color, width: w));
     return SizedBox(
       height: 46,
       child: TextField(
@@ -210,33 +211,32 @@ class _SearchField extends StatelessWidget {
         textInputAction: TextInputAction.search,
         onSubmitted: onSubmitted,
         onChanged: (_) => onChanged(),
-        cursorColor: Brand.violet,
-        style: const TextStyle(fontSize: 14.5, color: Brand.ink, fontWeight: FontWeight.w500),
+        cursorColor: c.actionAccent,
+        style: TextStyle(fontSize: 14.5, color: c.ink, fontWeight: FontWeight.w500),
         decoration: InputDecoration(
           hintText: 'Search products, brands and more',
-          hintStyle: const TextStyle(color: Brand.faint, fontSize: 14, fontWeight: FontWeight.w400),
+          hintStyle: TextStyle(color: c.muted, fontSize: 14, fontWeight: FontWeight.w400),
           filled: true,
-          fillColor: Brand.page,
-          prefixIcon: const Icon(Icons.search_rounded, color: Brand.muted, size: 22),
+          fillColor: c.accentTile,
+          prefixIcon: Icon(Icons.search_rounded, color: c.actionAccent, size: 21),
           suffixIcon: controller.text.isEmpty
               ? null
               : IconButton(
                   tooltip: 'Clear',
-                  icon: const Icon(Icons.cancel_rounded, size: 20, color: Brand.faint),
+                  icon: Icon(Icons.cancel_rounded, size: 20, color: c.muted),
                   onPressed: onClear,
                 ),
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          enabledBorder: border(Brand.line),
-          focusedBorder: border(Brand.violet, 1.4),
-          border: border(Brand.line),
+          enabledBorder: border(c.line.withValues(alpha: 0.85), 0.85),
+          focusedBorder: border(c.actionAccent, 1.4),
+          border: border(c.line.withValues(alpha: 0.85), 0.85),
         ),
       ),
     );
   }
 }
 
-/// What is being browsed and how many, then Sort and Filters as pill buttons.
 class _SortFilterBar extends StatelessWidget {
   final String? title;
   final int total;
@@ -258,13 +258,11 @@ class _SortFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final count = loading ? 'Searching…' : '$total ${total == 1 ? 'item' : 'items'}';
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: Brand.line)),
-      ),
-      padding: const EdgeInsets.fromLTRB(16, 2, 12, 12),
+      decoration: BoxDecoration(color: c.card, border: Border(bottom: BorderSide(color: c.line))),
+      padding: const EdgeInsets.fromLTRB(16, 4, 12, 12),
       child: Row(
         children: [
           Expanded(
@@ -273,8 +271,8 @@ class _SortFilterBar extends StatelessWidget {
                 Text(title!,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Brand.ink)),
-              Text(count, style: const TextStyle(fontSize: 12.5, color: Brand.muted)),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: c.ink)),
+              Text(count, style: TextStyle(fontSize: 12.5, color: c.muted)),
             ]),
           ),
           _PillButton(icon: Icons.swap_vert_rounded, label: sortLabel, onTap: onSort),
@@ -295,25 +293,25 @@ class _PillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final on = count > 0;
     return Material(
-      color: on ? Brand.lavender : Colors.white,
-      shape: StadiumBorder(side: BorderSide(color: on ? Brand.lilac : Brand.line)),
+      color: on ? c.accentTile : c.surface,
+      shape: StadiumBorder(side: BorderSide(color: on ? c.actionAccent : c.line.withValues(alpha: 0.85), width: 0.85)),
       child: InkWell(
         customBorder: const StadiumBorder(),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 17, color: on ? Brand.violet : Brand.inkSoft),
+            Icon(icon, size: 17, color: on ? c.actionAccent : c.inkSoft),
             const SizedBox(width: 6),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 110),
               child: Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 12.5, fontWeight: FontWeight.w600, color: on ? Brand.violet : Brand.ink)),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: on ? c.actionAccent : c.ink)),
             ),
             if (on) ...[
               const SizedBox(width: 6),
@@ -321,9 +319,8 @@ class _PillButton extends StatelessWidget {
                 width: 18,
                 height: 18,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(color: Brand.violet, shape: BoxShape.circle),
-                child: Text('$count',
-                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white)),
+                decoration: BoxDecoration(color: c.actionAccent, shape: BoxShape.circle),
+                child: Text('$count', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white)),
               ),
             ],
           ]),
@@ -331,66 +328,4 @@ class _PillButton extends StatelessWidget {
       ),
     );
   }
-}
-
-class _CenteredMessage extends StatelessWidget {
-  final IconData icon;
-  final String message;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-  const _CenteredMessage({
-    required this.icon,
-    required this.message,
-    this.actionLabel,
-    this.onAction,
-  });
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 84,
-                height: 84,
-                decoration: const BoxDecoration(color: Brand.lavenderTile, shape: BoxShape.circle),
-                child: Icon(icon, size: 38, color: Brand.violet),
-              ),
-              const SizedBox(height: 16),
-              Text(message,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Brand.muted, fontSize: 14, height: 1.5)),
-              if (actionLabel != null && onAction != null) ...[
-                const SizedBox(height: 16),
-                ElevatedButton(onPressed: onAction, child: Text(actionLabel!)),
-              ],
-            ],
-          ),
-        ),
-      );
-}
-
-class _GridSkeleton extends StatelessWidget {
-  const _GridSkeleton();
-  @override
-  Widget build(BuildContext context) => Shimmer.fromColors(
-        baseColor: AppColors.border,
-        highlightColor: AppColors.fill,
-        child: GridView.builder(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            mainAxisExtent: kProductCardHeight,
-          ),
-          itemCount: 6,
-          itemBuilder: (_, _) => Container(
-            decoration: BoxDecoration(
-                color: Colors.white, borderRadius: BorderRadius.circular(Brand.radius)),
-          ),
-        ),
-      );
 }

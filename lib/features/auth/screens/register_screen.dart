@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/brand.dart';
 import '../../../core/widgets/brand_widgets.dart';
+import '../../../core/widgets/vr_responsive.dart';
 import '../../legal/screens/legal_document_screen.dart';
 import '../providers/auth_provider.dart';
 import 'auth_widgets.dart';
@@ -79,140 +80,154 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     return Scaffold(
-      backgroundColor: Brand.page,
+      backgroundColor: c.page,
       body: SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Stack(children: [
-            const AuthHeader(title: 'Create your account', subtitle: 'Fresh groceries, saffron, dry fruits and more — delivered fast.'),
-            Positioned(
-              top: MediaQuery.of(context).padding.top + 4,
-              right: 8,
-              child: TextButton(
-                onPressed: () => context.go('/login'),
-                child: const Text('Sign in', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+          AuthHeader(
+            title: 'Create account',
+            subtitle: 'Quick sign up for fresh local delivery',
+            trailing: GestureDetector(
+              onTap: () => context.go('/login'),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+                ),
+                child: const Text('Sign in', style: TextStyle(color: Brand.saffronLight, fontSize: 12.5, fontWeight: FontWeight.w600)),
               ),
             ),
-          ]),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+          ),
+          VrConstrained(
+            maxWidth: 500,
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
             child: Form(
               key: _formKey,
               child: AutofillGroup(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   if (_error != null) ...[
-                    NoticeBox(text: _error!, icon: Icons.error_outline_rounded, fg: Brand.danger, bg: Brand.dangerBg),
+                    NoticeBox(text: _error!, icon: Icons.error_outline_rounded, fg: c.danger, bg: c.dangerBg),
                     const SizedBox(height: 14),
                   ],
-                  const NoticeBox(
+                  NoticeBox(
                     text: 'We\'ll confirm your mobile number with an SMS code.',
                     icon: Icons.verified_user_outlined,
+                    fg: Brand.violetDeep,
+                    bg: c.accentSoft,
                   ),
-                  const SizedBox(height: 18),
-                  const FieldLabel('Full name'),
-                  const SizedBox(height: 6),
-                  TextFormField(
-                    controller: _nameCtrl,
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.name],
-                    decoration: inputDecoration(hintText: 'First and last name', icon: Icons.person_outline_rounded),
-                    validator: (v) {
-                      final t = v?.trim() ?? '';
-                      if (t.isEmpty) return 'Enter your name';
-                      if (t.length < 2) return 'Name is too short';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  const FieldLabel('Mobile number'),
-                  const SizedBox(height: 6),
-                  TextFormField(
-                    controller: _phoneCtrl,
-                    keyboardType: TextInputType.phone,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.telephoneNumberNational],
-                    maxLength: 10,
-                    // "+91" always shown beside the icon (prefixText only appears once typing starts).
-                    decoration: inputDecoration(hintText: '10-digit mobile number', icon: Icons.phone_outlined).copyWith(
-                      counterText: '',
-                      prefixIcon: const Padding(
-                        padding: EdgeInsets.only(left: 14, right: 8),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.phone_outlined, size: 20, color: Brand.muted),
-                          SizedBox(width: 10),
-                          Text('+91', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Brand.ink)),
-                          SizedBox(width: 10),
-                          SizedBox(height: 22, child: VerticalDivider(width: 1, color: Brand.line)),
-                        ]),
+                  const SizedBox(height: 16),
+                  AppCard(
+                    radius: 22,
+                    padding: const EdgeInsets.all(16),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      const FieldLabel('Full name'),
+                      const SizedBox(height: 6),
+                      TextFormField(
+                        controller: _nameCtrl,
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.name],
+                        decoration: inputDecoration(hintText: 'First and last name', icon: Icons.person_outline_rounded),
+                        validator: (v) {
+                          final t = v?.trim() ?? '';
+                          if (t.isEmpty) return 'Enter your name';
+                          if (t.length < 2) return 'Name is too short';
+                          return null;
+                        },
                       ),
-                    ),
-                    validator: (v) {
-                      final t = (v ?? '').trim();
-                      if (t.isEmpty) return 'Enter your mobile number';
-                      if (!RegExp(r'^[6-9]\d{9}$').hasMatch(t)) return 'Enter a valid 10-digit mobile number';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  const FieldLabel('Email'),
-                  const SizedBox(height: 6),
-                  TextFormField(
-                    controller: _emailCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.email],
-                    autocorrect: false,
-                    decoration: inputDecoration(hintText: 'you@example.com', icon: Icons.mail_outline_rounded).copyWith(
-                      helperText: 'Your order receipts and updates are sent here. Please use an email you check.',
-                      helperMaxLines: 2,
-                      helperStyle: const TextStyle(color: Brand.muted, fontSize: 12),
-                    ),
-                    validator: (v) {
-                      final t = v?.trim() ?? '';
-                      if (t.isEmpty) return 'Enter your email';
-                      if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t)) return 'Enter a valid email address';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  const FieldLabel('Password'),
-                  const SizedBox(height: 6),
-                  TextFormField(
-                    controller: _passCtrl,
-                    obscureText: _obscure1,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.newPassword],
-                    decoration: inputDecoration(hintText: 'At least 8 characters', icon: Icons.lock_outline_rounded).copyWith(
-                      suffixIcon: IconButton(
-                        icon: Icon(_obscure1 ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: Brand.muted, size: 20),
-                        onPressed: () => setState(() => _obscure1 = !_obscure1),
+                      const SizedBox(height: 14),
+                      const FieldLabel('Mobile number'),
+                      const SizedBox(height: 6),
+                      TextFormField(
+                        controller: _phoneCtrl,
+                        keyboardType: TextInputType.phone,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.telephoneNumberNational],
+                        maxLength: 10,
+                        decoration: inputDecoration(hintText: '10-digit mobile number', icon: Icons.phone_outlined).copyWith(
+                          counterText: '',
+                          prefixIcon: Padding(
+                            padding: const EdgeInsets.only(left: 14, right: 8),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(Icons.phone_outlined, size: 20, color: c.muted),
+                              const SizedBox(width: 10),
+                              Text('+91', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: c.ink)),
+                              const SizedBox(width: 10),
+                              SizedBox(height: 22, child: VerticalDivider(width: 1, color: c.line)),
+                            ]),
+                          ),
+                        ),
+                        validator: (v) {
+                          final t = (v ?? '').trim();
+                          if (t.isEmpty) return 'Enter your mobile number';
+                          if (!RegExp(r'^[6-9]\d{9}$').hasMatch(t)) return 'Enter a valid 10-digit mobile number';
+                          return null;
+                        },
                       ),
-                    ),
-                    validator: (v) {
-                      final t = v ?? '';
-                      if (t.isEmpty) return 'Create a password';
-                      if (t.length < 8) return 'Use at least 8 characters';
-                      if (t.length > 72) return 'Use at most 72 characters';
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 14),
-                  const FieldLabel('Confirm password'),
-                  const SizedBox(height: 6),
-                  TextFormField(
-                    controller: _pass2Ctrl,
-                    obscureText: _obscure2,
-                    textInputAction: TextInputAction.done,
-                    onFieldSubmitted: (_) => _sendOtpAndNavigate(),
-                    decoration: inputDecoration(hintText: 'Type it again', icon: Icons.lock_outline_rounded).copyWith(
-                      suffixIcon: IconButton(
-                        icon: Icon(_obscure2 ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: Brand.muted, size: 20),
-                        onPressed: () => setState(() => _obscure2 = !_obscure2),
+                      const SizedBox(height: 14),
+                      const FieldLabel('Email'),
+                      const SizedBox(height: 6),
+                      TextFormField(
+                        controller: _emailCtrl,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.email],
+                        autocorrect: false,
+                        decoration: inputDecoration(hintText: 'you@example.com', icon: Icons.mail_outline_rounded).copyWith(
+                          helperText: 'Order receipts and updates are sent here.',
+                          helperMaxLines: 2,
+                          helperStyle: TextStyle(color: c.muted, fontSize: 12),
+                        ),
+                        validator: (v) {
+                          final t = v?.trim() ?? '';
+                          if (t.isEmpty) return 'Enter your email';
+                          if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t)) return 'Enter a valid email address';
+                          return null;
+                        },
                       ),
-                    ),
-                    validator: (v) => v != _passCtrl.text ? "Passwords don't match" : null,
+                      const SizedBox(height: 14),
+                      const FieldLabel('Password'),
+                      const SizedBox(height: 6),
+                      TextFormField(
+                        controller: _passCtrl,
+                        obscureText: _obscure1,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.newPassword],
+                        decoration: inputDecoration(hintText: 'At least 8 characters', icon: Icons.lock_outline_rounded).copyWith(
+                          suffixIcon: IconButton(
+                            icon: Icon(_obscure1 ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: c.muted, size: 20),
+                            onPressed: () => setState(() => _obscure1 = !_obscure1),
+                          ),
+                        ),
+                        validator: (v) {
+                          final t = v ?? '';
+                          if (t.isEmpty) return 'Create a password';
+                          if (t.length < 8) return 'Use at least 8 characters';
+                          if (t.length > 72) return 'Use at most 72 characters';
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      const FieldLabel('Confirm password'),
+                      const SizedBox(height: 6),
+                      TextFormField(
+                        controller: _pass2Ctrl,
+                        obscureText: _obscure2,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _sendOtpAndNavigate(),
+                        decoration: inputDecoration(hintText: 'Type it again', icon: Icons.lock_outline_rounded).copyWith(
+                          suffixIcon: IconButton(
+                            icon: Icon(_obscure2 ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: c.muted, size: 20),
+                            onPressed: () => setState(() => _obscure2 = !_obscure2),
+                          ),
+                        ),
+                        validator: (v) => v != _passCtrl.text ? "Passwords don't match" : null,
+                      ),
+                    ]),
                   ),
                   const SizedBox(height: 14),
                   InkWell(
@@ -233,18 +248,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         child: Padding(
                           padding: const EdgeInsets.only(top: 12),
                           child: Text.rich(TextSpan(
-                            style: const TextStyle(fontSize: 13, color: Brand.inkSoft, height: 1.45),
+                            style: TextStyle(fontSize: 13, color: c.inkSoft, height: 1.45),
                             children: [
                               const TextSpan(text: 'I agree to the '),
                               TextSpan(
                                 text: 'Terms of Use',
-                                style: const TextStyle(color: Brand.violet, fontWeight: FontWeight.w600),
+                                style: TextStyle(color: c.actionAccent, fontWeight: FontWeight.w600),
                                 recognizer: TapGestureRecognizer()..onTap = () => _openLegal('terms-of-use', 'Terms of Use'),
                               ),
                               const TextSpan(text: ' and '),
                               TextSpan(
                                 text: 'Privacy Policy',
-                                style: const TextStyle(color: Brand.violet, fontWeight: FontWeight.w600),
+                                style: TextStyle(color: c.actionAccent, fontWeight: FontWeight.w600),
                                 recognizer: TapGestureRecognizer()..onTap = () => _openLegal('privacy-policy', 'Privacy Policy'),
                               ),
                               const TextSpan(text: ', and I am 18 or older.'),
@@ -255,10 +270,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     ]),
                   ),
                   if (_showTermsError)
-                    const Padding(
-                      padding: EdgeInsets.only(left: 12, bottom: 4),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12, bottom: 4),
                       child: Text('Please accept the Terms of Use and Privacy Policy to continue.',
-                          style: TextStyle(color: Brand.danger, fontSize: 12)),
+                          style: TextStyle(color: c.danger, fontSize: 12)),
                     ),
                   const SizedBox(height: 12),
                   PrimaryButton(
@@ -268,11 +283,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
                   const SizedBox(height: 18),
                   Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    const Text('Already have an account? ', style: TextStyle(color: Brand.muted, fontSize: 13)),
+                    Text('Already have an account? ', style: TextStyle(color: c.muted, fontSize: 13.5)),
                     GestureDetector(
                       onTap: () => context.go('/login'),
-                      child: const Text('Sign in',
-                          style: TextStyle(color: Brand.violet, fontSize: 13, fontWeight: FontWeight.w700)),
+                      child: Text('Sign in',
+                          style: TextStyle(color: c.actionAccent, fontSize: 13.5, fontWeight: FontWeight.w600)),
                     ),
                   ]),
                 ]),

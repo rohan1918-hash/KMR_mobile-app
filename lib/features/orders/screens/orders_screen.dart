@@ -1,15 +1,16 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/constants/app_colors.dart';
-import '../models/order_model.dart';
 import '../../../core/theme/brand.dart';
+import '../../../core/widgets/async_view.dart';
 import '../../../core/widgets/brand_widgets.dart';
+import '../../../core/widgets/vr_responsive.dart';
+import '../../../core/widgets/vr_skeletons.dart';
+import '../../home/screens/home_screen.dart';
+import '../models/order_model.dart';
 import '../providers/orders_provider.dart';
 import 'order_detail_screen.dart';
-import '../../../core/widgets/async_view.dart';
 
 final _rupee = NumberFormat('#,##,##0', 'en_IN');
 
@@ -17,17 +18,17 @@ final _rupee = NumberFormat('#,##,##0', 'en_IN');
 ({String label, Color color}) statusChip(String status) {
   switch (status) {
     case 'DELIVERED':
-      return (label: 'Delivered', color: AppColors.success);
+      return (label: 'Delivered', color: Brand.success);
     case 'CANCELLED':
-      return (label: 'Cancelled', color: AppColors.error);
+      return (label: 'Cancelled', color: Brand.danger);
     case 'OUT_FOR_DELIVERY':
-      return (label: 'Out for delivery', color: AppColors.blue);
+      return (label: 'Out for delivery', color: Brand.info);
     case 'SHIPPED':
-      return (label: 'Packed', color: AppColors.blue);
+      return (label: 'Packed', color: Brand.info);
     case 'CONFIRMED':
-      return (label: 'Confirmed', color: AppColors.primary);
+      return (label: 'Confirmed', color: Brand.saffronDeep);
     default:
-      return (label: 'Placed', color: AppColors.primary);
+      return (label: 'Placed', color: Brand.saffronDeep);
   }
 }
 
@@ -36,28 +37,36 @@ class OrdersScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vr;
     final async = ref.watch(ordersProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        title: const Text('My Orders',
-            style: TextStyle(color: AppColors.textDark, fontSize: 18)),
-      ),
+      backgroundColor: c.page,
+      appBar: AppBar(title: const Text('My Orders')),
       body: async.view(
-        loading: () =>
-            const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+        loading: () => const VrListSkeleton(count: 5, itemHeight: 112),
         error: (e, _) => ErrorView(error: e, title: "Couldn't load your orders", onRetry: () => ref.invalidate(ordersProvider)),
         data: (orders) {
-          if (orders.isEmpty) return const _NoOrders();
+          if (orders.isEmpty) {
+            return EmptyState(
+              icon: Icons.receipt_long_outlined,
+              title: 'No orders yet',
+              message: 'When you place an order, you can track every step right here.',
+              actionLabel: 'Start shopping',
+              onAction: () => goShopping(context, ref),
+            );
+          }
           return RefreshIndicator(
-            color: AppColors.primary,
+            color: c.accent,
             onRefresh: () => ref.read(ordersProvider.notifier).refresh(),
-            child: ListView.separated(
-              padding: const EdgeInsets.all(12),
-              itemCount: orders.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (_, i) => _OrderTile(order: orders[i]),
+            child: VrConstrained(
+              maxWidth: 760,
+              child: ListView.separated(
+                padding: const EdgeInsets.all(14),
+                itemCount: orders.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 10),
+                itemBuilder: (_, i) => _OrderTile(order: orders[i]),
+              ),
             ),
           );
         },
@@ -72,24 +81,22 @@ class _OrderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final date = order.createdAt == null
-        ? ''
-        : DateFormat('d MMM yyyy, h:mm a').format(DateTime.parse(order.createdAt!).toLocal());
-    final awaitingPayment = order.paymentMethod == 'ONLINE' &&
-        order.status == 'PLACED' && (order.paymentStatus == 'PENDING' || order.paymentStatus == 'FAILED');
+    final c = context.vr;
+    final date = order.createdAt == null ? '' : DateFormat('d MMM yyyy, h:mm a').format(DateTime.parse(order.createdAt!).toLocal());
+    final awaitingPayment =
+        order.paymentMethod == 'ONLINE' && order.status == 'PLACED' && (order.paymentStatus == 'PENDING' || order.paymentStatus == 'FAILED');
     return AppCard(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: order.id))),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
+        VrImage(
+          url: order.firstItemImage,
           width: 64,
           height: 64,
-          decoration: BoxDecoration(color: AppColors.fill, borderRadius: BorderRadius.circular(12)),
-          clipBehavior: Clip.antiAlias,
-          child: order.firstItemImage == null
-              ? const Icon(Icons.shopping_bag_outlined, color: AppColors.primary)
-              : CachedNetworkImage(imageUrl: order.firstItemImage!, fit: BoxFit.cover,
-                  errorWidget: (_, _, _) => const Icon(Icons.shopping_bag_outlined, color: AppColors.primary)),
+          fit: BoxFit.cover,
+          radius: 12,
+          fallbackIcon: Icons.shopping_bag_outlined,
+          fallbackSize: 26,
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -97,45 +104,31 @@ class _OrderTile extends StatelessWidget {
             Row(children: [
               Expanded(
                 child: Text(order.shopName ?? 'Order #${order.orderNumber}',
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5, color: c.ink)),
               ),
-              Text('₹${_rupee.format(order.totalAmount.round())}', style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text('₹${_rupee.format(order.totalAmount.round())}',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: c.ink)),
             ]),
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             Text('#${order.orderNumber} · ${order.itemCount} item${order.itemCount == 1 ? '' : 's'}',
-                style: const TextStyle(fontSize: 12, color: AppColors.textGrey)),
-            Text(date, style: const TextStyle(fontSize: 12, color: AppColors.textGrey)),
+                style: TextStyle(fontSize: 12, color: c.muted)),
+            Text(date, style: TextStyle(fontSize: 12, color: c.muted)),
             const SizedBox(height: 8),
             Wrap(spacing: 6, runSpacing: 6, children: [
               if (awaitingPayment)
-                const StatusPill(label: 'Payment due', fg: Brand.warning, bg: Brand.warningBg, icon: Icons.schedule_rounded)
+                StatusPill(label: 'Payment due', fg: Brand.warning, bg: c.warningBg, icon: Icons.schedule_rounded)
               else
                 StatusPill.forOrder(order.status),
               if (order.refundStatus == 'PENDING')
-                const StatusPill(label: 'Refund in progress', fg: Brand.info, bg: Brand.infoBg)
+                StatusPill(label: 'Refund in progress', fg: Brand.info, bg: c.infoBg)
               else if (order.refundStatus == 'SUCCESS')
-                const StatusPill(label: 'Refunded', fg: Brand.success, bg: Brand.successBg),
+                StatusPill(label: 'Refunded', fg: Brand.success, bg: c.successBg),
             ]),
           ]),
         ),
       ]),
     );
   }
-}
-
-class _NoOrders extends StatelessWidget {
-  const _NoOrders();
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.receipt_long_outlined, size: 64, color: Colors.grey.shade300),
-            const SizedBox(height: 12),
-            const Text('No orders yet',
-                style: TextStyle(color: AppColors.textGrey, fontSize: 15)),
-          ],
-        ),
-      );
 }

@@ -6,12 +6,62 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.Bundle
+import android.view.Display
 import io.flutter.embedding.android.FlutterActivity
 
 class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyPeakRefreshRate()
         createNotificationChannels()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyPeakRefreshRate()
+    }
+
+    /**
+     * Prefers a 120 Hz display mode at the current resolution; falls back to 90 Hz
+     * when 120 Hz is unavailable, or the highest supported mode up to 120 Hz.
+     */
+    @Suppress("DEPRECATION")
+    private fun applyPeakRefreshRate() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        val activeDisplay: Display? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display ?: windowManager.defaultDisplay
+        } else {
+            windowManager.defaultDisplay
+        }
+        val d = activeDisplay ?: return
+        val current = d.mode
+        val sameResModes = d.supportedModes.filter {
+            it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight
+        }
+        val chosen = sameResModes
+            .filter { it.refreshRate in 118.5f..122.0f }
+            .maxByOrNull { it.refreshRate }
+            ?: sameResModes
+                .filter { it.refreshRate in 88.5f..92.0f }
+                .maxByOrNull { it.refreshRate }
+            ?: sameResModes
+                .filter { it.refreshRate <= 122.0f }
+                .maxByOrNull { it.refreshRate }
+            ?: return
+
+        val params = window.attributes
+        var changed = false
+        if (params.preferredDisplayModeId != chosen.modeId) {
+            params.preferredDisplayModeId = chosen.modeId
+            changed = true
+        }
+        if (params.preferredRefreshRate != chosen.refreshRate) {
+            params.preferredRefreshRate = chosen.refreshRate
+            changed = true
+        }
+        if (changed) {
+            window.attributes = params
+        }
     }
 
     /**

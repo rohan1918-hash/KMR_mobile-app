@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/brand.dart';
 import '../../../core/widgets/brand_widgets.dart';
+import '../../../core/widgets/vr_responsive.dart';
+import '../../../core/widgets/vr_skeletons.dart';
 import '../legal_api.dart';
 import 'legal_document_screen.dart';
 import '../../../core/widgets/async_view.dart';
@@ -26,44 +28,57 @@ class LegalCenterScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vr;
     final docs = ref.watch(legalListProvider);
     return Scaffold(
+      backgroundColor: c.page,
       appBar: AppBar(title: const Text('Legal & Policies')),
-      body: docs.view(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ErrorView(error: e, title: "Couldn't load policies", onRetry: () => ref.invalidate(legalListProvider)),
-        data: (list) => ListView.separated(
-          padding: const EdgeInsets.all(16),
-          itemCount: list.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 10),
-          itemBuilder: (_, i) {
-            final d = list[i];
-            return AppCard(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              onTap: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => LegalDocumentScreen(slug: d.slug, title: d.title))),
-              child: Row(children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(color: Brand.lavenderTile, borderRadius: BorderRadius.circular(12)),
-                  child: Icon(_icons[d.slug] ?? Icons.description_outlined, color: Brand.violet, size: 22),
+      body: VrConstrained(
+        maxWidth: 680,
+        child: docs.view(
+          loading: () => const VrListSkeleton(count: 6, itemHeight: 74),
+          error: (e, _) => ErrorView(error: e, title: "Couldn't load policies", onRetry: () => ref.invalidate(legalListProvider)),
+          data: (list) => ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: list.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 10),
+            itemBuilder: (_, i) {
+              final d = list[i];
+              return AppCard(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => LegalDocumentScreen(slug: d.slug, title: d.title)),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(d.title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600)),
-                    if (d.summary.isNotEmpty)
-                      Text(d.summary,
+                child: Row(children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: c.accentTile,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: c.accentLine),
+                    ),
+                    child: Icon(_icons[d.slug] ?? Icons.description_outlined, color: c.accent, size: 21),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(d.title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: c.ink)),
+                      if (d.summary.isNotEmpty)
+                        Text(
+                          d.summary,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12, color: Brand.muted, height: 1.35)),
-                  ]),
-                ),
-                const Icon(Icons.chevron_right_rounded, color: Brand.faint),
-              ]),
-            );
-          },
+                          style: TextStyle(fontSize: 12, color: c.muted, height: 1.35),
+                        ),
+                    ]),
+                  ),
+                  Icon(Icons.chevron_right_rounded, color: c.faint),
+                ]),
+              );
+            },
+          ),
         ),
       ),
     );

@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
-import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/brand.dart';
+import '../../../core/widgets/brand_widgets.dart';
+import '../../../core/widgets/vr_responsive.dart';
+import '../../../core/widgets/vr_skeletons.dart';
 import '../services/support_service.dart';
 
 /// Zepto-style live support chat for a ticket. Polls the thread so the customer
@@ -73,9 +76,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
       _scrollToEnd();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not send. Try again.')),
-        );
+        showSnack(context, 'Could not send. Try again.', error: true);
       }
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -84,81 +85,92 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: c.page,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('Support', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            Text(widget.subject,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: AppColors.textGrey)),
+            Text(
+              widget.subject,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: c.muted),
+            ),
           ],
         ),
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : ListView(
-                    controller: _scroll,
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      const _SystemNote('You are chatting with Valley Rush support. We usually reply within a few minutes.'),
-                      for (final m in _thread?.messages ?? <SupportMessage>[]) _Bubble(m: m),
-                    ],
-                  ),
-          ),
-          _composer(),
-        ],
+      body: VrConstrained(
+        maxWidth: 680,
+        child: Column(
+          children: [
+            Expanded(
+              child: _loading
+                  ? const VrListSkeleton(count: 5, itemHeight: 62)
+                  : ListView(
+                      controller: _scroll,
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        const _SystemNote('You are chatting with Valley Rush support. We usually reply within a few minutes.'),
+                        for (final m in _thread?.messages ?? <SupportMessage>[]) _Bubble(m: m),
+                      ],
+                    ),
+            ),
+            _composer(c),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _composer() {
-    return SafeArea(
-      top: false,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: AppColors.border)),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _input,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _send(),
-                decoration: InputDecoration(
-                  hintText: 'Type your message…',
-                  filled: true,
-                  fillColor: AppColors.surface,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide.none,
-                  ),
+  Widget _composer(VrColors c) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(14, 10, 14, MediaQuery.of(context).padding.bottom + 10),
+      decoration: BoxDecoration(
+        color: c.card,
+        border: Border(top: BorderSide(color: c.line)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _input,
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => _send(),
+              decoration: InputDecoration(
+                hintText: 'Type your message…',
+                filled: true,
+                fillColor: c.surface,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide(color: c.line),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide(color: c.line),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide(color: c.accent, width: 1.5),
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            CircleAvatar(
-              radius: 22,
-              backgroundColor: AppColors.primary,
-              child: _sending
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : IconButton(
-                      icon: const Icon(Icons.send, color: Colors.white, size: 20),
-                      onPressed: _send,
-                    ),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 8),
+          CircleAvatar(
+            radius: 22,
+            backgroundColor: c.accent,
+            child: _sending
+                ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: c.onAccent))
+                : IconButton(
+                    icon: Icon(Icons.send_rounded, color: c.onAccent, size: 19),
+                    onPressed: _send,
+                  ),
+          ),
+        ],
       ),
     );
   }
@@ -169,6 +181,7 @@ class _Bubble extends StatelessWidget {
   const _Bubble({required this.m});
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final mine = m.sender == 'USER';
     final system = m.sender == 'SYSTEM';
     if (system) return _SystemNote(m.message);
@@ -179,25 +192,31 @@ class _Bubble extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.74),
         decoration: BoxDecoration(
-          color: mine ? AppColors.primary : Colors.white,
+          color: mine ? (c.isDark ? c.accent : Brand.obsidian) : c.card,
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(14),
-            topRight: const Radius.circular(14),
-            bottomLeft: Radius.circular(mine ? 14 : 4),
-            bottomRight: Radius.circular(mine ? 4 : 14),
+            topLeft: const Radius.circular(16),
+            topRight: const Radius.circular(16),
+            bottomLeft: Radius.circular(mine ? 16 : 4),
+            bottomRight: Radius.circular(mine ? 4 : 16),
           ),
-          border: mine ? null : Border.all(color: AppColors.border),
+          border: mine ? null : Border.all(color: c.line),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (!mine)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 2),
-                child: Text('Support', style: TextStyle(fontSize: 11, color: AppColors.textGrey, fontWeight: FontWeight.w600)),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Text('Support', style: TextStyle(fontSize: 11, color: c.accentDeep, fontWeight: FontWeight.w600)),
               ),
-            Text(m.message,
-                style: TextStyle(fontSize: 14, color: mine ? Colors.white : AppColors.textDark, height: 1.3)),
+            Text(
+              m.message,
+              style: TextStyle(
+                fontSize: 14,
+                color: mine ? (c.isDark ? Brand.obsidian : Colors.white) : c.ink,
+                height: 1.38,
+              ),
+            ),
           ],
         ),
       ),
@@ -209,15 +228,21 @@ class _SystemNote extends StatelessWidget {
   final String text;
   const _SystemNote(this.text);
   @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.fill,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Text(text,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12, color: AppColors.textGrey, height: 1.4)),
-      );
+  Widget build(BuildContext context) {
+    final c = context.vr;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.line),
+      ),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 12, color: c.muted, height: 1.45),
+      ),
+    );
+  }
 }

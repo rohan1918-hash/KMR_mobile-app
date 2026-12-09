@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/app_config/app_config.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_error.dart';
+import '../../../core/theme/brand.dart';
+import '../../../core/widgets/brand_widgets.dart';
+import '../../../core/widgets/vr_responsive.dart';
 import '../models/address_model.dart';
 import '../providers/address_provider.dart';
 import 'map_picker_screen.dart';
@@ -50,7 +52,6 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
     _isDefault = a?.isDefault ?? false;
     _latitude = a?.latitude;
     _longitude = a?.longitude;
-    // New address: start on the map so every address gets an exact delivery pin.
     if (!_isEdit) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _openMapPicker();
@@ -69,45 +70,27 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
   Future<void> _openMapPicker() async {
     final result = await Navigator.push<MapPickerResult>(
       context,
-      MaterialPageRoute(
-        builder: (_) => MapPickerScreen(
-          initialLat: _latitude,
-          initialLng: _longitude,
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => MapPickerScreen(initialLat: _latitude, initialLng: _longitude)),
     );
     if (result == null || !mounted) return;
     setState(() {
       _latitude = result.latitude;
       _longitude = result.longitude;
-      if (result.addressLine1 != null && result.addressLine1!.isNotEmpty) {
-        _line1.text = result.addressLine1!;
-      }
-      if (result.addressLine2 != null && result.addressLine2!.isNotEmpty) {
-        _line2.text = result.addressLine2!;
-      }
-      if (result.city != null && result.city!.isNotEmpty) {
-        _city.text = result.city!;
-      }
-      if (result.state != null && result.state!.isNotEmpty) {
-        _state.text = result.state!;
-      }
-      if (result.pincode != null && result.pincode!.isNotEmpty) {
-        _pincode.text = result.pincode!;
-      }
+      if (result.addressLine1 != null && result.addressLine1!.isNotEmpty) _line1.text = result.addressLine1!;
+      if (result.addressLine2 != null && result.addressLine2!.isNotEmpty) _line2.text = result.addressLine2!;
+      if (result.city != null && result.city!.isNotEmpty) _city.text = result.city!;
+      if (result.state != null && result.state!.isNotEmpty) _state.text = result.state!;
+      if (result.pincode != null && result.pincode!.isNotEmpty) _pincode.text = result.pincode!;
     });
   }
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     if (_latitude == null || _longitude == null) {
-      // The pin is what the delivery partner navigates to: it's required.
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Set the delivery pin on the map so your delivery partner can find you.')));
+      showSnack(context, 'Set the delivery pin on the map so your delivery partner can find you.', error: true);
       await _openMapPicker();
       if (_latitude == null || _longitude == null) return;
     }
-    // Only addresses we deliver to can be saved (the server checks this too).
     final outside = ServiceArea.current?.problem(_latitude!, _longitude!, pincode: _pincode.text);
     if (outside != null) {
       await _notDeliverable(outside);
@@ -138,9 +121,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(apiMessage(e, 'Could not save address. Try again.'))),
-        );
+        showSnack(context, apiMessage(e, 'Could not save address. Try again.'), error: true);
       }
     }
   }
@@ -148,7 +129,7 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
   Future<void> _notDeliverable(String message) => showDialog<void>(
         context: context,
         builder: (d) => AlertDialog(
-          icon: const Icon(Icons.location_off_outlined, color: Color(0xFFDC2626), size: 32),
+          icon: const Icon(Icons.location_off_outlined, color: Brand.danger, size: 32),
           title: const Text("We don't deliver here yet"),
           content: Text(message),
           actions: [
@@ -166,109 +147,100 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     return Scaffold(
-      backgroundColor: AppColors.surface,
-      appBar: AppBar(
-        title: Text(_isEdit ? 'Edit Address' : 'Add Address',
-            style: const TextStyle(color: AppColors.textDark, fontSize: 18)),
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            // ── Map picker button ──
-            Container(
-              margin: const EdgeInsets.only(bottom: 16),
-              width: double.infinity,
-              height: 52,
-              child: OutlinedButton.icon(
-                icon: Icon(Icons.map_outlined, color: AppColors.primary),
-                label: Text(
-                  _latitude != null ? 'Pin set — tap to change' : 'Set delivery pin on map (required)',
-                  style: TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w600,
+      backgroundColor: c.page,
+      appBar: AppBar(title: Text(_isEdit ? 'Edit Address' : 'Add Address')),
+      body: VrConstrained(
+        maxWidth: 680,
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Container(
+                margin: const EdgeInsets.only(bottom: 18),
+                height: 52,
+                child: OutlinedButton.icon(
+                  icon: Icon(Icons.map_outlined, color: c.accentDeep),
+                  label: Text(
+                    _latitude != null ? 'Pin set — tap to change' : 'Set delivery pin on map (required)',
+                    style: TextStyle(color: c.accentDeep, fontWeight: FontWeight.w600),
                   ),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: c.accentSoft,
+                    side: BorderSide(color: c.accentLine),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: _openMapPicker,
                 ),
-                style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: AppColors.primary),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: _openMapPicker,
               ),
-            ),
-            _field(_name, 'Full name', textCap: TextCapitalization.words),
-            _field(_phone, 'Phone number',
+              _field(_name, 'Full name', textCap: TextCapitalization.words),
+              _field(
+                _phone,
+                'Phone number',
                 keyboard: TextInputType.phone,
                 maxLen: 10,
                 digitsOnly: true,
-                validator: (v) =>
-                    (v == null || v.length != 10) ? 'Enter a 10-digit number' : null),
-            _field(_line1, 'Address (house no, building, street)'),
-            _field(_line2, 'Area, landmark (optional)', required: false),
-            Row(
-              children: [
+                validator: (v) => (v == null || v.length != 10) ? 'Enter a 10-digit number' : null,
+              ),
+              _field(_line1, 'Address (house no, building, street)'),
+              _field(_line2, 'Area, landmark (optional)', required: false),
+              Row(children: [
                 Expanded(child: _field(_city, 'City')),
                 const SizedBox(width: 12),
                 Expanded(child: _field(_state, 'State')),
-              ],
-            ),
-            _field(_pincode, 'Pincode',
+              ]),
+              _field(
+                _pincode,
+                'Pincode',
                 keyboard: TextInputType.number,
                 maxLen: 6,
                 digitsOnly: true,
-                validator: (v) =>
-                    (v == null || v.length != 6) ? 'Enter a 6-digit pincode' : null),
-            const SizedBox(height: 8),
-            const Text('Address type',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: ['HOME', 'WORK', 'OTHER'].map((t) {
-                final sel = _type == t;
-                return ChoiceChip(
-                  label: Text(t),
-                  selected: sel,
-                  selectedColor: AppColors.primary.withValues(alpha: 0.2),
-                  onSelected: (_) => setState(() => _type = t),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 4),
-            CheckboxListTile(
-              value: _isDefault,
-              activeColor: AppColors.primary,
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              title: const Text('Set as default address',
-                  style: TextStyle(fontSize: 14)),
-              onChanged: (v) => setState(() => _isDefault = v ?? false),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 48,
-              child: ElevatedButton(
-                onPressed: _saving ? null : _save,
-                child: _saving
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.black))
-                    : Text(_isEdit ? 'Save changes' : 'Save address',
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                validator: (v) => (v == null || v.length != 6) ? 'Enter a 6-digit pincode' : null,
               ),
-            ),
-          ],
+              const SizedBox(height: 6),
+              Text('Address type', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: c.ink)),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: ['HOME', 'WORK', 'OTHER'].map((t) {
+                  final sel = _type == t;
+                  return ChoiceChip(
+                    label: Text(t),
+                    selected: sel,
+                    selectedColor: c.accentTile,
+                    labelStyle: TextStyle(color: sel ? c.accentDeep : c.inkSoft, fontWeight: sel ? FontWeight.w600 : FontWeight.w500),
+                    side: BorderSide(color: sel ? c.accent : c.line),
+                    onSelected: (_) => setState(() => _type = t),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 6),
+              CheckboxListTile(
+                value: _isDefault,
+                activeColor: c.accent,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text('Set as default address', style: TextStyle(fontSize: 14, color: c.ink)),
+                onChanged: (v) => setState(() => _isDefault = v ?? false),
+              ),
+              const SizedBox(height: 16),
+              GradientButton(
+                label: _isEdit ? 'Save changes' : 'Save address',
+                loading: _saving,
+                onPressed: _saving ? null : _save,
+              ),
+              const SizedBox(height: 24),
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _field(
-    TextEditingController c,
+    TextEditingController ctrl,
     String label, {
     TextInputType? keyboard,
     int? maxLen,
@@ -280,21 +252,13 @@ class _AddressFormScreenState extends ConsumerState<AddressFormScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: TextFormField(
-        controller: c,
+        controller: ctrl,
         keyboardType: keyboard,
         maxLength: maxLen,
         textCapitalization: textCap,
         inputFormatters: digitsOnly ? [FilteringTextInputFormatter.digitsOnly] : null,
-        decoration: InputDecoration(
-          labelText: label,
-          counterText: '',
-          filled: true,
-          fillColor: Colors.white,
-        ),
-        validator: validator ??
-            (required
-                ? (v) => (v == null || v.trim().isEmpty) ? 'Required' : null
-                : null),
+        decoration: InputDecoration(labelText: label, counterText: ''),
+        validator: validator ?? (required ? (v) => (v == null || v.trim().isEmpty) ? 'Required' : null : null),
       ),
     );
   }

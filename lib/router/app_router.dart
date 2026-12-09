@@ -10,8 +10,10 @@ import '../features/home/screens/home_screen.dart';
 import '../features/home/screens/analytics_screen.dart';
 import '../features/product/screens/product_detail_screen.dart';
 import '../features/cart/screens/cart_screen.dart';
+import '../features/checkout/screens/payment_methods_screen.dart';
 import '../features/search/models/product_query.dart';
 import '../features/search/screens/search_results_screen.dart';
+import '../features/suite/screens/valley_suite_screens.dart';
 
 final appRouter = GoRouter(
   initialLocation: '/',
@@ -75,6 +77,26 @@ final appRouter = GoRouter(
           ),
         );
       },
+    ),
+    GoRoute(
+      path: '/payment-methods',
+      builder: (context, state) => const PaymentMethodsScreen(),
+    ),
+    GoRoute(
+      path: '/rush-rewards',
+      builder: (context, state) => ValleySuiteComingSoonScreen.rewards(),
+    ),
+    GoRoute(
+      path: '/rush-club',
+      builder: (context, state) => ValleySuiteComingSoonScreen.club(),
+    ),
+    GoRoute(
+      path: '/daily-rush',
+      builder: (context, state) => ValleySuiteComingSoonScreen.daily(),
+    ),
+    GoRoute(
+      path: '/valley-ai',
+      builder: (context, state) => ValleySuiteComingSoonScreen.assistant(),
     ),
   ],
 );

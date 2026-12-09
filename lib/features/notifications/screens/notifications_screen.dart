@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/brand.dart';
 import '../../../core/widgets/brand_widgets.dart';
+import '../../../core/widgets/vr_responsive.dart';
+import '../../../core/widgets/vr_skeletons.dart';
 import '../../orders/screens/order_detail_screen.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../../core/widgets/async_view.dart';
@@ -53,8 +55,10 @@ class NotificationsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.vr;
     final list = ref.watch(notificationsProvider);
     return Scaffold(
+      backgroundColor: c.page,
       appBar: AppBar(
         title: const Text('Notifications'),
         actions: [
@@ -68,33 +72,40 @@ class NotificationsScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: list.view(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => ErrorView(error: e, title: "Couldn't load notifications", onRetry: () => ref.invalidate(notificationsProvider)),
-        data: (items) => items.isEmpty
-            ? const EmptyState(
-                icon: Icons.notifications_none_rounded,
-                title: 'No notifications yet',
-                message: 'Order updates and offers will show up here.')
-            : RefreshIndicator(
-                onRefresh: () async => ref.invalidate(notificationsProvider),
-                child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) => const Divider(indent: 72),
-                  itemBuilder: (_, i) => _Tile(n: items[i], onOpen: () async {
-                    final n = items[i];
-                    if (!n.read) {
-                      await ApiClient.dio.post('/api/notifications/${n.id}/read');
-                      ref.invalidate(notificationsProvider);
-                      ref.invalidate(unreadCountProvider);
-                    }
-                    if (n.type == 'ORDER' && n.refId != null && context.mounted) {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: n.refId!)));
-                    }
-                  }),
+      body: VrConstrained(
+        maxWidth: 680,
+        child: list.view(
+          loading: () => const VrListSkeleton(count: 6, itemHeight: 82),
+          error: (e, _) => ErrorView(error: e, title: "Couldn't load notifications", onRetry: () => ref.invalidate(notificationsProvider)),
+          data: (items) => items.isEmpty
+              ? const EmptyState(
+                  icon: Icons.notifications_none_rounded,
+                  title: 'No notifications yet',
+                  message: 'Order updates and offers will show up here.',
+                )
+              : RefreshIndicator(
+                  onRefresh: () async => ref.invalidate(notificationsProvider),
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    itemCount: items.length,
+                    separatorBuilder: (_, _) => const Divider(indent: 72),
+                    itemBuilder: (_, i) => _Tile(
+                      n: items[i],
+                      onOpen: () async {
+                        final n = items[i];
+                        if (!n.read) {
+                          await ApiClient.dio.post('/api/notifications/${n.id}/read');
+                          ref.invalidate(notificationsProvider);
+                          ref.invalidate(unreadCountProvider);
+                        }
+                        if (n.type == 'ORDER' && n.refId != null && context.mounted) {
+                          Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: n.refId!)));
+                        }
+                      },
+                    ),
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }
@@ -107,6 +118,7 @@ class _Tile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.vr;
     final icon = switch (n.type) {
       'ORDER' => Icons.receipt_long_rounded,
       'OFFER' => Icons.local_offer_outlined,
@@ -116,25 +128,45 @@ class _Tile extends StatelessWidget {
     return InkWell(
       onTap: onOpen,
       child: Container(
-        color: n.read ? null : Brand.lavender.withValues(alpha: 0.6),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        color: n.read ? null : c.accentSoft,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(color: Brand.lavenderTile, borderRadius: BorderRadius.circular(12)),
-            child: Icon(icon, color: Brand.violet, size: 21),
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: c.accentTile,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: c.accentLine),
+            ),
+            child: Icon(icon, color: c.accent, size: 21),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Expanded(child: Text(n.title, style: TextStyle(fontWeight: n.read ? FontWeight.w500 : FontWeight.w700))),
+                if (!n.read)
+                  Container(
+                    width: 7,
+                    height: 7,
+                    margin: const EdgeInsets.only(right: 7),
+                    decoration: BoxDecoration(color: c.accent, shape: BoxShape.circle),
+                  ),
+                Expanded(
+                  child: Text(
+                    n.title,
+                    style: TextStyle(
+                      color: c.ink,
+                      fontWeight: n.read ? FontWeight.w500 : FontWeight.w700,
+                      fontSize: 14.5,
+                    ),
+                  ),
+                ),
                 if (n.createdAt != null)
-                  Text(_when(n.createdAt!), style: const TextStyle(fontSize: 11.5, color: Brand.faint)),
+                  Text(_when(n.createdAt!), style: TextStyle(fontSize: 11.5, color: c.faint)),
               ]),
-              const SizedBox(height: 2),
-              Text(n.body, style: const TextStyle(fontSize: 13, color: Brand.inkSoft, height: 1.4)),
+              const SizedBox(height: 3),
+              Text(n.body, style: TextStyle(fontSize: 13, color: c.muted, height: 1.42)),
             ]),
           ),
         ]),
