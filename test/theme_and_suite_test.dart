@@ -117,6 +117,7 @@ void main() {
 
       expect(find.text(titles[i]), findsOneWidget);
       expect(find.text('COMING SOON'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Continue shopping'), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text('Continue shopping'), findsOneWidget);
     }
   });

@@ -12,6 +12,7 @@ import '../../address/models/address_model.dart';
 import '../../address/providers/address_provider.dart';
 import '../../address/screens/address_form_screen.dart';
 import '../../address/screens/address_list_screen.dart';
+import '../../cart/models/cart_model.dart';
 import '../../cart/providers/cart_provider.dart';
 import '../../legal/screens/legal_center_screen.dart';
 import '../../orders/models/order_model.dart';

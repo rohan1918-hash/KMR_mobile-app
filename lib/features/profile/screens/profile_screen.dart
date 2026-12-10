@@ -389,14 +389,12 @@ class _Item extends StatelessWidget {
   final String? subtitle;
   final String? badge;
   final VoidCallback onTap;
-  final bool danger;
   const _Item({
     required this.icon,
     required this.title,
     this.subtitle,
     this.badge,
     required this.onTap,
-    this.danger = false,
   });
 
   @override
@@ -409,14 +407,14 @@ class _Item extends StatelessWidget {
         width: 38,
         height: 38,
         decoration: BoxDecoration(
-          color: danger ? c.dangerBg : c.accentTile,
+          color: c.accentTile,
           borderRadius: BorderRadius.circular(11),
         ),
-        child: Icon(icon, size: 20, color: danger ? Brand.danger : c.accent),
+        child: Icon(icon, size: 20, color: c.accent),
       ),
       title: Text(
         title,
-        style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: danger ? Brand.danger : c.ink),
+        style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: c.ink),
       ),
       subtitle: subtitle == null ? null : Text(subtitle!, style: TextStyle(fontSize: 12, color: c.muted)),
       trailing: Row(
@@ -426,7 +424,7 @@ class _Item extends StatelessWidget {
             StatusPill(label: badge!, fg: c.accentDeep, bg: c.accentTile),
             const SizedBox(width: 6),
           ],
-          if (!danger) Icon(Icons.chevron_right_rounded, color: c.faint),
+          Icon(Icons.chevron_right_rounded, color: c.faint),
         ],
       ),
     );

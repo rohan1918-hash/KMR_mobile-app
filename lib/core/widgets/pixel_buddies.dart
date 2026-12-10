@@ -149,10 +149,10 @@ class _PixelBuddyViewState extends State<PixelBuddyView> with SingleTickerProvid
     final mq = MediaQuery.of(context);
     final screenW = mq.size.width;
     final screenH = mq.size.height;
-    final left = (offset.dx + size.width / 2 - 125).clamp(16.0, math.max(16.0, screenW - 266));
+    final left = (offset.dx + size.width / 2 - 125).clamp(16.0, math.max(16.0, screenW - 266)).toDouble();
     final showBelow = offset.dy < mq.padding.top + 110;
     final rawTop = showBelow ? (offset.dy + size.height + 8) : (offset.dy - 78);
-    final top = rawTop.clamp(mq.padding.top + 8, math.max(mq.padding.top + 8, screenH - mq.padding.bottom - 96));
+    final top = rawTop.clamp(mq.padding.top + 8, math.max(mq.padding.top + 8, screenH - mq.padding.bottom - 96)).toDouble();
 
     final entry = OverlayEntry(
       builder: (ctx) {

@@ -17,6 +17,7 @@ import '../../auth/models/home_model.dart';
 import '../../cart/providers/cart_provider.dart';
 import '../../home/widgets/product_card.dart';
 import '../../reviews/rating_sheets.dart';
+import '../../wishlist/providers/wishlist_provider.dart';
 import '../models/product_detail_model.dart';
 import '../providers/product_provider.dart';
 
