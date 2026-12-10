@@ -62,21 +62,37 @@ class CartNotifier extends AsyncNotifier<CartData> {
     }
   }
 
-  /// Sets how many of a listing (e.g. a dish) are in the cart: 0 removes it.
+  /// Sets how many of a listing (in one size, for dishes with sizes) are in the cart: 0 removes it.
   /// Returns a message for the customer if it failed; the cart stays as it was.
-  Future<String?> setListingQuantity(int shopProductId, int quantity) async {
+  Future<String?> setListingQuantity(int shopProductId, int quantity, {int? variantId}) async {
     final current = state.valueOrNull;
-    final item = current?.items.where((i) => i.shopProductId == shopProductId).firstOrNull;
+    final item = current?.items
+        .where((i) => i.shopProductId == shopProductId && (variantId == null || i.variantId == variantId))
+        .firstOrNull;
     try {
       final Response res;
       if (item == null) {
         if (quantity <= 0) return null;
-        res = await ApiClient.dio.post('${ApiConstants.cart}/$shopProductId', queryParameters: {'quantity': quantity});
+        res = await ApiClient.dio.post(
+          '${ApiConstants.cart}/$shopProductId',
+          queryParameters: {'quantity': quantity, if (variantId != null) 'variantId': variantId},
+        );
       } else if (quantity <= 0) {
         res = await ApiClient.dio.delete('${ApiConstants.cart}/${item.cartItemId}');
       } else {
         res = await ApiClient.dio.put('${ApiConstants.cart}/${item.cartItemId}', queryParameters: {'quantity': quantity});
       }
+      state = AsyncValue.data(CartData.fromJson(res.data as Map<String, dynamic>));
+      return null;
+    } catch (e) {
+      return apiMessage(e);
+    }
+  }
+
+  /// The customer's note on one item for the restaurant ("less spicy"); empty clears it.
+  Future<String?> setNote(int cartItemId, String note) async {
+    try {
+      final res = await ApiClient.dio.put('${ApiConstants.cart}/$cartItemId/note', data: {'note': note});
       state = AsyncValue.data(CartData.fromJson(res.data as Map<String, dynamic>));
       return null;
     } catch (e) {
@@ -104,12 +120,26 @@ final cartCountProvider = Provider<int>((ref) {
   return ref.watch(cartProvider).valueOrNull?.totalItems ?? 0;
 });
 
+/// Which part of the cart is being ordered (a group key: "R12" for a restaurant,
+/// "SHOPS" for the shops). Null = the first one.
+final cartGroupKeyProvider = StateProvider<String?>((ref) => null);
+
+/// The group being ordered, when the cart has more than one; null when it's all one order.
+CartGroup? selectedCartGroup(CartData cart, String? key) {
+  if (cart.groups.length < 2) return null;
+  return cart.groups.where((g) => g.key == key).firstOrNull ?? cart.groups.first;
+}
+
 /// Cart priced for a chosen delivery address: the delivery fee uses the road
 /// distance from the shop, so checkout shows exactly what the order will charge.
+/// [shopIds] limits it to the part being ordered ("" = everything).
 final cartQuoteProvider =
-    FutureProvider.autoDispose.family<CartData, int>((ref, addressId) async {
+    FutureProvider.autoDispose.family<CartData, (int, String)>((ref, args) async {
   ref.watch(cartProvider); // re-quote whenever the cart changes
-  final res = await ApiClient.dio
-      .get(ApiConstants.cart, queryParameters: {'addressId': addressId});
+  final (addressId, shopIds) = args;
+  final res = await ApiClient.dio.get(ApiConstants.cart, queryParameters: {
+    'addressId': addressId,
+    if (shopIds.isNotEmpty) 'shopIds': shopIds,
+  });
   return CartData.fromJson(res.data as Map<String, dynamic>);
 });

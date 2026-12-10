@@ -82,12 +82,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
     setState(() => _placing = true);
     try {
+      final all = ref.read(cartProvider).valueOrNull;
+      final group = all == null ? null : selectedCartGroup(all, ref.read(cartGroupKeyProvider));
       final result = await CheckoutService.placeOrder(
         addressId: _address!.id,
         paymentMethod: _method,
         couponCode: (_appliedCoupon != null && _appliedCoupon!.valid) ? _appliedCoupon!.code : null,
         note: _noteCtrl.text,
+        shopIds: group?.shopIds,
       );
+      ref.read(cartGroupKeyProvider.notifier).state = null;
       ref.invalidate(ordersProvider);
       if (!result.isOnline) {
         ref.invalidate(cartProvider);
@@ -244,8 +248,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final addressAsync = ref.watch(addressProvider);
     final addresses = addressAsync.valueOrNull;
     if (addresses != null) _ensureAddress(addresses);
-    final baseCart = ref.watch(cartProvider).valueOrNull;
-    final quote = _address == null ? null : ref.watch(cartQuoteProvider(_address!.id)).valueOrNull;
+    final allCart = ref.watch(cartProvider).valueOrNull;
+    final group = allCart == null ? null : selectedCartGroup(allCart, ref.watch(cartGroupKeyProvider));
+    final shopIds = group?.shopIds.join(',') ?? '';
+    final baseCart = allCart?.only(group);
+    final quote = _address == null ? null : ref.watch(cartQuoteProvider((_address!.id, shopIds))).valueOrNull;
     final cart = quote ?? baseCart;
     final cfg = ref.watch(appConfigProvider).valueOrNull;
 
@@ -379,11 +386,48 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ),
                 const SizedBox(height: 12),
                 _Section(
+                  title: 'Order summary (${cart.items.length})',
+                  icon: Icons.shopping_bag_outlined,
+                  child: Column(
+                    children: [
+                      for (int i = 0; i < cart.items.length; i++) ...[
+                        if (i > 0) const Divider(height: 14),
+                        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text('${cart.items[i].productName} × ${cart.items[i].quantity}',
+                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.ink)),
+                              if (cart.items[i].variantName != null && cart.items[i].variantName!.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 3),
+                                  child: Text('Size: ${cart.items[i].variantName}',
+                                      style: TextStyle(fontSize: 11.5, color: c.muted, fontWeight: FontWeight.w500)),
+                                ),
+                              if (cart.items[i].note != null && cart.items[i].note!.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text('Note: ${cart.items[i].note}',
+                                      style: TextStyle(fontSize: 11.5, color: c.inkSoft, fontWeight: FontWeight.w600)),
+                                ),
+                            ]),
+                          ),
+                          const SizedBox(width: 8),
+                          Text('₹${cart.items[i].itemTotal.round()}',
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.ink)),
+                        ]),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _Section(
                   title: 'Bill details',
                   icon: Icons.receipt_long_outlined,
                   child: Column(children: [
                     _row('Price (${cart.totalItems} ${cart.totalItems == 1 ? 'item' : 'items'})', cart.subtotal + cart.totalSavings),
                     if (cart.totalSavings > 0) _row('Discount', -cart.totalSavings, color: Brand.success),
+                    if (cart.foodGst > 0) _row('GST', cart.foodGst),
+                    if (cart.packingCharges > 0) _row('Packaging charges', cart.packingCharges),
                     if (cart.deliveries.length > 1)
                       for (final d in cart.deliveries)
                         _row('Delivery · ${d.shopName}${d.distanceKm != null ? ' (${d.distanceKm!.toStringAsFixed(1)} km)' : ''}', d.deliveryCharge)

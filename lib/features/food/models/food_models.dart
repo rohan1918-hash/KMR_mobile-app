@@ -29,6 +29,60 @@ class FoodCategory {
       id: _i(j['id']), name: '${j['name']}', emoji: _s(j['emoji']), imageUrl: _s(j['imageUrl']), dishCount: _i(j['dishCount']));
 }
 
+/// One size of a dish (Small, Medium, Large, Half, Full…) with its own price.
+class DishSize {
+  final int id;
+  final String name;
+  final double mrp;
+  final double price;
+  final int discountPercent;
+  final bool available;
+  const DishSize({
+    required this.id,
+    required this.name,
+    required this.mrp,
+    required this.price,
+    this.discountPercent = 0,
+    this.available = true,
+  });
+
+  factory DishSize.fromJson(Map<String, dynamic> j) => DishSize(
+        id: _i(j['id']),
+        name: '${j['name']}',
+        mrp: _d(j['mrp']),
+        price: _d(j['price']),
+        discountPercent: _i(j['discountPercent']),
+        available: j['available'] != false,
+      );
+}
+
+/// A dish shown on a restaurant's card in the list.
+class DishHighlight {
+  final int listingId;
+  final String name;
+  final String? imageUrl;
+  final double price;
+  final FoodType? foodType;
+  final bool hasSizes;
+  const DishHighlight({
+    required this.listingId,
+    required this.name,
+    this.imageUrl,
+    required this.price,
+    this.foodType,
+    this.hasSizes = false,
+  });
+
+  factory DishHighlight.fromJson(Map<String, dynamic> j) => DishHighlight(
+        listingId: _i(j['listingId']),
+        name: '${j['name']}',
+        imageUrl: _s(j['imageUrl']),
+        price: _d(j['price']),
+        foodType: FoodType.parse(j['foodType']),
+        hasSizes: j['hasSizes'] == true,
+      );
+}
+
 class Dish {
   final int listingId;
   final int productId;
@@ -45,17 +99,44 @@ class Dish {
   final int restaurantId;
   final String restaurantName;
   final bool restaurantOpen;
+  /// Small / Medium / Large, Half / Full…: empty for one price. With sizes, [price] is the "from" price.
+  final List<DishSize> sizes;
+  final int? prepMinutes;
+  final bool bestseller;
 
   const Dish({
-    required this.listingId, required this.productId, required this.name, this.description, this.imageUrl,
-    this.foodType, this.categoryId, this.categoryName, required this.mrp, required this.price,
-    this.discountPercent = 0, this.available = true, required this.restaurantId, required this.restaurantName,
+    required this.listingId,
+    required this.productId,
+    required this.name,
+    this.description,
+    this.imageUrl,
+    this.foodType,
+    this.categoryId,
+    this.categoryName,
+    required this.mrp,
+    required this.price,
+    this.discountPercent = 0,
+    this.available = true,
+    required this.restaurantId,
+    required this.restaurantName,
     this.restaurantOpen = true,
+    this.sizes = const [],
+    this.prepMinutes,
+    this.bestseller = false,
   });
 
   bool get onOffer => discountPercent > 0;
+  bool get hasSizes => sizes.isNotEmpty;
   /// Can go in the cart right now.
   bool get orderable => available && restaurantOpen;
+
+  /// Lowest available size price when sized, else [price].
+  double get startingPrice {
+    if (!hasSizes) return price;
+    final avail = sizes.where((z) => z.available).toList();
+    final pool = avail.isNotEmpty ? avail : sizes;
+    return pool.map((z) => z.price).reduce((a, b) => a < b ? a : b);
+  }
 
   factory Dish.fromJson(Map<String, dynamic> j) => Dish(
         listingId: _i(j['listingId']),
@@ -73,6 +154,12 @@ class Dish {
         restaurantId: _i(j['restaurantId']),
         restaurantName: '${j['restaurantName'] ?? ''}',
         restaurantOpen: j['restaurantOpen'] != false,
+        sizes: [
+          for (final z in (j['sizes'] as List? ?? const []))
+            DishSize.fromJson((z as Map).cast<String, dynamic>())
+        ],
+        prepMinutes: j['prepMinutes'] == null ? null : _i(j['prepMinutes']),
+        bestseller: j['bestseller'] == true || j['popular'] == true || j['highlight'] == true,
       );
 }
 
@@ -94,11 +181,14 @@ class Restaurant {
   final int dishCount;
   final bool pureVeg;
   final List<int> categoryIds;
+  /// Dishes shown on the card (the restaurant's picks, else its best with photos).
+  final List<DishHighlight> highlights;
 
   const Restaurant({
     required this.id, required this.name, this.logoUrl, this.coverUrl, this.cuisines, this.tagline,
     this.description, this.address, this.rating = 0, this.etaMin = 30, this.etaMax = 40, this.open = true,
     this.bestDiscount = 0, this.offerCount = 0, this.dishCount = 0, this.pureVeg = false, this.categoryIds = const [],
+    this.highlights = const [],
   });
 
   String get eta => '$etaMin–$etaMax min';
@@ -121,6 +211,7 @@ class Restaurant {
         dishCount: _i(j['dishCount']),
         pureVeg: j['pureVeg'] == true,
         categoryIds: [for (final c in (j['categoryIds'] as List? ?? const [])) _i(c)],
+        highlights: [for (final h in (j['highlights'] as List? ?? const [])) DishHighlight.fromJson((h as Map).cast<String, dynamic>())],
       );
 }
 

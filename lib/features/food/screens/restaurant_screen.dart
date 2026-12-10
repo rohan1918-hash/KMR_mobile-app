@@ -7,7 +7,6 @@ import '../../../core/theme/brand.dart';
 import '../../../core/widgets/brand_widgets.dart';
 import '../../../core/widgets/vr_skeletons.dart';
 import '../../cart/providers/cart_provider.dart';
-import '../../home/screens/home_screen.dart' show homeTabProvider;
 import '../models/food_models.dart';
 import '../providers/food_providers.dart';
 import '../widgets/food_widgets.dart';
@@ -169,9 +168,11 @@ class _RestaurantScreenState extends ConsumerState<RestaurantScreen> {
       for (final s in sections) ...[
         SliverToBoxAdapter(key: _sectionKeys[s.title], child: _SectionTitle(section: s)),
         SliverList.separated(
+          addRepaintBoundaries: true,
+          addAutomaticKeepAlives: false,
           itemCount: s.dishes.length,
           separatorBuilder: (_, _) => Divider(height: 1, indent: 16, endIndent: 16, color: c.line),
-          itemBuilder: (_, i) => DishRow(dish: s.dishes[i], onTap: () => showDishSheet(context, s.dishes[i])),
+          itemBuilder: (_, i) => DishRow(dish: s.dishes[i], etaMin: r.etaMin, onTap: () => showDishSheet(context, s.dishes[i])),
         ),
       ],
       const SliverToBoxAdapter(child: SizedBox(height: 24)),
@@ -330,11 +331,18 @@ class _CartBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cart = ref.watch(cartProvider).valueOrNull;
-    final items = cart?.items.where((i) => i.shopId == restaurantId).toList() ?? const [];
-    if (items.isEmpty) return const SizedBox.shrink();
-    final count = items.fold<int>(0, (n, i) => n + i.quantity);
-    final total = items.fold<double>(0, (t, i) => t + i.sellingPrice * i.quantity);
+    final summary = ref.watch(cartProvider.select((cState) {
+      final items = cState.valueOrNull?.items.where((i) => i.shopId == restaurantId);
+      if (items == null) return (count: 0, total: 0.0);
+      var count = 0;
+      var total = 0.0;
+      for (final i in items) {
+        count += i.quantity;
+        total += i.sellingPrice * i.quantity;
+      }
+      return (count: count, total: total);
+    }));
+    if (summary.count == 0) return const SizedBox.shrink();
     return SafeArea(
       top: false,
       child: Padding(
@@ -345,17 +353,14 @@ class _CartBar extends ConsumerWidget {
           child: Ink(
             decoration: const BoxDecoration(gradient: Food.sunset),
             child: InkWell(
-              onTap: () {
-                ref.read(homeTabProvider.notifier).state = 2;
-                context.go('/home');
-              },
+              onTap: () => context.push('/cart'),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                 child: Row(children: [
                   Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text('$count ${count == 1 ? 'item' : 'items'} added',
+                    Text('${summary.count} ${summary.count == 1 ? 'item' : 'items'} added',
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5)),
-                    Text(rupees(total), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
+                    Text(rupees(summary.total), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
                   ]),
                   const Spacer(),
                   const Text('View cart', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
@@ -376,57 +381,118 @@ void showDishSheet(BuildContext context, Dish d) => showModalBottomSheet(
       isScrollControlled: true,
       showDragHandle: false,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
-      builder: (ctx) => Consumer(builder: (ctx, ref, _) {
-        final c = ctx.vr;
-        final qty = ref.watch(cartProvider.select((s) =>
-            s.valueOrNull?.items.where((i) => i.shopProductId == d.listingId).firstOrNull?.quantity ?? 0));
-        return SafeArea(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-              child: AspectRatio(aspectRatio: 16 / 10, child: FoodImage(d.imageUrl, iconSize: 60)),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  VegMark(d.foodType),
-                  if (d.onOffer) ...[const SizedBox(width: 8), OfferTag('${d.discountPercent}% OFF')],
-                ]),
-                const SizedBox(height: 8),
-                Text(d.name, style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: c.ink, letterSpacing: -0.3)),
-                if (d.description != null) ...[
-                  const SizedBox(height: 6),
-                  Text(d.description!, style: TextStyle(fontSize: 14, color: c.muted, height: 1.5)),
-                ],
-                const SizedBox(height: 16),
-                Row(children: [
-                  Text(rupees(d.price), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: c.ink)),
-                  if (d.onOffer) ...[
-                    const SizedBox(width: 8),
-                    Text(rupees(d.mrp), style: TextStyle(fontSize: 15, color: c.faint, decoration: TextDecoration.lineThrough)),
-                  ],
-                  const Spacer(),
-                  DishAddButton(dish: d),
-                ]),
-                const SizedBox(height: 14),
-                SlideToAddCartControl(
-                  isAvailable: d.orderable,
-                  alreadyInCart: qty > 0,
-                  fillGradient: Food.sunset,
-                  onSlideComplete: () async {
-                    final err = await ref.read(cartProvider.notifier).setListingQuantity(d.listingId, qty + 1);
-                    if (!ctx.mounted) return err == null;
-                    if (err != null) {
-                      showSnack(ctx, err, error: true);
-                      return false;
-                    }
-                    return true;
-                  },
-                ),
-              ]),
-            ),
-          ]),
-        );
-      }),
+      builder: (_) => _DishSheetBody(dish: d),
     );
+
+class _DishSheetBody extends ConsumerStatefulWidget {
+  final Dish dish;
+  const _DishSheetBody({required this.dish});
+
+  @override
+  ConsumerState<_DishSheetBody> createState() => _DishSheetBodyState();
+}
+
+class _DishSheetBodyState extends ConsumerState<_DishSheetBody> {
+  DishSize? _selectedSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.vr;
+    final d = widget.dish;
+    final sel = _selectedSize;
+    final double displayPrice = sel != null ? sel.price : (d.hasSizes ? d.startingPrice : d.price);
+    final double displayMrp = sel != null ? sel.mrp : d.mrp;
+    final int displayDiscount = sel != null ? sel.discountPercent : d.discountPercent;
+    final bool displayOffer = displayDiscount > 0 && displayMrp > displayPrice;
+    final int qty = ref.watch(cartProvider.select((s) {
+      final items = s.valueOrNull?.items ?? const [];
+      if (sel != null) {
+        return items.where((i) => i.shopProductId == d.listingId && i.variantId == sel.id).firstOrNull?.quantity ?? 0;
+      }
+      return items.where((i) => i.shopProductId == d.listingId).fold<int>(0, (a, i) => a + i.quantity);
+    }));
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+            child: AspectRatio(
+              aspectRatio: 16 / 10,
+              child: FoodImage(d.imageUrl, iconSize: 60, cacheWidth: 760, cacheHeight: 480),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                VegMark(d.foodType),
+                if (sel != null ? displayOffer : d.onOffer) ...[
+                  const SizedBox(width: 8),
+                  OfferTag('${sel == null && d.hasSizes ? 'UP TO ' : ''}$displayDiscount% OFF'),
+                ],
+              ]),
+              const SizedBox(height: 8),
+              Text(d.name, style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: c.ink, letterSpacing: -0.3)),
+              if (d.description != null) ...[
+                const SizedBox(height: 6),
+                Text(d.description!, style: TextStyle(fontSize: 14, color: c.muted, height: 1.5)),
+              ],
+              if (d.hasSizes) ...[
+                const SizedBox(height: 14),
+                Text('Select size', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: c.muted)),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final z in d.sizes)
+                      ChoiceChip(
+                        label: Text(z.available ? '${z.name} · ${rupees(z.price)}' : '${z.name} (Sold out)'),
+                        selected: sel?.id == z.id,
+                        onSelected: z.available ? (_) => setState(() => _selectedSize = z) : null,
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 16),
+              Row(children: [
+                Text(
+                  sel == null && d.hasSizes ? 'From ${rupees(displayPrice)}' : rupees(displayPrice),
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: c.ink),
+                ),
+                if (displayOffer) ...[
+                  const SizedBox(width: 8),
+                  Text(rupees(displayMrp), style: TextStyle(fontSize: 15, color: c.faint, decoration: TextDecoration.lineThrough)),
+                ],
+                const Spacer(),
+                DishAddButton(dish: d, selectedSize: sel),
+              ]),
+              const SizedBox(height: 14),
+              SlideToAddCartControl(
+                isAvailable: sel != null ? (d.orderable && sel.available) : d.orderable,
+                alreadyInCart: qty > 0,
+                fillGradient: Food.sunset,
+                onSlideComplete: () async {
+                  if (d.hasSizes && sel == null) {
+                    showSnack(context, 'Please choose a size first.', error: true);
+                    return false;
+                  }
+                  final err = await ref
+                      .read(cartProvider.notifier)
+                      .setListingQuantity(d.listingId, qty + 1, variantId: sel?.id);
+                  if (!mounted) return err == null;
+                  if (err != null) {
+                    showSnack(context, err, error: true);
+                    return false;
+                  }
+                  return true;
+                },
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}

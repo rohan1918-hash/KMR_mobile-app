@@ -159,6 +159,18 @@ class OrderDetailScreen extends ConsumerWidget {
                       Text('Sold by ${it.shopName}', style: TextStyle(fontSize: 11.5, color: c.muted)),
                       const SizedBox(height: 2),
                       Text('Qty ${it.quantity}  ·  ₹${_rupee.format(it.price.round())}', style: TextStyle(fontSize: 12, color: c.inkSoft)),
+                      if (it.variantName != null && it.variantName!.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(color: c.accentTile, borderRadius: BorderRadius.circular(6)),
+                          child: Text('Size: ${it.variantName}', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c.inkSoft)),
+                        ),
+                      ],
+                      if (it.note != null) ...[
+                        const SizedBox(height: 4),
+                        Text('Note: ${it.note}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.ink)),
+                      ],
                       if (o.status == 'DELIVERED') ...[
                         const SizedBox(height: 6),
                         _RateItem(item: it, onSaved: () => ref.invalidate(orderDetailProvider(orderId))),
@@ -205,7 +217,9 @@ class OrderDetailScreen extends ConsumerWidget {
   }
 
   Widget _priceBlock(BuildContext context, OrderDetail o) => Column(children: [
-        _row(context, 'Product fee', '₹${_rupee.format(o.subtotal.round())}'),
+        _row(context, 'Items total', '₹${_rupee.format(o.subtotal.round())}'),
+        if (o.foodGst > 0) _row(context, 'GST', '₹${_rupee.format(o.foodGst.round())}'),
+        if (o.packingCharge > 0) _row(context, 'Packaging charges', '₹${_rupee.format(o.packingCharge.round())}'),
         _row(context, 'Delivery fee', o.deliveryCharge == 0 ? 'FREE' : '₹${_rupee.format(o.deliveryCharge.round())}',
             valueColor: o.deliveryCharge == 0 ? Brand.success : null),
         if (o.discountAmount > 0)

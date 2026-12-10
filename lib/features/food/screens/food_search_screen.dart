@@ -66,13 +66,16 @@ class _FoodSearchScreenState extends ConsumerState<FoodSearchScreen> {
               decoration: InputDecoration(
                 hintText: 'Search dishes or restaurants',
                 prefixIcon: const Icon(Icons.search_rounded, color: Food.flame),
-                suffixIcon: _q.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear',
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () => _search(''),
-                      ),
+                suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _q,
+                  builder: (_, val, _) => val.text.isEmpty
+                      ? const SizedBox.shrink()
+                      : IconButton(
+                          tooltip: 'Clear',
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => _search(''),
+                        ),
+                ),
                 filled: true,
                 fillColor: c.card,
                 contentPadding: const EdgeInsets.symmetric(vertical: 14),
@@ -149,19 +152,36 @@ class _FoodSearchScreenState extends ConsumerState<FoodSearchScreen> {
               icon: Icons.search_off_rounded,
               title: 'Nothing for "$_query"',
               message: 'Try a dish like biryani or kebab, or a restaurant name.')
-          : ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-              if (res.restaurants.isNotEmpty) ...[
-                _heading(context, 'Restaurants'),
-                for (final x in res.restaurants) _RestaurantRow(restaurant: x, onTap: () => _openRestaurant(x.id)),
-              ],
-              if (res.dishes.isNotEmpty) ...[
-                _heading(context, 'Dishes'),
-                for (final d in res.dishes) ...[
-                  DishRow(dish: d, showRestaurant: true, onTap: () => _openRestaurant(d.restaurantId)),
-                  Divider(height: 1, indent: 16, endIndent: 16, color: c.line),
+          : CustomScrollView(
+              slivers: [
+                if (res.restaurants.isNotEmpty) ...[
+                  SliverToBoxAdapter(child: _heading(context, 'Restaurants')),
+                  SliverList.builder(
+                    addRepaintBoundaries: true,
+                    addAutomaticKeepAlives: false,
+                    itemCount: res.restaurants.length,
+                    itemBuilder: (_, i) {
+                      final x = res.restaurants[i];
+                      return _RestaurantRow(restaurant: x, onTap: () => _openRestaurant(x.id));
+                    },
+                  ),
                 ],
+                if (res.dishes.isNotEmpty) ...[
+                  SliverToBoxAdapter(child: _heading(context, 'Dishes')),
+                  SliverList.separated(
+                    addRepaintBoundaries: true,
+                    addAutomaticKeepAlives: false,
+                    itemCount: res.dishes.length,
+                    separatorBuilder: (_, _) => Divider(height: 1, indent: 16, endIndent: 16, color: c.line),
+                    itemBuilder: (_, i) {
+                      final d = res.dishes[i];
+                      return DishRow(dish: d, showRestaurant: true, onTap: () => _openRestaurant(d.restaurantId));
+                    },
+                  ),
+                ],
+                const SliverToBoxAdapter(child: SizedBox(height: 24)),
               ],
-            ]),
+            ),
     );
   }
 
@@ -181,15 +201,16 @@ class _RestaurantRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.vr;
     final r = restaurant;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: SizedBox(width: 64, height: 64, child: RestaurantCover(r, initialSize: 28)),
-          ),
+    return RepaintBoundary(
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: SizedBox(width: 64, height: 64, child: RestaurantCover(r, initialSize: 28, cacheWidth: 160)),
+            ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -209,6 +230,7 @@ class _RestaurantRow extends StatelessWidget {
           ),
           if (r.bestDiscount > 0) OfferTag('${r.bestDiscount}% OFF', fontSize: 10.5),
         ]),
+        ),
       ),
     );
   }

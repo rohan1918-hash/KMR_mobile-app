@@ -82,6 +82,8 @@ class FoodHomeScreen extends ConsumerWidget {
     Widget list(List<Restaurant> rs) => SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
           sliver: SliverList.separated(
+            addRepaintBoundaries: true,
+            addAutomaticKeepAlives: false,
             itemCount: rs.length,
             separatorBuilder: (_, _) => const SizedBox(height: 18),
             itemBuilder: (_, i) => RestaurantCard(restaurant: rs[i], onTap: () => _openRestaurant(context, rs[i].id)),
@@ -98,11 +100,20 @@ class FoodHomeScreen extends ConsumerWidget {
     if (!filter.any) return [title(h.restaurants.length), list(h.restaurants)];
     final filtered = ref.watch(filteredRestaurantsProvider(filter));
     return filtered.when(
-      loading: () => [
-        const SliverToBoxAdapter(
-          child: Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: Food.flame))),
-        ),
-      ],
+      loading: () {
+        // Keep matching already-loaded restaurants visible immediately while server refreshes
+        // so category / filter switches never flash a blank spinner.
+        final instant = h.restaurants.where((r) {
+          if (filter.categoryId != null && !r.categoryIds.contains(filter.categoryId)) return false;
+          if (filter.veg && !r.pureVeg) return false;
+          if (filter.offers && r.offerCount <= 0 && r.bestDiscount <= 0) return false;
+          return true;
+        }).toList();
+        return [
+          const SliverToBoxAdapter(child: LinearProgressIndicator(minHeight: 2, color: Food.flame, backgroundColor: Colors.transparent)),
+          if (instant.isNotEmpty) ...[title(instant.length), list(instant)],
+        ];
+      },
       error: (e, _) => [SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(24), child: Text(apiMessage(e))))],
       data: (rs) => rs.isEmpty
           ? [
@@ -176,9 +187,7 @@ class _FoodHeader extends ConsumerWidget {
               Row(children: [
                 const VrLogo(height: 28, onDark: true),
                 const Spacer(),
-                LiquidGlassSurface(
-                  capsule: true,
-                  darkOverlay: true,
+                _FrostedNightPill(
                   child: IconButton(
                     tooltip: 'Notifications',
                     constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
@@ -201,9 +210,7 @@ class _FoodHeader extends ConsumerWidget {
               InkWell(
                 borderRadius: BorderRadius.circular(999),
                 onTap: signedIn ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddressListScreen())) : null,
-                child: LiquidGlassSurface(
-                  capsule: true,
-                  darkOverlay: true,
+                child: _FrostedNightPill(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     const Icon(Icons.location_on_rounded, size: 15, color: Brand.saffronLight),
@@ -261,6 +268,23 @@ class _FoodHeader extends ConsumerWidget {
       ]),
     );
   }
+}
+
+class _FrostedNightPill extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+  const _FrostedNightPill({required this.child, this.padding});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.13),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.24), width: 0.85),
+        ),
+        child: child,
+      );
 }
 
 class _Cravings extends ConsumerWidget {
