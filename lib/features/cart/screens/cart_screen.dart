@@ -146,7 +146,6 @@ class _ShopHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = delivery;
     final parts = <String>[
-      if (d != null) d.deliveryCharge == 0 ? 'Free delivery' : 'Delivery ₹${_rupee.format(d.deliveryCharge.round())}',
       if (d?.distanceKm != null) '${d!.distanceKm!.toStringAsFixed(1)} km',
       if (d != null) 'packs in ~${d.prepMinutes} min',
     ];
@@ -445,7 +444,7 @@ class _PriceBreakdown extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          // Rows add up to the total: price (MRP) − discount + delivery.
+          // The cart shows item pricing only; delivery is added at checkout.
           // Promo codes are applied at checkout.
           _PriceRow(
               label: 'Price (${cart.totalItems} ${cart.totalItems == 1 ? 'item' : 'items'})',
@@ -456,17 +455,10 @@ class _PriceBreakdown extends StatelessWidget {
               value: '− ₹${_rupee.format(cart.totalSavings.round())}',
               valueColor: AppColors.success,
             ),
-          _PriceRow(
-            label: 'Delivery fee',
-            value: cart.deliveryCharge == 0
-                ? 'FREE'
-                : '₹${_rupee.format(cart.deliveryCharge.round())}',
-            valueColor: cart.deliveryCharge == 0 ? AppColors.success : null,
-          ),
           const Divider(height: 14),
           _PriceRow(
             label: 'Total Amount',
-            value: '₹${_rupee.format(cart.totalAmount.round())}',
+            value: '₹${_rupee.format(cart.subtotal.round())}',
             bold: true,
             fontSize: 16,
           ),

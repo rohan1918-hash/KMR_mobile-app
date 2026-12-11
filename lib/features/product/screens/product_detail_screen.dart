@@ -191,7 +191,17 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     setState(() => _addingToCart = true);
     try {
       final seller = detail.allSellers[_sellerIndex];
-      await ref.read(cartProvider.notifier).addToCart(seller.shopProductId);
+      final cartNotifier = ref.read(cartProvider.notifier);
+      await cartNotifier.refresh();
+      final cart = ref.read(cartProvider).valueOrNull;
+      if (cart == null) {
+        throw Exception("Couldn't check your cart. Please try again.");
+      }
+      final alreadyInCart = cart.items.any((item) => item.shopProductId == seller.shopProductId);
+      if (!alreadyInCart) {
+        final error = await cartNotifier.setListingQuantity(seller.shopProductId, 1);
+        if (error != null) throw Exception(error);
+      }
       if (mounted) context.push('/cart');
     } catch (e) {
       if (mounted) {
