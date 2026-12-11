@@ -9,7 +9,10 @@ import '../../../core/widgets/brand_widgets.dart';
 import '../../../core/widgets/vr_modals.dart';
 import '../../../core/widgets/vr_responsive.dart';
 import '../../../core/widgets/vr_skeletons.dart';
+import '../../checkout/models/coupon_models.dart';
+import '../../checkout/providers/coupon_provider.dart';
 import '../../checkout/screens/checkout_screen.dart';
+import '../../checkout/widgets/coupon_widgets.dart';
 import '../../home/screens/home_screen.dart';
 import '../models/cart_model.dart';
 import '../providers/cart_provider.dart';
@@ -49,6 +52,10 @@ class CartScreen extends ConsumerWidget {
           if (all.items.isEmpty) return const _EmptyCart();
           final orderGroup = selectedCartGroup(all, ref.watch(cartGroupKeyProvider));
           final cart = all.only(orderGroup);
+          ref.read(appliedCouponProvider.notifier).syncForSubtotal(cart.subtotal);
+          final couponState = ref.watch(appliedCouponProvider);
+          final coupon = couponState.activeResult;
+          final cartShopIds = <int>{for (final i in cart.items) ?i.shopId};
 
           return RefreshIndicator(
             color: c.accent,
@@ -84,11 +91,18 @@ class CartScreen extends ConsumerWidget {
                             ),
                           const SizedBox(height: 10),
                         ],
+                        DiscountAndCouponCard(
+                          subtotal: cart.subtotal,
+                          itemSavings: cart.totalSavings,
+                          cartShopIds: cartShopIds,
+                          showSavingsSummary: true,
+                          wrapInCard: true,
+                        ),
                       ],
                     ),
                   ),
                 ),
-                _PriceBreakdown(cart: cart, orderingFrom: orderGroup?.name),
+                _PriceBreakdown(cart: cart, orderingFrom: orderGroup?.name, coupon: coupon),
               ],
             ),
           );
@@ -435,12 +449,17 @@ class _NoteDialogState extends State<_NoteDialog> {
 class _PriceBreakdown extends StatelessWidget {
   final CartData cart;
   final String? orderingFrom;
-  const _PriceBreakdown({required this.cart, this.orderingFrom});
+  final CouponResult? coupon;
+  const _PriceBreakdown({required this.cart, this.orderingFrom, this.coupon});
 
   @override
   Widget build(BuildContext context) {
     final c = context.vr;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final couponDiscount = (coupon != null && coupon!.valid) ? coupon!.discount : 0.0;
+    final totalPayable = (cart.totalAmount - couponDiscount).clamp(0, double.infinity).toDouble();
+    final totalSaved = cart.totalSavings + couponDiscount;
+
     return Padding(
       padding: EdgeInsets.fromLTRB(12, 4, 12, bottomInset > 0 ? bottomInset + 6 : 12),
       child: VrConstrained(
@@ -463,6 +482,12 @@ class _PriceBreakdown extends StatelessWidget {
               value: '− ₹${_rupee.format(cart.totalSavings.round())}',
               valueColor: Brand.success,
             ),
+          if (couponDiscount > 0 && coupon != null)
+            _PriceRow(
+              label: 'Coupon (${coupon!.code})',
+              value: '− ₹${_rupee.format(couponDiscount.round())}',
+              valueColor: Brand.success,
+            ),
           if (cart.foodGst > 0)
             _PriceRow(label: 'GST', value: '₹${_rupee.format(cart.foodGst.round())}'),
           if (cart.packingCharges > 0)
@@ -475,18 +500,18 @@ class _PriceBreakdown extends StatelessWidget {
           const Divider(height: 16),
           _PriceRow(
             label: 'Total Amount',
-            value: '₹${_rupee.format(cart.totalAmount.round())}',
+            value: '₹${_rupee.format(totalPayable.round())}',
             bold: true,
             fontSize: 16.5,
           ),
-          if (cart.totalSavings > 0) ...[
+          if (totalSaved > 0) ...[
             const SizedBox(height: 8),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               decoration: BoxDecoration(color: c.successBg, borderRadius: BorderRadius.circular(10)),
               child: Text(
-                'You will save ₹${_rupee.format(cart.totalSavings.round())} on this order',
+                'You will save ₹${_rupee.format(totalSaved.round())} on this order',
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 12, color: Brand.success, fontWeight: FontWeight.w600),
               ),
@@ -497,8 +522,8 @@ class _PriceBreakdown extends StatelessWidget {
             label: cart.closedShops.isNotEmpty
                 ? 'Remove items from closed shops'
                 : orderingFrom != null
-                    ? 'Order from $orderingFrom · ₹${_rupee.format(cart.totalAmount.round())}'
-                    : 'Proceed to checkout · ₹${_rupee.format(cart.totalAmount.round())}',
+                    ? 'Order from $orderingFrom · ₹${_rupee.format(totalPayable.round())}'
+                    : 'Proceed to checkout · ₹${_rupee.format(totalPayable.round())}',
             trailingIcon: cart.closedShops.isEmpty ? Icons.arrow_forward_rounded : null,
             onPressed: cart.closedShops.isEmpty
                 ? () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CheckoutScreen()))

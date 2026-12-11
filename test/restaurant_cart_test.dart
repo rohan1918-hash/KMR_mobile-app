@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kmr_marketplace/features/cart/screens/cart_screen.dart';
+import 'package:kmr_marketplace/features/checkout/screens/checkout_screen.dart';
 import 'package:kmr_marketplace/features/food/screens/restaurant_screen.dart';
 
 import 'support/fake_app.dart';
@@ -184,5 +186,79 @@ void main() {
     await t.tap(find.text('Save'));
     await settle(t, rounds: 4);
     expect(server.sent['PUT /api/cart/2/note'], {'note': 'extra butter'});
+  });
+
+  testWidgets('cart discount section applies seller coupon, updates totals, and remembers it into checkout', (t) async {
+    final server = await setUpApp(t, overrides: {
+      '/api/cart': _cart,
+      '/api/coupons': [
+        {
+          'code': 'ZEROMILES75',
+          'description': 'Flat ₹75 off from Zeromiles',
+          'type': 'FLAT',
+          'value': 75,
+          'minCartValue': 300,
+          'shopId': 36,
+          'shopName': 'Zeromiles',
+        },
+      ],
+      '/api/coupons/apply': {'valid': true, 'code': 'ZEROMILES75', 'discount': 75, 'message': 'Coupon applied'},
+    });
+    await t.pumpWidget(app(const CartScreen()));
+    await settle(t);
+
+    final discountHeading = find.text('Discounts & Coupons');
+    await t.scrollUntilVisible(discountHeading, 250, scrollable: find.byType(Scrollable).first);
+    await t.pump();
+    expect(discountHeading, findsOneWidget);
+
+    final quickChip = find.text('ZEROMILES75 · ₹75 OFF');
+    await t.scrollUntilVisible(quickChip, 150, scrollable: find.byType(Scrollable).first);
+    await t.tap(quickChip);
+    await settle(t, rounds: 6);
+
+    expect(server.sent['POST /api/coupons/apply'], {'code': 'ZEROMILES75', 'cartTotal': 500.0});
+    expect(find.text("'ZEROMILES75' applied"), findsOneWidget);
+    expect(find.text('Coupon (ZEROMILES75)'), findsNWidgets(2)); // in Discounts card and Price details
+    expect(find.textContaining('Order from Zeromiles · ₹512'), findsOneWidget, reason: '587 - 75 coupon discount');
+
+    // Open Checkout: the applied coupon stays remembered & applied automatically.
+    await t.tap(find.textContaining('Order from Zeromiles · ₹512'));
+    await settle(t, rounds: 6);
+    expect(find.byType(CheckoutScreen), findsOneWidget);
+    final checkoutScrollable = find.descendant(of: find.byType(CheckoutScreen), matching: find.byType(Scrollable)).first;
+    await t.scrollUntilVisible(find.text('Promo code ZEROMILES75'), 250, scrollable: checkoutScrollable);
+    expect(find.text('Promo code ZEROMILES75'), findsOneWidget);
+  });
+
+  testWidgets('remembered coupon persists across app launch and is sent on checkout placeOrder', (t) async {
+    final server = await setUpApp(t, overrides: {
+      '/api/cart': _cart,
+      '/api/coupons/apply': {'valid': true, 'code': 'SELLER50', 'discount': 50, 'message': 'Applied'},
+      '/api/orders': {
+        'checkoutRef': 'CHK1',
+        'orderId': 901,
+        'orderNumber': 'VR901',
+        'paymentMethod': 'COD',
+        'paymentStatus': 'PENDING',
+        'amountPayable': 537,
+        'orders': [],
+      },
+    });
+    await t.runAsync(() async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('remembered_coupon_code', 'SELLER50');
+    });
+    await t.pumpWidget(app(const CartScreen()));
+    await settle(t, rounds: 8);
+
+    expect(server.sent['POST /api/coupons/apply'], {'code': 'SELLER50', 'cartTotal': 500.0});
+    expect(find.textContaining('Order from Zeromiles · ₹537'), findsOneWidget, reason: '587 - 50 coupon discount');
+
+    await t.tap(find.textContaining('Order from Zeromiles · ₹537'));
+    await settle(t);
+    await t.tap(find.text('Place order'));
+    await settle(t);
+    expect((server.sent['POST /api/orders'] as Map?)?['couponCode'], 'SELLER50');
   });
 }

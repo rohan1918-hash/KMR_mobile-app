@@ -21,7 +21,7 @@ class VrConstrained extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget content = ConstrainedBox(constraints: BoxConstraints(maxWidth: maxWidth), child: child);
     if (padding != null) content = Padding(padding: padding!, child: content);
-    return Center(child: content);
+    return Center(heightFactor: 1.0, child: content);
   }
 }
 

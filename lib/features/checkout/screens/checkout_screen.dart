@@ -17,9 +17,10 @@ import '../../cart/providers/cart_provider.dart';
 import '../../legal/screens/legal_center_screen.dart';
 import '../../orders/models/order_model.dart';
 import '../../orders/providers/orders_provider.dart';
-import '../models/coupon_models.dart';
+import '../providers/coupon_provider.dart';
 import '../services/checkout_service.dart';
 import '../services/payment_flow.dart';
+import '../widgets/coupon_widgets.dart';
 import 'order_confirmation_screen.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
@@ -33,14 +34,10 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   AddressModel? _address;
   String _method = 'COD'; // COD | ONLINE (online only when the server turns it on)
   bool _placing = false;
-  final _couponCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
-  CouponResult? _appliedCoupon;
-  bool _applyingCoupon = false;
 
   @override
   void dispose() {
-    _couponCtrl.dispose();
     _noteCtrl.dispose();
     super.dispose();
   }
@@ -49,8 +46,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     if (_address != null && list.any((a) => a.id == _address!.id)) return;
     _address = list.isEmpty ? null : list.firstWhere((a) => a.isDefault, orElse: () => list.first);
   }
-
-  double get _discount => (_appliedCoupon != null && _appliedCoupon!.valid) ? _appliedCoupon!.discount : 0;
 
   String _error(Object e) {
     if (e is DioException && e.response?.data is Map) {
@@ -87,7 +82,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       final result = await CheckoutService.placeOrder(
         addressId: _address!.id,
         paymentMethod: _method,
-        couponCode: (_appliedCoupon != null && _appliedCoupon!.valid) ? _appliedCoupon!.code : null,
+        couponCode: ref.read(appliedCouponProvider).activeCode,
         note: _noteCtrl.text,
         shopIds: group?.shopIds,
       );
@@ -169,79 +164,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     );
   }
 
-  Future<void> _applyCoupon(double cartTotal) async {
-    final code = _couponCtrl.text.trim();
-    if (code.isEmpty) return;
-    FocusScope.of(context).unfocus();
-    setState(() => _applyingCoupon = true);
-    try {
-      final res = await CheckoutService.previewCoupon(code, cartTotal);
-      setState(() {
-        _applyingCoupon = false;
-        _appliedCoupon = res;
-      });
-      if (!res.valid && mounted) showSnack(context, res.message, error: true);
-    } catch (_) {
-      setState(() => _applyingCoupon = false);
-      if (mounted) showSnack(context, "Couldn't apply the coupon. Try again.", error: true);
-    }
-  }
-
-  Future<void> _showOffers(double cartTotal) async {
-    List<AvailableCoupon> offers;
-    try {
-      offers = await CheckoutService.availableCoupons();
-    } catch (_) {
-      if (mounted) showSnack(context, "Couldn't load offers.", error: true);
-      return;
-    }
-    if (!mounted) return;
-    await showVrModalSheet<void>(
-      context: context,
-      title: 'Available offers',
-      builder: (ctx) {
-        final c = ctx.vr;
-        return SafeArea(
-          top: false,
-          child: offers.isEmpty
-              ? const Padding(padding: EdgeInsets.all(28), child: EmptyState(icon: Icons.local_offer_outlined, title: 'No offers available right now'))
-              : ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 20), children: [
-                  for (final o in offers)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: c.accentSoft,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: c.accentLine),
-                      ),
-                      child: Row(children: [
-                        Icon(Icons.local_offer_rounded, color: c.accentDeep),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(o.code, style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.6, color: c.ink)),
-                            if (o.description != null) Text(o.description!, style: TextStyle(fontSize: 12.5, color: c.muted)),
-                            if (o.minCartValue > 0)
-                              Text('On orders above ${rupees(o.minCartValue)}', style: TextStyle(fontSize: 11.5, color: c.faint)),
-                          ]),
-                        ),
-                        TextButton(
-                          onPressed: () {
-                            Navigator.pop(ctx);
-                            _couponCtrl.text = o.code;
-                            _applyCoupon(cartTotal);
-                          },
-                          child: const Text('Apply'),
-                        ),
-                      ]),
-                    ),
-                ]),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = context.vr;
@@ -253,13 +175,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final shopIds = group?.shopIds.join(',') ?? '';
     final baseCart = allCart?.only(group);
     final quote = _address == null ? null : ref.watch(cartQuoteProvider((_address!.id, shopIds))).valueOrNull;
-    final cart = quote ?? baseCart;
+    final cart = (quote != null && group != null) ? quote.only(group) : (quote ?? baseCart);
     final cfg = ref.watch(appConfigProvider).valueOrNull;
 
     final empty = cart == null || cart.items.isEmpty;
     final subtotal = cart?.subtotal ?? 0;
+    ref.read(appliedCouponProvider.notifier).syncForSubtotal(subtotal);
     final delivery = cart?.deliveryCharge ?? 0;
-    final payable = ((cart?.totalAmount ?? 0) - _discount).clamp(0, double.infinity).toDouble();
+    final couponState = ref.watch(appliedCouponProvider);
+    final discount = couponState.discount;
+    final payable = ((cart?.totalAmount ?? 0) - discount).clamp(0, double.infinity).toDouble();
     final codAllowed = cfg == null || (cfg.codEnabled && payable <= cfg.codMaxAmount);
     final onlineAllowed = cfg?.onlinePaymentsEnabled == true;
     if (!onlineAllowed) _method = 'COD';
@@ -349,7 +274,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   ]),
                 ),
                 const SizedBox(height: 12),
-                _Section(title: 'Offers', icon: Icons.local_offer_outlined, child: _couponBlock(subtotal)),
+                _Section(
+                  title: 'Discounts & Coupons',
+                  icon: Icons.local_offer_outlined,
+                  child: DiscountAndCouponCard(
+                    subtotal: subtotal,
+                    itemSavings: cart.totalSavings,
+                    cartShopIds: {for (final i in cart.items) ?i.shopId},
+                    showSavingsSummary: false,
+                    wrapInCard: false,
+                  ),
+                ),
                 const SizedBox(height: 12),
                 _Section(
                   title: 'Note for the shop (optional)',
@@ -433,13 +368,14 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         _row('Delivery · ${d.shopName}${d.distanceKm != null ? ' (${d.distanceKm!.toStringAsFixed(1)} km)' : ''}', d.deliveryCharge)
                     else
                       _row('Delivery fee', delivery, valueLabel: delivery == 0 ? 'FREE' : null, color: delivery == 0 ? Brand.success : null),
-                    if (_discount > 0) _row('Promo code ${_appliedCoupon!.code}', -_discount, color: Brand.success),
+                    if (discount > 0 && couponState.activeCode != null)
+                      _row('Promo code ${couponState.activeCode}', -discount, color: Brand.success),
                     const Divider(height: 22),
                     _row('To pay', payable, bold: true),
-                    if (cart.totalSavings + _discount > 0)
+                    if (cart.totalSavings + discount > 0)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
-                        child: Text('You save ₹${(cart.totalSavings + _discount).round()} on this order',
+                        child: Text('You save ₹${(cart.totalSavings + discount).round()} on this order',
                             style: const TextStyle(fontSize: 12, color: Brand.success, fontWeight: FontWeight.w600)),
                       ),
                   ]),
@@ -493,54 +429,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               ),
             ),
     );
-  }
-
-  Widget _couponBlock(double cartTotal) {
-    final c = context.vr;
-    if (_appliedCoupon != null && _appliedCoupon!.valid) {
-      return Row(children: [
-        const Icon(Icons.verified_rounded, color: Brand.success, size: 22),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text("'${_appliedCoupon!.code}' applied", style: const TextStyle(fontWeight: FontWeight.w700, color: Brand.success)),
-            Text('You save ${rupees(_discount)}', style: TextStyle(fontSize: 12.5, color: c.muted)),
-          ]),
-        ),
-        TextButton(
-          onPressed: () => setState(() {
-            _appliedCoupon = null;
-            _couponCtrl.clear();
-          }),
-          child: const Text('Remove'),
-        ),
-      ]);
-    }
-    return Column(children: [
-      Row(children: [
-        Expanded(
-          child: TextField(
-            controller: _couponCtrl,
-            textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(hintText: 'Enter coupon code', isDense: true),
-          ),
-        ),
-        const SizedBox(width: 10),
-        OutlinedButton(
-          onPressed: _applyingCoupon ? null : () => _applyCoupon(cartTotal),
-          child: _applyingCoupon ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Apply'),
-        ),
-      ]),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          style: TextButton.styleFrom(padding: EdgeInsets.zero),
-          onPressed: () => _showOffers(cartTotal),
-          icon: const Icon(Icons.local_offer_outlined, size: 16),
-          label: const Text('View available offers'),
-        ),
-      ),
-    ]);
   }
 
   Widget _addressBlock(AddressModel a) {

@@ -27,6 +27,9 @@ class AvailableCoupon {
   final String type; // FLAT | PERCENT
   final double value;
   final double minCartValue;
+  final double? maxDiscount;
+  final int? shopId;
+  final String? shopName;
 
   const AvailableCoupon({
     required this.code,
@@ -34,7 +37,19 @@ class AvailableCoupon {
     required this.type,
     required this.value,
     required this.minCartValue,
+    this.maxDiscount,
+    this.shopId,
+    this.shopName,
   });
+
+  /// Compact badge label for offer chips (e.g. "20% OFF" or "₹100 OFF").
+  String get benefitLabel {
+    final v = value.truncateToDouble() == value ? value.toInt().toString() : value.toStringAsFixed(0);
+    if (type.toUpperCase() == 'PERCENT') {
+      return '$v% OFF';
+    }
+    return '₹$v OFF';
+  }
 
   factory AvailableCoupon.fromJson(Map<String, dynamic> j) => AvailableCoupon(
         code: j['code'] as String,
@@ -42,5 +57,8 @@ class AvailableCoupon {
         type: j['type'] as String? ?? 'FLAT',
         value: (j['value'] as num? ?? 0).toDouble(),
         minCartValue: (j['minCartValue'] as num? ?? 0).toDouble(),
+        maxDiscount: (j['maxDiscount'] as num?)?.toDouble(),
+        shopId: (j['shopId'] as num?)?.toInt(),
+        shopName: j['shopName'] as String?,
       );
 }
