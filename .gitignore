@@ -62,3 +62,5 @@ rush-valley-*.json
 # Design-review screenshots (test/ui_audit_test.dart)
 test/ui_audit/
 
+release/*.apk
+release/*.aab
