@@ -79,10 +79,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     try {
       final all = ref.read(cartProvider).valueOrNull;
       final group = all == null ? null : selectedCartGroup(all, ref.read(cartGroupKeyProvider));
+      final couponState = ref.read(appliedCouponProvider);
       final result = await CheckoutService.placeOrder(
         addressId: _address!.id,
         paymentMethod: _method,
-        couponCode: ref.read(appliedCouponProvider).activeCode,
+        couponCode: couponState.activeCodes.length == 1 ? couponState.activeCodes.first : null,
+        couponCodes: couponState.activeCodes.length > 1 ? couponState.activeCodes : null,
         note: _noteCtrl.text,
         shopIds: group?.shopIds,
       );
@@ -368,7 +370,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         _row('Delivery · ${d.shopName}${d.distanceKm != null ? ' (${d.distanceKm!.toStringAsFixed(1)} km)' : ''}', d.deliveryCharge)
                     else
                       _row('Delivery fee', delivery, valueLabel: delivery == 0 ? 'FREE' : null, color: delivery == 0 ? Brand.success : null),
-                    if (discount > 0 && couponState.activeCode != null)
+                    if (discount > 0 && couponState.appliedLines.length > 1)
+                      for (final line in couponState.appliedLines)
+                        _row(
+                          line.shopName != null && line.shopName!.isNotEmpty
+                              ? 'Promo ${line.code} (${line.shopName})'
+                              : 'Promo code ${line.code}',
+                          -line.discount,
+                          color: Brand.success,
+                        )
+                    else if (discount > 0 && couponState.activeCode != null)
                       _row('Promo code ${couponState.activeCode}', -discount, color: Brand.success),
                     const Divider(height: 22),
                     _row('To pay', payable, bold: true),

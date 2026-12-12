@@ -261,4 +261,64 @@ void main() {
     await settle(t);
     expect((server.sent['POST /api/orders'] as Map?)?['couponCode'], 'SELLER50');
   });
+
+  testWidgets('multi-seller coupon preview sends multiple codes and displays per-seller breakdown', (t) async {
+    final server = await setUpApp(t, overrides: {
+      '/api/cart': {
+        'items': [
+          _item(10, 'Red Label Tea', 10, 'Red Label Store', 500, 1),
+          _item(11, 'Artisan Loaf', 20, 'Kashmir Bakery', 300, 1),
+        ],
+        'deliveries': [
+          {'shopId': 10, 'shopName': 'Red Label Store', 'open': true, 'itemsTotal': 500, 'deliveryCharge': 20, 'prepMinutes': 15, 'restaurant': false},
+          {'shopId': 20, 'shopName': 'Kashmir Bakery', 'open': true, 'itemsTotal': 300, 'deliveryCharge': 20, 'prepMinutes': 15, 'restaurant': false},
+        ],
+        'totalItems': 2,
+        'subtotal': 800,
+        'productFee': 800,
+        'gst': 0,
+        'totalSavings': 0,
+        'deliveryCharge': 40,
+        'totalAmount': 840,
+        'deliverable': true,
+      },
+      '/api/coupons': [
+        {'code': 'RED20', 'description': '20% off Red Label Store', 'type': 'PERCENT', 'value': 20, 'minCartValue': 299, 'maxDiscount': 100, 'shopId': 10, 'shopName': 'Red Label Store'},
+        {'code': 'BAKE50', 'description': 'Flat ₹50 off Bakery', 'type': 'FLAT', 'value': 50, 'minCartValue': 200, 'shopId': 20, 'shopName': 'Kashmir Bakery'},
+      ],
+      '/api/coupons/apply': {
+        'valid': true,
+        'code': 'RED20, BAKE50',
+        'discount': 150,
+        'message': 'Saved ₹150 across 2 seller coupons',
+        'applied': [
+          {'code': 'RED20', 'shopId': 10, 'shopName': 'Red Label Store', 'eligibleAmount': 500, 'discount': 100, 'freeDelivery': false, 'message': 'Saved ₹100'},
+          {'code': 'BAKE50', 'shopId': 20, 'shopName': 'Kashmir Bakery', 'eligibleAmount': 300, 'discount': 50, 'freeDelivery': false, 'message': 'Saved ₹50'},
+        ],
+      },
+    });
+    await t.pumpWidget(app(const CartScreen()));
+    await settle(t);
+
+    final discountHeading = find.text('Discounts & Coupons');
+    await t.scrollUntilVisible(discountHeading, 250, scrollable: find.byType(Scrollable).first);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -180));
+    await settle(t);
+
+    final chipA = find.text('RED20 · 20% OFF');
+    await t.ensureVisible(chipA);
+    await t.pump();
+    await t.tap(chipA);
+    await settle(t, rounds: 6);
+
+    expect(find.text("'RED20' applied"), findsOneWidget);
+    expect(find.text("'BAKE50' applied"), findsOneWidget);
+    expect(find.textContaining('Proceed to checkout · ₹690'), findsOneWidget, reason: '840 - 150 total coupon discount');
+
+    await t.tap(find.textContaining('Proceed to checkout · ₹690'));
+    await settle(t);
+    await t.tap(find.text('Place order'));
+    await settle(t);
+    expect((server.sent['POST /api/orders'] as Map?)?['couponCodes'], ['RED20', 'BAKE50']);
+  });
 }

@@ -22,6 +22,12 @@ class CheckoutService {
     return CouponResult.fromJson(res.data as Map<String, dynamic>);
   }
 
+  static Future<CouponResult> previewCoupons(List<String> codes, double cartTotal) async {
+    if (codes.length == 1) return previewCoupon(codes.first, cartTotal);
+    final res = await ApiClient.dio.post('${ApiConstants.coupons}/apply', data: {'codes': codes, 'cartTotal': cartTotal});
+    return CouponResult.fromJson(res.data as Map<String, dynamic>);
+  }
+
   static Future<List<AvailableCoupon>> availableCoupons() async {
     final res = await ApiClient.dio.get(ApiConstants.coupons);
     return (res.data as List).map((e) => AvailableCoupon.fromJson(e as Map<String, dynamic>)).toList();
@@ -32,15 +38,19 @@ class CheckoutService {
     required int addressId,
     required String paymentMethod, // COD | ONLINE
     String? couponCode,
+    List<String>? couponCodes,
     String? note,
     /// Just this part of the cart (one restaurant, or the shops); null = all of it.
     List<int>? shopIds,
   }) async {
+    final normalizedCodes = couponCodes?.where((c) => c.trim().isNotEmpty).map((c) => c.trim().toUpperCase()).toList() ?? const [];
+    final singleCode = couponCode ?? (normalizedCodes.length == 1 ? normalizedCodes.first : null);
     final res = await ApiClient.dio.post(ApiConstants.orders, data: {
       if (shopIds != null) 'shopIds': shopIds,
       'addressId': addressId,
       'paymentMethod': paymentMethod,
-      if (couponCode != null && couponCode.isNotEmpty) 'couponCode': couponCode,
+      if (singleCode != null && singleCode.isNotEmpty) 'couponCode': singleCode,
+      if (normalizedCodes.length > 1) 'couponCodes': normalizedCodes,
       if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
     });
     return PlaceOrderResult.fromJson(res.data as Map<String, dynamic>);

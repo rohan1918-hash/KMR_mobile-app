@@ -19,7 +19,7 @@ final availableCouponsProvider = FutureProvider.autoDispose<List<AvailableCoupon
 });
 
 class AppliedCouponState {
-  final String? rememberedCode;
+  final List<String> rememberedCodes;
   final CouponResult? result;
   final double? evaluatedSubtotal;
   final bool loading;
@@ -27,7 +27,7 @@ class AppliedCouponState {
   final String? lastError;
 
   const AppliedCouponState({
-    this.rememberedCode,
+    this.rememberedCodes = const [],
     this.result,
     this.evaluatedSubtotal,
     this.loading = false,
@@ -35,13 +35,33 @@ class AppliedCouponState {
     this.lastError,
   });
 
+  String? get rememberedCode => rememberedCodes.isEmpty ? null : rememberedCodes.first;
   CouponResult? get activeResult => (result != null && result!.valid) ? result : null;
-  String? get activeCode => activeResult?.code;
+  List<String> get activeCodes => activeResult?.appliedCodes ?? const [];
+  String? get activeCode => activeCodes.isEmpty ? null : activeCodes.join(', ');
+  List<AppliedCouponLine> get appliedLines {
+    final res = activeResult;
+    if (res == null) return const [];
+    if (res.applied.isNotEmpty) return res.applied;
+    if (res.code.isEmpty) return const [];
+    return [
+      AppliedCouponLine(
+        code: res.code,
+        shopId: res.shopId,
+        shopName: res.shopName,
+        eligibleAmount: res.eligibleAmount,
+        discount: res.discount,
+        freeDelivery: res.freeDelivery,
+        message: res.message,
+      ),
+    ];
+  }
+
   double get discount => activeResult?.discount ?? 0;
 
   AppliedCouponState copyWith({
-    String? rememberedCode,
-    bool clearRememberedCode = false,
+    List<String>? rememberedCodes,
+    bool clearRememberedCodes = false,
     CouponResult? result,
     bool clearResult = false,
     double? evaluatedSubtotal,
@@ -52,7 +72,7 @@ class AppliedCouponState {
     bool clearError = false,
   }) =>
       AppliedCouponState(
-        rememberedCode: clearRememberedCode ? null : (rememberedCode ?? this.rememberedCode),
+        rememberedCodes: clearRememberedCodes ? const [] : (rememberedCodes ?? this.rememberedCodes),
         result: clearResult ? null : (result ?? this.result),
         evaluatedSubtotal: clearEvaluatedSubtotal ? null : (evaluatedSubtotal ?? this.evaluatedSubtotal),
         loading: loading ?? this.loading,
@@ -64,15 +84,16 @@ class AppliedCouponState {
 final appliedCouponProvider =
     NotifierProvider<AppliedCouponNotifier, AppliedCouponState>(AppliedCouponNotifier.new);
 
-/// Remembers a customer/seller coupon across Cart, Checkout, and app restarts,
-/// and automatically applies whatever discount the server computes for the current basket.
+/// Remembers customer & multi-seller coupons across Cart, Checkout, and app restarts,
+/// isolating discounts cleanly per seller and keeping server-validated amounts synced.
 class AppliedCouponNotifier extends Notifier<AppliedCouponState> {
   static const _prefsKey = 'remembered_coupon_code';
+  static const _prefsListKey = 'remembered_coupon_codes';
   bool _hydrating = false;
   bool _syncing = false;
   bool _disposed = false;
   double? _pendingSyncSubtotal;
-  String? _requestedCode;
+  String? _requestedKey;
   double? _requestedSubtotal;
 
   @override
@@ -89,57 +110,63 @@ class AppliedCouponNotifier extends Notifier<AppliedCouponState> {
   Future<void> _hydrate() async {
     if (_disposed || _hydrating || state.hydrated) return;
     _hydrating = true;
-    String? saved;
+    List<String> saved = const [];
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_prefsKey)?.trim().toUpperCase();
-      if (raw != null && raw.isNotEmpty) saved = raw;
+      final list = prefs.getStringList(_prefsListKey);
+      if (list != null && list.isNotEmpty) {
+        saved = [
+          for (final c in list)
+            if (c.trim().isNotEmpty) c.trim().toUpperCase(),
+        ];
+      } else {
+        final raw = prefs.getString(_prefsKey)?.trim().toUpperCase();
+        if (raw != null && raw.isNotEmpty) saved = [raw];
+      }
     } catch (_) {
       // Tests without mocked storage still work cleanly in memory.
     } finally {
       _hydrating = false;
     }
     if (_disposed) return;
-    state = state.copyWith(rememberedCode: saved, hydrated: true);
+    state = state.copyWith(rememberedCodes: saved, hydrated: true);
     final pending = _pendingSyncSubtotal;
     _pendingSyncSubtotal = null;
-    if (saved != null && pending != null && pending > 0) {
-      _requestedCode = saved;
+    if (saved.isNotEmpty && pending != null && pending > 0) {
+      _requestedKey = saved.join(',');
       _requestedSubtotal = pending;
       await _revalidate(saved, pending);
     }
   }
 
-  Future<void> _saveCode(String code) async {
+  Future<void> _saveCodes(List<String> codes) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefsKey, code);
+      if (codes.isEmpty) {
+        await prefs.remove(_prefsKey);
+        await prefs.remove(_prefsListKey);
+      } else {
+        await prefs.setStringList(_prefsListKey, codes);
+        await prefs.setString(_prefsKey, codes.first);
+      }
     } catch (_) {}
   }
 
-  Future<void> _clearSavedCode() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_prefsKey);
-    } catch (_) {}
-  }
-
-  /// Called when Cart or Checkout renders with a subtotal > 0 so a remembered
-  /// coupon automatically applies or refreshes its server discount whenever totals change.
   void syncForSubtotal(double subtotal) {
     if (_disposed || subtotal <= 0) return;
     if (!state.hydrated) {
       _pendingSyncSubtotal = subtotal;
       return;
     }
-    final code = state.rememberedCode;
-    if (code == null || code.isEmpty) return;
-    if (_requestedCode == code && _requestedSubtotal != null && (_requestedSubtotal! - subtotal).abs() < 0.01) {
+    final codes = state.rememberedCodes;
+    if (codes.isEmpty) return;
+    final key = codes.join(',');
+    if (_requestedKey == key && _requestedSubtotal != null && (_requestedSubtotal! - subtotal).abs() < 0.01) {
       return;
     }
     final eval = state.evaluatedSubtotal;
     if (eval != null && (eval - subtotal).abs() < 0.01 && state.result != null) {
-      _requestedCode = code;
+      _requestedKey = key;
       _requestedSubtotal = subtotal;
       return;
     }
@@ -147,26 +174,27 @@ class AppliedCouponNotifier extends Notifier<AppliedCouponState> {
       _pendingSyncSubtotal = subtotal;
       return;
     }
-    _requestedCode = code;
+    _requestedKey = key;
     _requestedSubtotal = subtotal;
-    Future.microtask(() => _revalidate(code, subtotal));
+    Future.microtask(() => _revalidate(codes, subtotal));
   }
 
-  Future<void> _revalidate(String code, double subtotal) async {
-    if (_disposed || _syncing || subtotal <= 0) return;
+  Future<void> _revalidate(List<String> codes, double subtotal) async {
+    if (_disposed || _syncing || subtotal <= 0 || codes.isEmpty) return;
     _syncing = true;
     state = state.copyWith(loading: true, clearError: true);
+    final joined = codes.join(',');
     try {
-      final res = await CheckoutService.previewCoupon(code, subtotal);
-      if (_disposed || state.rememberedCode != code) return;
+      final res = await CheckoutService.previewCoupons(codes, subtotal);
+      if (_disposed || state.rememberedCodes.join(',') != joined) return;
       if (res.valid) {
-        final normalized = res.code.isEmpty ? code : res.code.trim().toUpperCase();
-        if (normalized != code) await _saveCode(normalized);
+        final normalized = res.appliedCodes.isEmpty ? codes : res.appliedCodes;
+        if (normalized.join(',') != joined) await _saveCodes(normalized);
         if (_disposed) return;
-        _requestedCode = normalized;
+        _requestedKey = normalized.join(',');
         _requestedSubtotal = subtotal;
         state = state.copyWith(
-          rememberedCode: normalized,
+          rememberedCodes: normalized,
           result: res,
           evaluatedSubtotal: subtotal,
           loading: false,
@@ -178,21 +206,21 @@ class AppliedCouponNotifier extends Notifier<AppliedCouponState> {
             msg.contains('invalid') ||
             msg.contains('not found') ||
             msg.contains('already used') ||
-            msg.contains('limit');
+            msg.contains('limit') ||
+            msg.contains('disabled');
         if (permanentlyInvalid) {
-          await _clearSavedCode();
+          await _saveCodes(const []);
           if (_disposed) return;
-          _requestedCode = null;
+          _requestedKey = null;
           _requestedSubtotal = null;
           state = state.copyWith(
-            clearRememberedCode: true,
+            clearRememberedCodes: true,
             clearResult: true,
             evaluatedSubtotal: subtotal,
             loading: false,
             lastError: res.message,
           );
         } else {
-          // Keep remembered code (e.g. minimum order amount not yet met).
           state = state.copyWith(
             result: res,
             evaluatedSubtotal: subtotal,
@@ -207,34 +235,58 @@ class AppliedCouponNotifier extends Notifier<AppliedCouponState> {
       _syncing = false;
       final next = _pendingSyncSubtotal;
       _pendingSyncSubtotal = null;
-      final activeCode = _disposed ? null : state.rememberedCode;
-      if (next != null && next > 0 && activeCode != null && (state.evaluatedSubtotal == null || (state.evaluatedSubtotal! - next).abs() >= 0.01)) {
-        _requestedCode = activeCode;
+      final activeCodes = _disposed ? const <String>[] : state.rememberedCodes;
+      if (next != null && next > 0 && activeCodes.isNotEmpty && (state.evaluatedSubtotal == null || (state.evaluatedSubtotal! - next).abs() >= 0.01)) {
+        _requestedKey = activeCodes.join(',');
         _requestedSubtotal = next;
-        Future.microtask(() => _revalidate(activeCode, next));
+        Future.microtask(() => _revalidate(activeCodes, next));
       }
     }
   }
 
-  /// Explicitly apply a coupon entered or tapped by the user.
-  /// Returns null on valid apply, or the error/validation message to show.
+  /// Apply a coupon (keeps different sellers' active coupons; swaps any coupon from the same seller).
   Future<String?> apply(String rawCode, double cartTotal) async {
     final code = rawCode.trim().toUpperCase();
     if (code.isEmpty) return 'Enter a coupon code';
-    _requestedCode = code;
+
+    final existing = state.activeCodes;
+    final candidates = [
+      ...existing.where((c) => c != code),
+      code,
+    ];
+    _requestedKey = candidates.join(',');
     _requestedSubtotal = cartTotal;
     state = state.copyWith(loading: true, clearError: true);
+
     try {
-      final res = await CheckoutService.previewCoupon(code, cartTotal);
+      CouponResult res = await CheckoutService.previewCoupons(candidates, cartTotal);
+      if (_disposed) return null;
+
+      // If user applied a second coupon from the SAME seller, validate it standalone and swap.
+      if (!res.valid && existing.isNotEmpty && res.message.toLowerCase().contains('one')) {
+        final single = await CheckoutService.previewCoupon(code, cartTotal);
+        if (_disposed) return null;
+        if (single.valid) {
+          final remainingOtherSellers = [
+            for (final line in state.appliedLines)
+              if (line.code != code && line.shopId != single.shopId) line.code,
+          ];
+          final merged = [...remainingOtherSellers, code];
+          res = merged.length == 1 ? single : await CheckoutService.previewCoupons(merged, cartTotal);
+        } else {
+          res = single;
+        }
+      }
+
       if (_disposed) return null;
       if (res.valid) {
-        final normalized = res.code.isEmpty ? code : res.code.trim().toUpperCase();
-        await _saveCode(normalized);
+        final normalized = res.appliedCodes.isEmpty ? [code] : res.appliedCodes;
+        await _saveCodes(normalized);
         if (_disposed) return null;
-        _requestedCode = normalized;
+        _requestedKey = normalized.join(',');
         _requestedSubtotal = cartTotal;
         state = state.copyWith(
-          rememberedCode: normalized,
+          rememberedCodes: normalized,
           result: res,
           evaluatedSubtotal: cartTotal,
           loading: false,
@@ -243,12 +295,9 @@ class AppliedCouponNotifier extends Notifier<AppliedCouponState> {
         );
         return null;
       }
+
       final msg = res.message.isNotEmpty ? res.message : 'Coupon cannot be applied to this order.';
-      state = state.copyWith(
-        loading: false,
-        hydrated: true,
-        lastError: msg,
-      );
+      state = state.copyWith(loading: false, hydrated: true, lastError: msg);
       return msg;
     } catch (_) {
       const msg = "Couldn't apply the coupon. Try again.";
@@ -257,11 +306,24 @@ class AppliedCouponNotifier extends Notifier<AppliedCouponState> {
     }
   }
 
+  Future<void> removeCode(String code, double cartTotal) async {
+    final remaining = state.activeCodes.where((c) => c != code).toList();
+    if (remaining.isEmpty) {
+      await remove();
+      return;
+    }
+    await _saveCodes(remaining);
+    if (_disposed) return;
+    _requestedKey = remaining.join(',');
+    _requestedSubtotal = cartTotal;
+    await _revalidate(remaining, cartTotal);
+  }
+
   Future<void> remove() async {
     _pendingSyncSubtotal = null;
-    _requestedCode = null;
+    _requestedKey = null;
     _requestedSubtotal = null;
-    await _clearSavedCode();
+    await _saveCodes(const []);
     if (!_disposed) state = const AppliedCouponState(hydrated: true);
   }
 }

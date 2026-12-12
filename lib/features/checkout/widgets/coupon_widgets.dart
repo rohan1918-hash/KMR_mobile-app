@@ -180,12 +180,15 @@ class _DiscountAndCouponCardState extends ConsumerState<DiscountAndCouponCard> {
     final c = context.vr;
     final state = ref.watch(appliedCouponProvider);
     final active = state.activeResult;
+    final appliedLines = state.appliedLines;
     final discount = state.discount;
     final totalSaved = widget.itemSavings + discount;
+    final appliedCodesSet = state.activeCodes.toSet();
     final offers = _prioritizeShopCoupons(
       ref.watch(availableCouponsProvider).valueOrNull ?? const [],
       widget.cartShopIds,
-    );
+    ).where((o) => !appliedCodesSet.contains(o.code)).toList();
+    final canAddMore = active == null || widget.cartShopIds.length > appliedLines.length;
 
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,7 +235,7 @@ class _DiscountAndCouponCardState extends ConsumerState<DiscountAndCouponCard> {
             ]),
           ),
         ],
-        if (active != null)
+        if (active != null && appliedLines.length <= 1) ...[
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
@@ -248,8 +251,12 @@ class _DiscountAndCouponCardState extends ConsumerState<DiscountAndCouponCard> {
                   Text("'${active.code}' applied",
                       style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.success, fontSize: 13.5)),
                   const SizedBox(height: 1),
-                  Text('You save ${rupees(discount)} · Remembered for checkout',
-                      style: TextStyle(fontSize: 12, color: c.muted, fontWeight: FontWeight.w500)),
+                  Text(
+                    active.shopName != null && active.shopName!.isNotEmpty
+                        ? 'You save ${rupees(discount)} on ${active.shopName} · Remembered'
+                        : 'You save ${rupees(discount)} · Remembered for checkout',
+                    style: TextStyle(fontSize: 12, color: c.muted, fontWeight: FontWeight.w500),
+                  ),
                 ]),
               ),
               TextButton(
@@ -260,9 +267,43 @@ class _DiscountAndCouponCardState extends ConsumerState<DiscountAndCouponCard> {
                 child: const Text('Remove'),
               ),
             ]),
-          )
-        else ...[
-          if (state.rememberedCode != null && state.lastError != null && state.lastError!.isNotEmpty)
+          ),
+        ] else if (active != null && appliedLines.length > 1) ...[
+          for (final line in appliedLines) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: c.accentSoft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Brand.success.withValues(alpha: 0.45)),
+              ),
+              child: Row(children: [
+                const Icon(Icons.verified_rounded, color: Brand.success, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text("'${line.code}' applied",
+                        style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.success, fontSize: 13)),
+                    Text(
+                      line.shopName != null && line.shopName!.isNotEmpty
+                          ? '${line.shopName} · −${rupees(line.discount)}'
+                          : 'Saved ${rupees(line.discount)}',
+                      style: TextStyle(fontSize: 11.5, color: c.muted, fontWeight: FontWeight.w500),
+                    ),
+                  ]),
+                ),
+                TextButton(
+                  onPressed: () => ref.read(appliedCouponProvider.notifier).removeCode(line.code, widget.subtotal),
+                  child: const Text('Remove'),
+                ),
+              ]),
+            ),
+          ],
+        ],
+        if (canAddMore) ...[
+          if (active != null) const SizedBox(height: 10),
+          if (state.rememberedCode != null && state.lastError != null && state.lastError!.isNotEmpty && active == null)
             Container(
               width: double.infinity,
               margin: const EdgeInsets.only(bottom: 10),
@@ -297,7 +338,10 @@ class _DiscountAndCouponCardState extends ConsumerState<DiscountAndCouponCard> {
                 controller: _ctrl,
                 textCapitalization: TextCapitalization.characters,
                 onSubmitted: (_) => _submit(),
-                decoration: const InputDecoration(hintText: 'Enter coupon code', isDense: true),
+                decoration: InputDecoration(
+                  hintText: active == null ? 'Enter coupon code' : "Add another seller's coupon",
+                  isDense: true,
+                ),
               ),
             ),
             const SizedBox(width: 10),
