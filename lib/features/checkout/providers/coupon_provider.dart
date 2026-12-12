@@ -153,7 +153,18 @@ class AppliedCouponNotifier extends Notifier<AppliedCouponState> {
   }
 
   void syncForSubtotal(double subtotal) {
-    if (_disposed || subtotal <= 0) return;
+    if (_disposed) return;
+    if (subtotal <= 0) {
+      _pendingSyncSubtotal = null;
+      _requestedKey = null;
+      _requestedSubtotal = null;
+      if (state.result != null || state.evaluatedSubtotal != null) {
+        Future.microtask(() {
+          if (!_disposed) state = state.copyWith(clearResult: true, clearEvaluatedSubtotal: true);
+        });
+      }
+      return;
+    }
     if (!state.hydrated) {
       _pendingSyncSubtotal = subtotal;
       return;

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/network/api_error.dart';
 import '../../../core/theme/brand.dart';
 import '../../../core/widgets/async_view.dart';
 import '../../../core/widgets/brand_widgets.dart';
@@ -81,13 +82,24 @@ class CartScreen extends ConsumerWidget {
                             ),
                           ),
                         for (final group in _groupByShop(cart)) ...[
-                          _ShopHeader(name: group.name, delivery: group.delivery, open: group.open),
+                          _ShopHeader(
+                            name: group.name,
+                            delivery: group.delivery,
+                            open: group.open,
+                            freeDeliveryOffer: coupon?.freeDelivery == true,
+                          ),
                           for (final item in group.items)
                             _CartItemCard(
                               item: item,
                               restaurant: group.delivery?.restaurant == true,
-                              onUpdateQty: (qty) => ref.read(cartProvider.notifier).updateQuantity(item.cartItemId, qty),
-                              onRemove: () => ref.read(cartProvider.notifier).removeItem(item.cartItemId),
+                              onUpdateQty: (qty) => _runCartAction(
+                                context,
+                                () => ref.read(cartProvider.notifier).updateQuantity(item.cartItemId, qty),
+                              ),
+                              onRemove: () => _runCartAction(
+                                context,
+                                () => ref.read(cartProvider.notifier).removeItem(item.cartItemId),
+                              ),
                             ),
                           const SizedBox(height: 10),
                         ],
@@ -102,13 +114,22 @@ class CartScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
-                _PriceBreakdown(cart: cart, orderingFrom: orderGroup?.name, coupon: coupon),
+                if (MediaQuery.viewInsetsOf(context).bottom < 80)
+                  _PriceBreakdown(cart: cart, orderingFrom: orderGroup?.name, coupon: coupon),
               ],
             ),
           );
         },
       ),
     );
+  }
+
+  Future<void> _runCartAction(BuildContext context, Future<void> Function() action) async {
+    try {
+      await action();
+    } catch (e) {
+      if (context.mounted) showSnack(context, apiMessage(e), error: true);
+    }
   }
 
   Future<void> _confirmClear(BuildContext context, WidgetRef ref) async {
@@ -119,7 +140,9 @@ class CartScreen extends ConsumerWidget {
       confirmLabel: 'Clear',
       destructive: true,
     );
-    if (ok) ref.read(cartProvider.notifier).clearCart();
+    if (ok && context.mounted) {
+      await _runCartAction(context, () => ref.read(cartProvider.notifier).clearCart());
+    }
   }
 }
 
@@ -145,14 +168,20 @@ class _ShopHeader extends StatelessWidget {
   final String name;
   final bool open;
   final ShopDelivery? delivery;
-  const _ShopHeader({required this.name, required this.open, required this.delivery});
+  final bool freeDeliveryOffer;
+  const _ShopHeader({required this.name, required this.open, required this.delivery, this.freeDeliveryOffer = false});
 
   @override
   Widget build(BuildContext context) {
     final c = context.vr;
     final d = delivery;
+    final deliveryLabel = d == null
+        ? null
+        : d.deliveryCharge == 0
+            ? (freeDeliveryOffer ? 'Free delivery' : 'Delivery ₹0')
+            : 'Delivery ₹${_rupee.format(d.deliveryCharge.round())}';
     final parts = <String>[
-      if (d != null) d.deliveryCharge == 0 ? 'Free delivery' : 'Delivery ₹${_rupee.format(d.deliveryCharge.round())}',
+      if (deliveryLabel != null) deliveryLabel,
       if (d?.distanceKm != null) '${d!.distanceKm!.toStringAsFixed(1)} km',
       if (d != null) 'packs in ~${d.prepMinutes} min',
     ];
@@ -494,8 +523,10 @@ class _PriceBreakdown extends StatelessWidget {
             _PriceRow(label: 'Packaging charges', value: '₹${_rupee.format(cart.packingCharges.round())}'),
           _PriceRow(
             label: 'Delivery fee',
-            value: cart.deliveryCharge == 0 ? 'FREE' : '₹${_rupee.format(cart.deliveryCharge.round())}',
-            valueColor: cart.deliveryCharge == 0 ? Brand.success : null,
+            value: (cart.deliveryCharge == 0 && coupon?.freeDelivery == true)
+                ? 'FREE'
+                : '₹${_rupee.format(cart.deliveryCharge.round())}',
+            valueColor: (cart.deliveryCharge == 0 && coupon?.freeDelivery == true) ? Brand.success : null,
           ),
           const Divider(height: 16),
           _PriceRow(

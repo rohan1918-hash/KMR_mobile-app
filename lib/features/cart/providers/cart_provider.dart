@@ -26,40 +26,28 @@ class CartNotifier extends AsyncNotifier<CartData> {
   }
 
   Future<void> addToCart(int shopProductId, {int quantity = 1}) async {
-    try {
-      final res = await ApiClient.dio.post(
-        '${ApiConstants.cart}/$shopProductId',
-        queryParameters: {'quantity': quantity},
-      );
-      state = AsyncValue.data(
-          CartData.fromJson(res.data as Map<String, dynamic>));
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
-    }
+    final res = await ApiClient.dio.post(
+      '${ApiConstants.cart}/$shopProductId',
+      queryParameters: {'quantity': quantity},
+    );
+    state = AsyncValue.data(
+        CartData.fromJson(res.data as Map<String, dynamic>));
   }
 
   Future<void> updateQuantity(int cartItemId, int quantity) async {
-    try {
-      final res = await ApiClient.dio.put(
-        '${ApiConstants.cart}/$cartItemId',
-        queryParameters: {'quantity': quantity},
-      );
-      state = AsyncValue.data(
-          CartData.fromJson(res.data as Map<String, dynamic>));
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
-    }
+    final res = await ApiClient.dio.put(
+      '${ApiConstants.cart}/$cartItemId',
+      queryParameters: {'quantity': quantity},
+    );
+    state = AsyncValue.data(
+        CartData.fromJson(res.data as Map<String, dynamic>));
   }
 
   Future<void> removeItem(int cartItemId) async {
-    try {
-      final res =
-          await ApiClient.dio.delete('${ApiConstants.cart}/$cartItemId');
-      state = AsyncValue.data(
-          CartData.fromJson(res.data as Map<String, dynamic>));
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
-    }
+    final res =
+        await ApiClient.dio.delete('${ApiConstants.cart}/$cartItemId');
+    state = AsyncValue.data(
+        CartData.fromJson(res.data as Map<String, dynamic>));
   }
 
   /// Sets how many of a listing (in one size, for dishes with sizes) are in the cart: 0 removes it.
@@ -101,12 +89,8 @@ class CartNotifier extends AsyncNotifier<CartData> {
   }
 
   Future<void> clearCart() async {
-    try {
-      await ApiClient.dio.delete(ApiConstants.cart);
-      state = const AsyncValue.data(CartData.empty());
-    } catch (e, st) {
-      state = AsyncValue.error(e, st);
-    }
+    await ApiClient.dio.delete(ApiConstants.cart);
+    state = const AsyncValue.data(CartData.empty());
   }
 
   Future<void> refresh() async {

@@ -160,6 +160,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   }
 
   void _goToConfirmation(PlaceOrderResult r, {required bool paid, bool pending = false}) {
+    ref.read(appliedCouponProvider.notifier).remove();
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (_) => OrderConfirmationScreen(result: r, paid: paid, paymentPending: pending)),

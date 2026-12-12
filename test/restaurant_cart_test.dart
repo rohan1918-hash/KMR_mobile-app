@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kmr_marketplace/features/cart/screens/cart_screen.dart';
 import 'package:kmr_marketplace/features/checkout/screens/checkout_screen.dart';
 import 'package:kmr_marketplace/features/food/screens/restaurant_screen.dart';
+import 'package:kmr_marketplace/features/product/screens/product_detail_screen.dart';
 
 import 'support/fake_app.dart';
 
@@ -320,5 +321,40 @@ void main() {
     await t.tap(find.text('Place order'));
     await settle(t);
     expect((server.sent['POST /api/orders'] as Map?)?['couponCodes'], ['RED20', 'BAKE50']);
+  });
+
+  testWidgets('product detail does not show FREE delivery Tomorrow when no offer exists', (t) async {
+    await setUpApp(t);
+    await t.pumpWidget(app(const ProductDetailScreen(productId: 70)));
+    await settle(t);
+
+    expect(find.textContaining('FREE delivery'), findsNothing);
+    expect(find.text('Delivery Tomorrow'), findsOneWidget);
+
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump(const Duration(seconds: 11));
+    await settle(t, rounds: 3);
+  });
+
+  testWidgets('cart update failure preserves cart items and displays real delivery fee', (t) async {
+    final server = await setUpApp(t, overrides: {'/api/cart': _cart, '/api/cart/2': null});
+    await t.pumpWidget(app(const CartScreen()));
+    await settle(t);
+
+    expect(find.text('Masala Chicken (Half)'), findsOneWidget);
+    expect(find.text('Butter Naan'), findsOneWidget);
+    expect(find.textContaining('Delivery ₹30'), findsOneWidget);
+    expect(find.text('FREE'), findsNothing);
+
+    final addNaan = find.byIcon(Icons.add_rounded).at(1);
+    await t.scrollUntilVisible(addNaan, 150, scrollable: find.byType(Scrollable).first);
+    await t.pump();
+    await t.tap(addNaan);
+    await settle(t, rounds: 4);
+
+    // Failed API call ran and cart items stay visible instead of crashing to ErrorView.
+    expect(server.log, contains('PUT /api/cart/2'));
+    expect(find.text('Butter Naan'), findsOneWidget);
+    expect(find.text("Couldn't load your cart"), findsNothing);
   });
 }

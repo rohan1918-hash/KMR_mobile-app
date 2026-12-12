@@ -651,7 +651,7 @@ class _SellerCard extends StatelessWidget {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              seller.deliveryDays <= 1 ? 'FREE delivery Tomorrow' : 'FREE delivery in ${seller.deliveryDays} days',
+              seller.deliveryDays <= 1 ? 'Delivery Tomorrow' : 'Delivery in ${seller.deliveryDays} days',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 13, color: c.inkSoft),
