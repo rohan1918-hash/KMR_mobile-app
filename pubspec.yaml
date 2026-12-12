@@ -94,14 +94,14 @@ flutter_launcher_icons:
   image_path: "assets/branding/icon_master.png"
   min_sdk_android: 21
   remove_alpha_ios: true
-  adaptive_icon_background: "#000000"
+  adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: "assets/branding/icon_adaptive_foreground.png"
 
 # Native splash (Valley Rush) — run: dart run flutter_native_splash:create
 flutter_native_splash:
-  color: "#000000"
+  color: "#FFFFFF"
   image: "assets/branding/splash_logo.png"
   android_12:
-    color: "#000000"
+    color: "#FFFFFF"
     image: "assets/branding/splash_logo.png"
   fullscreen: true
