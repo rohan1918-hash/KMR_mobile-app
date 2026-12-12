@@ -51,9 +51,47 @@ android {
         release {
             signingConfig = if (hasKeystore) signingConfigs.getByName("release")
                             else signingConfigs.getByName("debug")
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
+    }
+}
+
+val isCi = System.getenv("CI")?.equals("true", ignoreCase = true) == true
+val requireReleaseSigning =
+    (project.findProperty("requireReleaseSigning")?.toString()?.equals("true", ignoreCase = true) == true) || isCi
+
+fun assertValidReleaseSigning() {
+    if (!hasKeystore) {
+        throw GradleException(
+            "Missing android/key.properties for release signing. Refusing to fall back to debug signing."
+        )
+    }
+    val requiredKeys = listOf("keyAlias", "keyPassword", "storeFile", "storePassword")
+    for (k in requiredKeys) {
+        val v = keystoreProperties.getProperty(k)
+        if (v.isNullOrBlank()) {
+            throw GradleException("Missing '$k' in android/key.properties.")
+        }
+    }
+    val resolvedStore = file(keystoreProperties.getProperty("storeFile"))
+    if (!resolvedStore.exists()) {
+        throw GradleException("Release keystore file not found at: ${resolvedStore.path}")
+    }
+}
+
+if (requireReleaseSigning) {
+    assertValidReleaseSigning()
+}
+
+gradle.taskGraph.whenReady {
+    val buildingBundle = allTasks.any { it.name.contains("bundleRelease", ignoreCase = true) }
+    if (buildingBundle) {
+        assertValidReleaseSigning()
     }
 }
 

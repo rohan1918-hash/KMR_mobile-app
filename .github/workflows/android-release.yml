@@ -1,0 +1,120 @@
+name: Android Release AAB (Valley Rush Customer)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - redesign/obsidian-saffron-ui
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+      - redesign/obsidian-saffron-ui
+
+jobs:
+  analyze-and-test:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart code
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run Flutter tests
+        run: flutter test
+
+  build-release-aab:
+    name: Build Signed Production AAB
+    needs: analyze-and-test
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Validate release signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for v in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Missing required GitHub Secret '$v'. Refusing to build with debug signing."
+              exit 1
+            fi
+          done
+
+      - name: Configure upload keystore from GitHub Secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p android/keys
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/keys/upload-keystore.jks
+          printf 'storeFile=../keys/upload-keystore.jks\nkeyAlias=%s\nstorePassword=%s\nkeyPassword=%s\n' \
+            "$ANDROID_KEY_ALIAS" "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_PASSWORD" > android/key.properties
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Build production AAB (R8 enabled)
+        env:
+          CI: "true"
+        run: flutter build appbundle --release
+
+      - name: Verify AAB signature, mapping.txt, and R8 optimization
+        run: |
+          AAB_PATH="build/app/outputs/bundle/release/app-release.aab"
+          MAP_PATH="build/app/outputs/mapping/release/mapping.txt"
+          test -f "$AAB_PATH"
+          test -f "$MAP_PATH"
+          jarsigner -verify -verbose -certs "$AAB_PATH" | head -n 40
+          if jarsigner -verify -verbose -certs "$AAB_PATH" | grep -q "CN=Android Debug"; then
+            echo "::error::AAB was signed with Android Debug key instead of upload key."
+            exit 1
+          fi
+          unzip -p "$AAB_PATH" BUNDLE-METADATA/com.android.tools/r8.json | tee r8-report.json
+
+      - name: Clean up ephemeral signing credentials
+        if: always()
+        run: rm -f android/key.properties android/keys/upload-keystore.jks
+
+      - name: Upload AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: valley-rush-customer-release-aab
+          path: |
+            build/app/outputs/bundle/release/app-release.aab
+            build/app/outputs/mapping/release/mapping.txt
+            r8-report.json
+          retention-days: 30
