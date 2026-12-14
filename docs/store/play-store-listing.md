@@ -44,7 +44,7 @@ Download Valley Rush and shop smarter today.
 **Privacy Policy URL:** `[PRIVACY_POLICY_URL]`  (host `docs/store/privacy-policy.md` content)
 
 **Graphics required:**
-- App icon: 512×512 PNG (generated master in `assets/branding/icon_master.png` — export at 512)
+- App icon: 512×512 PNG (generated from `assets/branding/valleyrush_badge.png`)
 - Feature graphic: 1024×500 PNG `[CREATE]`
 - Phone screenshots: 2–8, min 1080px on the short side (Home, Search/Filters,
   Product+seller picker, Cart, Checkout, Order tracking)

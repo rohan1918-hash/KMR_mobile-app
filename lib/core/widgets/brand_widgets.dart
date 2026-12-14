@@ -22,7 +22,7 @@ String rupees(num v) {
   return r == r.roundToDouble() ? '₹${_rupee.format(r.round())}' : '₹${_rupeeExact.format(r)}';
 }
 
-/// VR monogram + "Valley Rush" wordmark, as in the brand artwork.
+/// Valley Rush badge + readable app wordmark.
 class VrLogo extends StatelessWidget {
   final double height;
   final bool onDark;
@@ -32,7 +32,7 @@ class VrLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mark = Image.asset(
-      onDark ? 'assets/branding/vr_mark_white.png' : 'assets/branding/vr_mark.png',
+      'assets/branding/valleyrush_badge.png',
       height: height,
       fit: BoxFit.contain,
       semanticLabel: 'Valley Rush',

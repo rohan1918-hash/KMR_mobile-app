@@ -1,7 +1,7 @@
 name: kmr_marketplace
 description: Valley Rush — Multi-Vendor Marketplace App
 publish_to: 'none'
-version: 1.0.7+11
+version: 1.0.8+12
 
 environment:
   sdk: ^3.12.2
@@ -63,7 +63,7 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/branding/
+    - assets/branding/valleyrush_badge.png
 
   # Poppins (SIL Open Font License, see assets/fonts/OFL.txt), bundled so the
   # app never downloads fonts at runtime.
@@ -91,17 +91,29 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/branding/icon_master.png"
+  image_path: "assets/branding/valleyrush_badge.png"
   min_sdk_android: 21
   remove_alpha_ios: true
   adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: "assets/branding/icon_adaptive_foreground.png"
+  adaptive_icon_foreground: "assets/branding/valleyrush_badge.png"
+  web:
+    generate: true
+    image_path: "assets/branding/valleyrush_badge.png"
+    background_color: "#FFFFFF"
+    theme_color: "#6415D8"
+  windows:
+    generate: true
+    image_path: "assets/branding/valleyrush_badge.png"
+    icon_size: 256
+  macos:
+    generate: true
+    image_path: "assets/branding/valleyrush_badge.png"
 
 # Native splash (Valley Rush) — run: dart run flutter_native_splash:create
 flutter_native_splash:
   color: "#FFFFFF"
-  image: "assets/branding/splash_logo.png"
+  image: "assets/branding/valleyrush_badge.png"
   android_12:
     color: "#FFFFFF"
-    image: "assets/branding/splash_logo.png"
+    image: "assets/branding/valleyrush_badge.png"
   fullscreen: true
