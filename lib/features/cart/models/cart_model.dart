@@ -36,42 +36,42 @@ class CartItemModel {
   });
 
   factory CartItemModel.fromJson(Map<String, dynamic> j) => CartItemModel(
-        cartItemId:      (j['cartItemId']      as num).toInt(),
-        shopProductId:   (j['shopProductId']   as num).toInt(),
-        productId:       (j['productId']       as num).toInt(),
-        productName:      j['productName']      as String,
-        productImageUrl:  j['productImageUrl']  as String?,
-        brandName:        j['brandName']        as String?,
-        shopId:          (j['shopId']           as num?)?.toInt(),
-        shopName:         j['shopName']         as String,
-        shopOpen:         j['shopOpen']         != false,
-        mrp:             (j['mrp']              as num).toDouble(),
-        sellingPrice:    (j['sellingPrice']     as num).toDouble(),
-        discountPercent: (j['discountPercent']  as num).toInt(),
-        quantity:        (j['quantity']         as num).toInt(),
-        maxQuantity:     (j['maxQuantity']      as num).toInt(),
-        deliveryDays:    (j['deliveryDays']     as num).toInt(),
-        itemTotal:       (j['itemTotal']        as num).toDouble(),
-      );
+    cartItemId: (j['cartItemId'] as num).toInt(),
+    shopProductId: (j['shopProductId'] as num).toInt(),
+    productId: (j['productId'] as num).toInt(),
+    productName: j['productName'] as String,
+    productImageUrl: j['productImageUrl'] as String?,
+    brandName: j['brandName'] as String?,
+    shopId: (j['shopId'] as num?)?.toInt(),
+    shopName: j['shopName'] as String,
+    shopOpen: j['shopOpen'] != false,
+    mrp: (j['mrp'] as num).toDouble(),
+    sellingPrice: (j['sellingPrice'] as num).toDouble(),
+    discountPercent: (j['discountPercent'] as num).toInt(),
+    quantity: (j['quantity'] as num).toInt(),
+    maxQuantity: (j['maxQuantity'] as num).toInt(),
+    deliveryDays: (j['deliveryDays'] as num).toInt(),
+    itemTotal: (j['itemTotal'] as num).toDouble(),
+  );
 
   CartItemModel copyWith({int? quantity, double? itemTotal}) => CartItemModel(
-        cartItemId:      cartItemId,
-        shopProductId:   shopProductId,
-        productId:       productId,
-        productName:     productName,
-        productImageUrl: productImageUrl,
-        brandName:       brandName,
-        shopId:          shopId,
-        shopName:        shopName,
-        shopOpen:        shopOpen,
-        mrp:             mrp,
-        sellingPrice:    sellingPrice,
-        discountPercent: discountPercent,
-        quantity:        quantity        ?? this.quantity,
-        maxQuantity:     maxQuantity,
-        deliveryDays:    deliveryDays,
-        itemTotal:       itemTotal       ?? this.itemTotal,
-      );
+    cartItemId: cartItemId,
+    shopProductId: shopProductId,
+    productId: productId,
+    productName: productName,
+    productImageUrl: productImageUrl,
+    brandName: brandName,
+    shopId: shopId,
+    shopName: shopName,
+    shopOpen: shopOpen,
+    mrp: mrp,
+    sellingPrice: sellingPrice,
+    discountPercent: discountPercent,
+    quantity: quantity ?? this.quantity,
+    maxQuantity: maxQuantity,
+    deliveryDays: deliveryDays,
+    itemTotal: itemTotal ?? this.itemTotal,
+  );
 }
 
 /// One shop's part of the cart — delivered separately, with its own fee.
@@ -81,33 +81,51 @@ class ShopDelivery {
   final bool open;
   final double itemsTotal;
   final double deliveryCharge;
+  final double lateNightFee;
+  final double surgeFee;
   final double? distanceKm;
   final int prepMinutes;
-  const ShopDelivery(this.shopId, this.shopName, this.open, this.itemsTotal, this.deliveryCharge, this.distanceKm, this.prepMinutes);
+  const ShopDelivery(
+    this.shopId,
+    this.shopName,
+    this.open,
+    this.itemsTotal,
+    this.deliveryCharge,
+    this.distanceKm,
+    this.prepMinutes, {
+    this.lateNightFee = 0,
+    this.surgeFee = 0,
+  });
 
   factory ShopDelivery.fromJson(Map<String, dynamic> j) => ShopDelivery(
-        (j['shopId'] as num).toInt(),
-        (j['shopName'] ?? '') as String,
-        j['open'] != false,
-        (j['itemsTotal'] as num? ?? 0).toDouble(),
-        (j['deliveryCharge'] as num? ?? 0).toDouble(),
-        (j['distanceKm'] as num?)?.toDouble(),
-        (j['prepMinutes'] as num? ?? 20).toInt(),
-      );
+    (j['shopId'] as num).toInt(),
+    (j['shopName'] ?? '') as String,
+    j['open'] != false,
+    (j['itemsTotal'] as num? ?? 0).toDouble(),
+    (j['deliveryCharge'] as num? ?? 0).toDouble(),
+    (j['distanceKm'] as num?)?.toDouble(),
+    (j['prepMinutes'] as num? ?? 20).toInt(),
+    lateNightFee: (j['lateNightFee'] as num? ?? 0).toDouble(),
+    surgeFee: (j['surgeFee'] as num? ?? 0).toDouble(),
+  );
 }
 
 class CartData {
   final List<CartItemModel> items;
   final List<ShopDelivery> deliveries;
-  final int    totalItems;
+  final int totalItems;
   final double subtotal;
   final double productFee;
   final double gst;
   final double totalSavings;
   final double deliveryCharge;
+  final double lateNightFee;
+  final double surgeFee;
   final double totalAmount;
+
   /// False when the chosen address (or a shop) is outside the delivery area.
   final bool deliverable;
+
   /// Why not, worded for the customer (from the server).
   final String? deliveryNotice;
 
@@ -120,45 +138,53 @@ class CartData {
     this.gst = 0,
     required this.totalSavings,
     required this.deliveryCharge,
+    this.lateNightFee = 0,
+    this.surgeFee = 0,
     required this.totalAmount,
     this.deliverable = true,
     this.deliveryNotice,
   });
 
   const CartData.empty()
-      : items          = const [],
-        deliveries     = const [],
-        totalItems     = 0,
-        subtotal       = 0,
-        productFee     = 0,
-        gst            = 0,
-        totalSavings   = 0,
-        deliveryCharge = 0,
-        totalAmount    = 0,
-        deliverable    = true,
-        deliveryNotice = null;
+    : items = const [],
+      deliveries = const [],
+      totalItems = 0,
+      subtotal = 0,
+      productFee = 0,
+      gst = 0,
+      totalSavings = 0,
+      deliveryCharge = 0,
+      lateNightFee = 0,
+      surgeFee = 0,
+      totalAmount = 0,
+      deliverable = true,
+      deliveryNotice = null;
 
   factory CartData.fromJson(Map<String, dynamic> j) => CartData(
-        items:         (j['items']   as List? ?? [])
-                           .map((e) => CartItemModel.fromJson(
-                               e as Map<String, dynamic>))
-                           .toList(),
-        deliveries:    (j['deliveries'] as List? ?? [])
-                           .map((e) => ShopDelivery.fromJson(e as Map<String, dynamic>))
-                           .toList(),
-        totalItems:    (j['totalItems']    as num).toInt(),
-        subtotal:      (j['subtotal']      as num).toDouble(),
-        productFee:    (j['productFee']    as num?)?.toDouble() ?? (j['subtotal'] as num).toDouble(),
-        gst:           (j['gst']           as num?)?.toDouble() ?? 0,
-        totalSavings:  (j['totalSavings']  as num).toDouble(),
-        deliveryCharge:(j['deliveryCharge'] as num).toDouble(),
-        totalAmount:   (j['totalAmount']   as num).toDouble(),
-        deliverable:   j['deliverable'] != false,
-        deliveryNotice: j['deliveryNotice'] as String?,
-      );
+    items: (j['items'] as List? ?? [])
+        .map((e) => CartItemModel.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    deliveries: (j['deliveries'] as List? ?? [])
+        .map((e) => ShopDelivery.fromJson(e as Map<String, dynamic>))
+        .toList(),
+    totalItems: (j['totalItems'] as num).toInt(),
+    subtotal: (j['subtotal'] as num).toDouble(),
+    productFee:
+        (j['productFee'] as num?)?.toDouble() ??
+        (j['subtotal'] as num).toDouble(),
+    gst: (j['gst'] as num?)?.toDouble() ?? 0,
+    totalSavings: (j['totalSavings'] as num).toDouble(),
+    deliveryCharge: (j['deliveryCharge'] as num).toDouble(),
+    lateNightFee: (j['lateNightFee'] as num? ?? 0).toDouble(),
+    surgeFee: (j['surgeFee'] as num? ?? 0).toDouble(),
+    totalAmount: (j['totalAmount'] as num).toDouble(),
+    deliverable: j['deliverable'] != false,
+    deliveryNotice: j['deliveryNotice'] as String?,
+  );
 }
 
 extension CartShops on CartData {
   /// Shops in the cart that can't take orders right now.
-  List<String> get closedShops => deliveries.where((d) => !d.open).map((d) => d.shopName).toList();
+  List<String> get closedShops =>
+      deliveries.where((d) => !d.open).map((d) => d.shopName).toList();
 }

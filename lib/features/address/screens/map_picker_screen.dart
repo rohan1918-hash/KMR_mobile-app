@@ -72,9 +72,11 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
   }
 
   Future<void> _loadConfig() async {
+    if (!mounted) return;
     setState(() => _configError = null);
     try {
       final cfg = await MapsApi.ensureReady();
+      if (!mounted) return;
       if (!cfg.hasToken) {
         setState(() => _configError = 'Maps are not set up on the server yet.');
         return;
@@ -86,7 +88,9 @@ class _MapPickerScreenState extends State<MapPickerScreen> {
         _useCurrentLocation(silent: true);
       }
     } catch (_) {
-      setState(() => _configError = 'Could not load the map. Check your connection and try again.');
+      if (mounted) {
+        setState(() => _configError = 'Could not load the map. Check your connection and try again.');
+      }
     }
   }
 

@@ -40,10 +40,10 @@ final _cart = {
     _cartItem(2, 'boAt Rockerz 450 Bluetooth On-Ear Headphones with Mic', 3990, 1499, 1),
   ],
   'deliveries': [
-    {'shopId': 5, 'shopName': 'Valley Rush Store', 'open': true, 'itemsTotal': 1623, 'deliveryCharge': 30, 'distanceKm': 0.8, 'prepMinutes': 15}
+    {'shopId': 5, 'shopName': 'Valley Rush Store', 'open': true, 'itemsTotal': 1623, 'deliveryCharge': 50, 'lateNightFee': 10, 'surgeFee': 10, 'distanceKm': 0.8, 'prepMinutes': 15}
   ],
-  'totalItems': 3, 'subtotal': 1623, 'productFee': 1623, 'gst': 0, 'totalSavings': 2507, 'deliveryCharge': 30,
-  'totalAmount': 1653, 'deliverable': true,
+  'totalItems': 3, 'subtotal': 1623, 'productFee': 1623, 'gst': 0, 'totalSavings': 2507, 'deliveryCharge': 50,
+  'lateNightFee': 10, 'surgeFee': 10, 'totalAmount': 1673, 'deliverable': true,
 };
 
 final _orderDetail = {
