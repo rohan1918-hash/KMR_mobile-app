@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../home/widgets/product_card.dart';
@@ -61,6 +62,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
       body: Column(
         children: [
           _ShopHeader(shop: widget.shop),
+          if (widget.shop.id == 49) const _KneadBakeMenuButton(),
           // ── Category filter chips ──────────────────────────────
           cats.maybeWhen(
             data: (list) => list.isEmpty
@@ -144,6 +146,35 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                     fontSize: 13,
                     color: selected ? AppColors.dark : AppColors.textDark,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.normal)),
+          ),
+        ),
+      );
+}
+
+class _KneadBakeMenuButton extends StatelessWidget {
+  const _KneadBakeMenuButton();
+
+  static final _menuUri = Uri.parse(
+    'https://raw.githubusercontent.com/rohan1918-hash/KMR_mobile-app/main/assets/shop-menus/knead-and-bake-menu.pdf',
+  );
+
+  Future<void> _open(BuildContext context) async {
+    if (!await launchUrl(_menuUri, mode: LaunchMode.externalApplication) && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not open the menu. Please try again.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+        child: SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () => _open(context),
+            icon: const Icon(Icons.menu_book_outlined),
+            label: const Text('View Knead & Bake menu (PDF)'),
           ),
         ),
       );
