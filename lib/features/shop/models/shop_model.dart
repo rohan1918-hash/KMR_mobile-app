@@ -7,6 +7,7 @@ class Shop {
   final double rating;
   final int totalSales;
   final bool isOfficial;
+  final String? menuPdfUrl;
 
   const Shop({
     required this.id,
@@ -17,6 +18,7 @@ class Shop {
     required this.rating,
     required this.totalSales,
     required this.isOfficial,
+    this.menuPdfUrl,
   });
 
   factory Shop.fromJson(Map<String, dynamic> j) => Shop(
@@ -28,5 +30,6 @@ class Shop {
         rating: (j['rating'] as num? ?? 0).toDouble(),
         totalSales: (j['totalSales'] as num? ?? 0).toInt(),
         isOfficial: j['isOfficial'] as bool? ?? false,
+        menuPdfUrl: j['menuPdfUrl'] as String?,
       );
 }

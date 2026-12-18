@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/brand.dart';
@@ -274,6 +275,38 @@ class _InfoCard extends StatelessWidget {
             const SizedBox(width: 6),
             Expanded(child: Text(r.address!, style: TextStyle(fontSize: 12.5, color: c.muted))),
           ]),
+        ],
+        if (r.menuPdfUrl != null && r.menuPdfUrl!.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () {
+              final uri = Uri.tryParse(r.menuPdfUrl!);
+              if (uri != null) launchUrl(uri, mode: LaunchMode.externalApplication);
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: BoxDecoration(
+                color: c.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: c.line),
+              ),
+              child: Row(children: [
+                const Icon(Icons.picture_as_pdf_rounded, size: 18, color: Food.flame),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Full Menu PDF', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: c.ink)),
+                      Text('Tap to view uploaded restaurant menu', style: TextStyle(fontSize: 11.5, color: c.muted)),
+                    ],
+                  ),
+                ),
+                Icon(Icons.open_in_new_rounded, size: 16, color: c.muted),
+              ]),
+            ),
+          ),
         ],
       ]),
     );

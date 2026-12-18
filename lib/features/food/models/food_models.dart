@@ -181,6 +181,7 @@ class Restaurant {
   final int dishCount;
   final bool pureVeg;
   final List<int> categoryIds;
+  final String? menuPdfUrl;
   /// Dishes shown on the card (the restaurant's picks, else its best with photos).
   final List<DishHighlight> highlights;
 
@@ -188,7 +189,7 @@ class Restaurant {
     required this.id, required this.name, this.logoUrl, this.coverUrl, this.cuisines, this.tagline,
     this.description, this.address, this.rating = 0, this.etaMin = 30, this.etaMax = 40, this.open = true,
     this.bestDiscount = 0, this.offerCount = 0, this.dishCount = 0, this.pureVeg = false, this.categoryIds = const [],
-    this.highlights = const [],
+    this.menuPdfUrl, this.highlights = const [],
   });
 
   String get eta => '$etaMin–$etaMax min';
@@ -211,6 +212,7 @@ class Restaurant {
         dishCount: _i(j['dishCount']),
         pureVeg: j['pureVeg'] == true,
         categoryIds: [for (final c in (j['categoryIds'] as List? ?? const [])) _i(c)],
+        menuPdfUrl: _s(j['menuPdfUrl']),
         highlights: [for (final h in (j['highlights'] as List? ?? const [])) DishHighlight.fromJson((h as Map).cast<String, dynamic>())],
       );
 }

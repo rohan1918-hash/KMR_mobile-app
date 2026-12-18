@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/brand.dart';
 import '../../../core/widgets/brand_widgets.dart';
@@ -203,6 +204,24 @@ class _ShopHeader extends StatelessWidget {
               ],
             ),
           ),
+          if (shop.menuPdfUrl != null && shop.menuPdfUrl!.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                minimumSize: const Size(0, 36),
+                side: BorderSide(color: c.accentLine),
+                foregroundColor: c.accentDeep,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: () {
+                final uri = Uri.tryParse(shop.menuPdfUrl!);
+                if (uri != null) launchUrl(uri, mode: LaunchMode.externalApplication);
+              },
+              icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
+              label: const Text('Catalog PDF', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            ),
+          ],
         ],
       ),
     );
