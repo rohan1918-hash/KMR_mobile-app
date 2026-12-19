@@ -403,6 +403,24 @@ class _ShopListPane extends ConsumerWidget {
                         const SizedBox(width: 8),
                         Text(s.city!, style: TextStyle(fontSize: 11.5, color: c.muted)),
                       ],
+                      if (s.menuPdfUrl != null && s.menuPdfUrl!.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: c.accentTile,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.picture_as_pdf_rounded, size: 11, color: c.accentDeep),
+                              const SizedBox(width: 3),
+                              Text('Menu PDF', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: c.accentDeep)),
+                            ],
+                          ),
+                        ),
+                      ],
                     ]),
                   ]),
                 ),
